@@ -75,9 +75,7 @@ fn queue() -> &'static Mutex<Queue> {
 /// on first use; a later preference change applies to the next app start.
 fn slots() -> Arc<tokio::sync::Semaphore> {
     SLOTS
-        .get_or_init(|| {
-            Arc::new(tokio::sync::Semaphore::new(concurrency_limit()))
-        })
+        .get_or_init(|| Arc::new(tokio::sync::Semaphore::new(concurrency_limit())))
         .clone()
 }
 
@@ -195,17 +193,23 @@ impl TransferControl {
     }
 
     fn request_pause(&self) {
-        let _ = self
-            .flags
-            .compare_exchange(FLAG_RUNNING, FLAG_PAUSE, Ordering::SeqCst, Ordering::SeqCst);
+        let _ = self.flags.compare_exchange(
+            FLAG_RUNNING,
+            FLAG_PAUSE,
+            Ordering::SeqCst,
+            Ordering::SeqCst,
+        );
     }
 
     /// Undo a pause that the worker has not observed yet; resume uses this when
     /// the task is still alive.
     fn clear_pause(&self) {
-        let _ = self
-            .flags
-            .compare_exchange(FLAG_PAUSE, FLAG_RUNNING, Ordering::SeqCst, Ordering::SeqCst);
+        let _ = self.flags.compare_exchange(
+            FLAG_PAUSE,
+            FLAG_RUNNING,
+            Ordering::SeqCst,
+            Ordering::SeqCst,
+        );
     }
 
     fn request_cancel(&self) {
@@ -510,9 +514,7 @@ async fn prepare(
         EntryKind::File
     };
     if expected == EntryKind::File && source_entry.is_symlink {
-        log::warn!(
-            "server_transfer_symlink_copy profile={profile_id} source={source_path}"
-        );
+        log::warn!("server_transfer_symlink_copy profile={profile_id} source={source_path}");
     }
 
     let base_name = match direction {
@@ -524,18 +526,19 @@ async fn prepare(
     // conflict policy before any byte moves.
     let (target, skip) = match direction {
         TransferDirection::Download => {
-            resolve_download_target(
-                target_dir,
+            resolve_download_target(target_dir, &source_path, &base_name, expected, policy)?
+        }
+        TransferDirection::Upload => {
+            let target_dir = paths::normalize(target_dir)?;
+            resolve_upload_target(
+                handle,
+                &target_dir,
                 &source_path,
                 &base_name,
                 expected,
                 policy,
-            )?
-        }
-        TransferDirection::Upload => {
-            let target_dir = paths::normalize(target_dir)?;
-            resolve_upload_target(handle, &target_dir, &source_path, &base_name, expected, policy)
-                .await?
+            )
+            .await?
         }
     };
 
@@ -711,9 +714,13 @@ async fn remote_entry(handle: &SftpHandle, path: &str) -> ServerResult<Option<Sf
 }
 
 async fn remote_entry_kind(handle: &SftpHandle, path: &str) -> ServerResult<Option<EntryKind>> {
-    Ok(remote_entry(handle, path)
-        .await?
-        .and_then(|entry| if entry.is_symlink { None } else { Some(entry.kind) }))
+    Ok(remote_entry(handle, path).await?.and_then(|entry| {
+        if entry.is_symlink {
+            None
+        } else {
+            Some(entry.kind)
+        }
+    }))
 }
 
 fn resolve_download_target(
@@ -836,7 +843,8 @@ async fn scan_remote(
         }
     }
 
-    plan.files.sort_by(|left, right| left.target.cmp(&right.target));
+    plan.files
+        .sort_by(|left, right| left.target.cmp(&right.target));
     Ok(plan)
 }
 
@@ -908,7 +916,8 @@ fn scan_local(source: &Path, remote_root: &str) -> ServerResult<Plan> {
         }
     }
 
-    plan.files.sort_by(|left, right| left.target.cmp(&right.target));
+    plan.files
+        .sort_by(|left, right| left.target.cmp(&right.target));
     Ok(plan)
 }
 
@@ -1034,12 +1043,14 @@ async fn create_directories(
         control.checkpoint()?;
         match record.direction {
             TransferDirection::Download => {
-                tokio::fs::create_dir_all(directory).await.map_err(|error| {
-                    ServerError::internal(format!(
-                        "Failed to create the local directory '{}': {error}",
-                        directory
-                    ))
-                })?;
+                tokio::fs::create_dir_all(directory)
+                    .await
+                    .map_err(|error| {
+                        ServerError::internal(format!(
+                            "Failed to create the local directory '{}': {error}",
+                            directory
+                        ))
+                    })?;
             }
             TransferDirection::Upload => {
                 ensure_remote_directory(handle, directory).await?;
@@ -1090,7 +1101,16 @@ async fn copy_files(
 
         let offset = resume_offset_for(&record.direction, handle, &file).await?;
         if file.size == 0 || offset < file.size {
-            copy_one(control, handle, record, &file, offset, progress, finished_bytes).await?;
+            copy_one(
+                control,
+                handle,
+                record,
+                &file,
+                offset,
+                progress,
+                finished_bytes,
+            )
+            .await?;
         }
         finalize(control, handle, record, &file).await?;
 
@@ -1201,12 +1221,15 @@ async fn copy_remote_to_local(
             ))
         })?;
     }
-    writer.seek(SeekFrom::Start(offset)).await.map_err(|error| {
-        ServerError::internal(format!(
-            "Failed to seek the local file '{}': {error}",
-            part.display()
-        ))
-    })?;
+    writer
+        .seek(SeekFrom::Start(offset))
+        .await
+        .map_err(|error| {
+            ServerError::internal(format!(
+                "Failed to seek the local file '{}': {error}",
+                part.display()
+            ))
+        })?;
 
     let mut buffer = vec![0_u8; CHUNK_SIZE];
     let mut copied = offset;
@@ -1240,10 +1263,9 @@ async fn copy_remote_to_local(
         ServerError::internal(format!("Failed to flush the local file: {error}"))
     })?;
     drop(writer);
-    reader
-        .close()
-        .await
-        .map_err(|error| ServerError::internal(format!("Failed to close the remote file: {error}")))?;
+    reader.close().await.map_err(|error| {
+        ServerError::internal(format!("Failed to close the remote file: {error}"))
+    })?;
     Ok(())
 }
 
@@ -1262,12 +1284,15 @@ async fn copy_local_to_remote(
             file.source
         ))
     })?;
-    reader.seek(SeekFrom::Start(offset)).await.map_err(|error| {
-        ServerError::internal(format!(
-            "Failed to seek the local file '{}': {error}",
-            file.source
-        ))
-    })?;
+    reader
+        .seek(SeekFrom::Start(offset))
+        .await
+        .map_err(|error| {
+            ServerError::internal(format!(
+                "Failed to seek the local file '{}': {error}",
+                file.source
+            ))
+        })?;
 
     let mut writer = handle.open_write(&part, offset).await?;
     let mut buffer = vec![0_u8; CHUNK_SIZE];
@@ -1299,10 +1324,9 @@ async fn copy_local_to_remote(
         progress.tick();
     }
 
-    writer
-        .close()
-        .await
-        .map_err(|error| ServerError::internal(format!("Failed to close the remote file: {error}")))?;
+    writer.close().await.map_err(|error| {
+        ServerError::internal(format!("Failed to close the remote file: {error}"))
+    })?;
     Ok(())
 }
 
@@ -1460,8 +1484,7 @@ impl Reporter {
         let elapsed = now.duration_since(self.rate_at);
         if elapsed >= Duration::from_millis(200) {
             let delta = self.transferred.saturating_sub(self.rate_bytes);
-            self.bytes_per_sec =
-                (delta as f64 * 1000.0 / elapsed.as_millis().max(1) as f64) as u64;
+            self.bytes_per_sec = (delta as f64 * 1000.0 / elapsed.as_millis().max(1) as f64) as u64;
             self.rate_at = now;
             self.rate_bytes = self.transferred;
         }
@@ -1564,8 +1587,14 @@ mod tests {
 
         let existing = Some(EntryKind::File);
         assert_eq!(
-            decide_conflict(ConflictPolicy::Overwrite, "/a", "/b", existing, EntryKind::File)
-                .unwrap(),
+            decide_conflict(
+                ConflictPolicy::Overwrite,
+                "/a",
+                "/b",
+                existing,
+                EntryKind::File
+            )
+            .unwrap(),
             Decision::Proceed
         );
         assert_eq!(
@@ -1573,12 +1602,19 @@ mod tests {
             Decision::Skip
         );
         assert_eq!(
-            decide_conflict(ConflictPolicy::Rename, "/a", "/b", existing, EntryKind::File).unwrap(),
+            decide_conflict(
+                ConflictPolicy::Rename,
+                "/a",
+                "/b",
+                existing,
+                EntryKind::File
+            )
+            .unwrap(),
             Decision::Rename
         );
 
-        let ask =
-            decide_conflict(ConflictPolicy::Ask, "/a", "/b", existing, EntryKind::File).unwrap_err();
+        let ask = decide_conflict(ConflictPolicy::Ask, "/a", "/b", existing, EntryKind::File)
+            .unwrap_err();
         assert_eq!(ask.code, ServerErrorCode::ConflictRequiresChoice);
         let detail = ask.detail.unwrap();
         assert_eq!(detail["source"], "/a");
@@ -1609,7 +1645,10 @@ mod tests {
 
     #[test]
     fn part_paths_append_the_suffix() {
-        assert_eq!(part_path("C:\\tmp\\a.txt"), PathBuf::from("C:\\tmp\\a.txt.part"));
+        assert_eq!(
+            part_path("C:\\tmp\\a.txt"),
+            PathBuf::from("C:\\tmp\\a.txt.part")
+        );
         assert_eq!(remote_part_path("/srv/a.txt"), "/srv/a.txt.part");
     }
 
@@ -1650,14 +1689,17 @@ mod tests {
         let control = std::sync::atomic::AtomicU8::new(FLAG_RUNNING);
         assert_eq!(control.load(Ordering::SeqCst), FLAG_RUNNING);
 
-        let _ = control.compare_exchange(FLAG_RUNNING, FLAG_PAUSE, Ordering::SeqCst, Ordering::SeqCst);
+        let _ =
+            control.compare_exchange(FLAG_RUNNING, FLAG_PAUSE, Ordering::SeqCst, Ordering::SeqCst);
         assert_eq!(control.load(Ordering::SeqCst), FLAG_PAUSE);
-        let _ = control.compare_exchange(FLAG_PAUSE, FLAG_RUNNING, Ordering::SeqCst, Ordering::SeqCst);
+        let _ =
+            control.compare_exchange(FLAG_PAUSE, FLAG_RUNNING, Ordering::SeqCst, Ordering::SeqCst);
         assert_eq!(control.load(Ordering::SeqCst), FLAG_RUNNING);
 
         // Cancel always wins and cannot be undone by a resume.
         control.store(FLAG_CANCEL, Ordering::SeqCst);
-        let _ = control.compare_exchange(FLAG_PAUSE, FLAG_RUNNING, Ordering::SeqCst, Ordering::SeqCst);
+        let _ =
+            control.compare_exchange(FLAG_PAUSE, FLAG_RUNNING, Ordering::SeqCst, Ordering::SeqCst);
         assert_eq!(control.load(Ordering::SeqCst), FLAG_CANCEL);
     }
 

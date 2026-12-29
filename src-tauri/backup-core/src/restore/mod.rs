@@ -40,11 +40,7 @@ pub(crate) fn root_for_scope(
         BackupScope::DataDir => Some(paths.data_dir.clone()),
         BackupScope::DefaultDir => Some(paths.default_dir.clone()),
         BackupScope::Home => Some(paths.home.clone()),
-        BackupScope::Project => manifest
-            .source
-            .project_root
-            .as_ref()
-            .map(PathBuf::from),
+        BackupScope::Project => manifest.source.project_root.as_ref().map(PathBuf::from),
         BackupScope::Scoop => paths.scoop_root.clone(),
         BackupScope::ScoopGlobal => paths.scoop_global_root.clone(),
         BackupScope::Generated => Some(paths.backup_dir.clone()),
@@ -115,8 +111,7 @@ pub(crate) fn check_under_root(root: &Path, target: &Path) -> BackupResult<()> {
     }
 
     let real_root = canonical_if_exists(root);
-    if let (Some(real_root), Some(real_ancestor)) =
-        (real_root, canonical_existing_ancestor(target))
+    if let (Some(real_root), Some(real_ancestor)) = (real_root, canonical_existing_ancestor(target))
     {
         if !real_ancestor.starts_with(&real_root) {
             return Err(unsafe_path(
@@ -341,7 +336,14 @@ mod tests {
     #[test]
     fn resolve_target_rejects_escapes() {
         let root = root();
-        for relative in ["../x", "a/../../x", "C:/x", "//server/share/x", "a./b", "a /b"] {
+        for relative in [
+            "../x",
+            "a/../../x",
+            "C:/x",
+            "//server/share/x",
+            "a./b",
+            "a /b",
+        ] {
             let error = resolve_target(&root, relative).expect_err(relative);
             assert_eq!(error.code, BackupErrorCode::UnsafePath, "{relative}");
         }

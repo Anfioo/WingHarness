@@ -12,11 +12,12 @@
 use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
 use sqlx::{
-    Column, ColumnIndex, Connection, Decode, Executor, MySql, Postgres, Row, SqlSafeStr, Sqlite, TypeInfo, ValueRef,
     mysql::{MySqlConnectOptions, MySqlPool, MySqlPoolOptions, MySqlSslMode},
     pool::PoolConnection,
     postgres::{PgConnectOptions, PgPool, PgPoolOptions, PgSslMode},
     sqlite::{SqliteConnectOptions, SqlitePool, SqlitePoolOptions},
+    Column, ColumnIndex, Connection, Decode, Executor, MySql, Postgres, Row, SqlSafeStr, Sqlite,
+    TypeInfo, ValueRef,
 };
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -76,7 +77,14 @@ pub(crate) fn db_err(error: sqlx::Error) -> DbError {
                 Some(code) => format!("[{code}] {}", database.message()),
                 None => database.message().to_owned(),
             };
-            DbError::new(if auth { DbErrorCode::AuthFailed } else { DbErrorCode::Invalid }, message)
+            DbError::new(
+                if auth {
+                    DbErrorCode::AuthFailed
+                } else {
+                    DbErrorCode::Invalid
+                },
+                message,
+            )
         }
         sqlx::Error::PoolTimedOut => DbError::unreachable("Timed out connecting to the database"),
         sqlx::Error::Io(_) | sqlx::Error::Tls(_) => DbError::unreachable(error.to_string()),
@@ -142,13 +150,17 @@ where
         return None;
     }
     if mode == Cells::Display && is_binary::<R::Database>(&raw.type_info()) {
-        return <Vec<u8> as Decode<R::Database>>::decode(raw).ok().map(|bytes| hex(&bytes));
+        return <Vec<u8> as Decode<R::Database>>::decode(raw)
+            .ok()
+            .map(|bytes| hex(&bytes));
     }
     match <String as Decode<R::Database>>::decode(raw) {
         Ok(text) => Some(text),
         Err(_) => {
             let raw = row.try_get_raw(i).ok()?;
-            <Vec<u8> as Decode<R::Database>>::decode(raw).ok().map(|bytes| bytes_text(bytes, mode))
+            <Vec<u8> as Decode<R::Database>>::decode(raw)
+                .ok()
+                .map(|bytes| bytes_text(bytes, mode))
         }
     }
 }
@@ -181,7 +193,9 @@ macro_rules! fetch {
         while let Some(item) = stream.next().await {
             first.get_or_insert_with(Instant::now);
             match item {
-                Ok(sqlx::Either::Left(done)) => affected = Some(affected.unwrap_or(0) + done.rows_affected()),
+                Ok(sqlx::Either::Left(done)) => {
+                    affected = Some(affected.unwrap_or(0) + done.rows_affected())
+                }
                 Ok(sqlx::Either::Right(row)) => {
                     if columns.is_empty() {
                         columns = result_columns(&row);
@@ -211,7 +225,13 @@ macro_rules! fetch {
 }
 
 /// Columns, rows, rows affected, more rows beyond the limit, time of the first answer.
-pub(crate) type Fetched = (Vec<ResultColumn>, Vec<Vec<Option<String>>>, Option<u64>, bool, Option<Instant>);
+pub(crate) type Fetched = (
+    Vec<ResultColumn>,
+    Vec<Vec<Option<String>>>,
+    Option<u64>,
+    bool,
+    Option<Instant>,
+);
 
 /// The server-side id of a connection (to cancel its statement from another one).
 macro_rules! backend_id {
@@ -235,7 +255,15 @@ fn looks_like_query(sql: &str) -> bool {
         .to_ascii_uppercase();
     matches!(
         first.as_str(),
-        "SELECT" | "WITH" | "VALUES" | "TABLE" | "SHOW" | "PRAGMA" | "EXPLAIN" | "DESCRIBE" | "DESC"
+        "SELECT"
+            | "WITH"
+            | "VALUES"
+            | "TABLE"
+            | "SHOW"
+            | "PRAGMA"
+            | "EXPLAIN"
+            | "DESCRIBE"
+            | "DESC"
     )
 }
 
@@ -262,7 +290,9 @@ fn home_dir() -> Option<PathBuf> {
 
 fn is_identifier(name: &str) -> bool {
     let mut chars = name.chars();
-    chars.next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+    chars
+        .next()
+        .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
         && chars.all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.')
 }
 
@@ -299,16 +329,24 @@ impl Setup {
         match source.driver {
             DbDriver::Postgres => {
                 if source.read_only {
-                    setup.params.push(("default_transaction_read_only".into(), "on".into()));
+                    setup
+                        .params
+                        .push(("default_transaction_read_only".into(), "on".into()));
                 }
                 if !options.default_schema.trim().is_empty() {
-                    setup.params.push(("search_path".into(), options.default_schema.trim().into()));
+                    setup
+                        .params
+                        .push(("search_path".into(), options.default_schema.trim().into()));
                 }
                 if !options.time_zone.trim().is_empty() {
-                    setup.params.push(("TimeZone".into(), options.time_zone.trim().into()));
+                    setup
+                        .params
+                        .push(("TimeZone".into(), options.time_zone.trim().into()));
                 }
             }
-            DbDriver::Mysql if source.read_only => setup.statements.push("SET SESSION TRANSACTION READ ONLY".into()),
+            DbDriver::Mysql if source.read_only => setup
+                .statements
+                .push("SET SESSION TRANSACTION READ ONLY".into()),
             _ => {}
         }
         for property in &source.properties {
@@ -324,23 +362,35 @@ impl Setup {
                 )));
             }
             let number = |what: &str| {
-                value
-                    .parse::<u64>()
-                    .map_err(|_| DbError::invalid(format!("{what} must be a whole number: {value}")))
+                value.parse::<u64>().map_err(|_| {
+                    DbError::invalid(format!("{what} must be a whole number: {value}"))
+                })
             };
             match (source.driver, name.to_ascii_lowercase().as_str()) {
-                (_, "statement_cache_capacity") => setup.statement_cache = Some(number(&name)? as usize),
-                (_, "connect_timeout") => setup.connect_timeout = Some(Duration::from_secs(number(&name)?)),
-                (DbDriver::Postgres, "application_name") => setup.application_name = Some(value.to_owned()),
+                (_, "statement_cache_capacity") => {
+                    setup.statement_cache = Some(number(&name)? as usize)
+                }
+                (_, "connect_timeout") => {
+                    setup.connect_timeout = Some(Duration::from_secs(number(&name)?))
+                }
+                (DbDriver::Postgres, "application_name") => {
+                    setup.application_name = Some(value.to_owned())
+                }
                 (DbDriver::Mysql, "charset") => setup.charset = Some(value.to_owned()),
                 (DbDriver::Mysql, "collation") => setup.collation = Some(value.to_owned()),
-                (DbDriver::Mysql, _) => setup.statements.push(format!("SET SESSION {name} = {}", mysql_value(value))),
+                (DbDriver::Mysql, _) => setup
+                    .statements
+                    .push(format!("SET SESSION {name} = {}", mysql_value(value))),
                 _ => setup.params.push((name, value.to_owned())),
             }
         }
         let script = options.startup_script.trim();
         if !script.is_empty() {
-            setup.statements.extend(crate::split::split(script, source.driver).into_iter().map(|statement| statement.text));
+            setup.statements.extend(
+                crate::split::split(script, source.driver)
+                    .into_iter()
+                    .map(|statement| statement.text),
+            );
         }
         Ok(setup)
     }
@@ -361,7 +411,11 @@ impl Pool {
     }
 
     /// Opens a pool and one connection (so bad settings fail here).
-    pub async fn connect(source: &DataSource, password: Option<&str>, root: Option<&Path>) -> DbResult<Self> {
+    pub async fn connect(
+        source: &DataSource,
+        password: Option<&str>,
+        root: Option<&Path>,
+    ) -> DbResult<Self> {
         const MAX: u32 = 4;
         let setup = Setup::of(source)?;
         let timeout = setup.connect_timeout.unwrap_or(Duration::from_secs(30));
@@ -374,7 +428,9 @@ impl Pool {
                     let init = init.clone();
                     Box::pin(async move {
                         for sql in init.iter() {
-                            sqlx::raw_sql(sqlx::AssertSqlSafe(sql.clone())).execute(&mut *conn).await?;
+                            sqlx::raw_sql(sqlx::AssertSqlSafe(sql.clone()))
+                                .execute(&mut *conn)
+                                .await?;
                         }
                         Ok(())
                     })
@@ -383,14 +439,19 @@ impl Pool {
         }
         match source.driver {
             DbDriver::Sqlite => {
-                let file = source.file.as_deref().ok_or_else(|| DbError::invalid("No database file"))?;
+                let file = source
+                    .file
+                    .as_deref()
+                    .ok_or_else(|| DbError::invalid("No database file"))?;
                 let file = Path::new(file);
                 let file = match root {
                     Some(root) if file.is_relative() => root.join(file),
                     _ => file.to_path_buf(),
                 };
-                let mut options =
-                    SqliteConnectOptions::new().filename(&file).create_if_missing(false).read_only(source.read_only);
+                let mut options = SqliteConnectOptions::new()
+                    .filename(&file)
+                    .create_if_missing(false)
+                    .read_only(source.read_only);
                 for (key, value) in setup.params {
                     options = options.pragma(key, value);
                 }
@@ -498,7 +559,9 @@ impl Pool {
                     .map_err(db_err)?;
                 Ok(Pool::Mysql(pool))
             }
-            driver => Err(DbError::invalid(format!("{driver:?} data sources are not supported yet"))),
+            driver => Err(DbError::invalid(format!(
+                "{driver:?} data sources are not supported yet"
+            ))),
         }
     }
 
@@ -512,13 +575,19 @@ impl Pool {
 
     /// Runs `sql` (no row limit beyond `max`), for introspection: cells are text (see [`Cells::Text`]).
     pub async fn rows(&self, sql: &str, max: usize) -> DbResult<Vec<Vec<Option<String>>>> {
-        let fetched: DbResult<Fetched> = with_pool!(self, pool => fetch!(pool, sql, max, Cells::Text));
+        let fetched: DbResult<Fetched> =
+            with_pool!(self, pool => fetch!(pool, sql, max, Cells::Text));
         Ok(fetched?.1)
     }
 
     /// Runs one statement and keeps at most `max_rows` rows. Cancelling stops
     /// the statement on the server (PostgreSQL, MySQL) and drops the connection.
-    pub async fn execute(&self, sql: &str, max_rows: usize, cancel: &CancellationToken) -> DbResult<QueryResult> {
+    pub async fn execute(
+        &self,
+        sql: &str,
+        max_rows: usize,
+        cancel: &CancellationToken,
+    ) -> DbResult<QueryResult> {
         self.execute_from(sql, 0, max_rows, cancel).await
     }
 
@@ -532,7 +601,9 @@ impl Pool {
         cancel: &CancellationToken,
     ) -> DbResult<QueryResult> {
         let mut connection = Held::acquire(self).await?;
-        let result = connection.execute_from(self, sql, skip, max_rows, cancel).await;
+        let result = connection
+            .execute_from(self, sql, skip, max_rows, cancel)
+            .await;
         if cancel.is_cancelled() {
             connection.discard().await;
             return Err(DbError::cancelled());
@@ -587,9 +658,18 @@ impl Held {
     pub async fn command(&mut self, sql: &str) -> DbResult<()> {
         let sql = sqlx::AssertSqlSafe(sql.to_owned());
         match self {
-            Held::Sqlite(connection) => sqlx::raw_sql(sql).execute(&mut **connection).await.map(drop),
-            Held::Postgres(connection) => sqlx::raw_sql(sql).execute(&mut **connection).await.map(drop),
-            Held::Mysql(connection) => sqlx::raw_sql(sql).execute(&mut **connection).await.map(drop),
+            Held::Sqlite(connection) => sqlx::raw_sql(sql)
+                .execute(&mut **connection)
+                .await
+                .map(drop),
+            Held::Postgres(connection) => sqlx::raw_sql(sql)
+                .execute(&mut **connection)
+                .await
+                .map(drop),
+            Held::Mysql(connection) => sqlx::raw_sql(sql)
+                .execute(&mut **connection)
+                .await
+                .map(drop),
         }
         .map_err(db_err)
     }
@@ -662,24 +742,36 @@ impl Held {
         let fetched: Fetched = match self {
             Held::Sqlite(connection) => run!(connection, None::<&str>, |_: String| String::new()),
             Held::Postgres(connection) => {
-                run!(connection, Some("SELECT pg_backend_pid()"), |backend: String| format!(
-                    "SELECT pg_cancel_backend({backend})"
-                ))
+                run!(
+                    connection,
+                    Some("SELECT pg_backend_pid()"),
+                    |backend: String| format!("SELECT pg_cancel_backend({backend})")
+                )
             }
             Held::Mysql(connection) => {
-                run!(connection, Some("SELECT CONNECTION_ID()"), |backend: String| format!("KILL QUERY {backend}"))
+                run!(
+                    connection,
+                    Some("SELECT CONNECTION_ID()"),
+                    |backend: String| format!("KILL QUERY {backend}")
+                )
             }
         };
         let (columns, rows, affected, has_more, first) = fetched;
         let elapsed_ms = started.elapsed().as_secs_f64() * 1000.0;
         Ok(QueryResult {
             statement: sql.to_owned(),
-            affected: if columns.is_empty() { Some(affected.unwrap_or(0) as f64) } else { None },
+            affected: if columns.is_empty() {
+                Some(affected.unwrap_or(0) as f64)
+            } else {
+                None
+            },
             columns,
             rows,
             has_more,
             elapsed_ms,
-            execution_ms: first.map_or(elapsed_ms, |first| first.duration_since(started).as_secs_f64() * 1000.0),
+            execution_ms: first.map_or(elapsed_ms, |first| {
+                first.duration_since(started).as_secs_f64() * 1000.0
+            }),
         })
     }
 }
@@ -711,7 +803,10 @@ mod tests {
     use crate::source::{DbOptions, DbProperty};
 
     fn prop(name: &str, value: &str) -> DbProperty {
-        DbProperty { name: name.into(), value: value.into() }
+        DbProperty {
+            name: name.into(),
+            value: value.into(),
+        }
     }
 
     #[test]
@@ -725,12 +820,24 @@ mod tests {
                 startup_script: "SET work_mem = '64MB'; select 1;".into(),
                 ..Default::default()
             },
-            properties: vec![prop("statement_timeout", "5s"), prop("application_name", "me"), prop("", "x")],
+            properties: vec![
+                prop("statement_timeout", "5s"),
+                prop("application_name", "me"),
+                prop("", "x"),
+            ],
             ..Default::default()
         };
         let setup = Setup::of(&source).unwrap();
         let names: Vec<_> = setup.params.iter().map(|(name, _)| name.as_str()).collect();
-        assert_eq!(names, ["default_transaction_read_only", "search_path", "TimeZone", "statement_timeout"]);
+        assert_eq!(
+            names,
+            [
+                "default_transaction_read_only",
+                "search_path",
+                "TimeZone",
+                "statement_timeout"
+            ]
+        );
         assert_eq!(setup.application_name.as_deref(), Some("me"));
         assert_eq!(setup.statements, ["SET work_mem = '64MB'", "select 1"]);
     }
@@ -759,14 +866,28 @@ mod tests {
         );
         assert_eq!(setup.charset.as_deref(), Some("utf8mb4"));
         assert_eq!(setup.connect_timeout, Some(Duration::from_secs(5)));
-        assert!(Setup::of(&DataSource { properties: vec![prop("a; drop", "1")], ..source.clone() }).is_err());
-        assert!(Setup::of(&DataSource { properties: vec![prop("connect_timeout", "soon")], ..source }).is_err());
+        assert!(Setup::of(&DataSource {
+            properties: vec![prop("a; drop", "1")],
+            ..source.clone()
+        })
+        .is_err());
+        assert!(Setup::of(&DataSource {
+            properties: vec![prop("connect_timeout", "soon")],
+            ..source
+        })
+        .is_err());
     }
 
     #[test]
     fn sqlite_properties_become_pragmas() {
-        let source = DataSource { properties: vec![prop("cache_size", "-2000")], ..Default::default() };
-        assert_eq!(Setup::of(&source).unwrap().params, [("cache_size".to_owned(), "-2000".to_owned())]);
+        let source = DataSource {
+            properties: vec![prop("cache_size", "-2000")],
+            ..Default::default()
+        };
+        assert_eq!(
+            Setup::of(&source).unwrap().params,
+            [("cache_size".to_owned(), "-2000".to_owned())]
+        );
     }
 
     #[test]
@@ -803,7 +924,10 @@ mod tests {
     #[test]
     fn expands_only_home_relative_paths() {
         assert_eq!(file_setting("  "), None);
-        assert_eq!(file_setting("/etc/ca.pem"), Some(PathBuf::from("/etc/ca.pem")));
+        assert_eq!(
+            file_setting("/etc/ca.pem"),
+            Some(PathBuf::from("/etc/ca.pem"))
+        );
         if let Some(home) = home_dir() {
             assert_eq!(file_setting("~/ca.pem"), Some(home.join("ca.pem")));
         }

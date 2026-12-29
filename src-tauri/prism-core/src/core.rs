@@ -86,7 +86,10 @@ fn version_of(binary: &Path) -> Result<String, String> {
 pub fn validate(yaml: &str) -> Result<(bool, String), String> {
     let binary = store::core_binary()?;
     if !binary.is_file() {
-        return Err(format!("{} not found; place mihomo in the Clash directory", binary.display()));
+        return Err(format!(
+            "{} not found; place mihomo in the Clash directory",
+            binary.display()
+        ));
     }
     let path = store::validation_path()?;
     store::atomic_write(&path, yaml)?;
@@ -171,7 +174,9 @@ fn problem_text(line: &str) -> &str {
 }
 
 pub fn start(slot: &CoreSlot) -> Result<u32, String> {
-    let mut guard = slot.lock().map_err(|_| "Core state lock is poisoned".to_string())?;
+    let mut guard = slot
+        .lock()
+        .map_err(|_| "Core state lock is poisoned".to_string())?;
 
     if let Some(child) = guard.as_mut() {
         match child.try_wait() {
@@ -182,7 +187,10 @@ pub fn start(slot: &CoreSlot) -> Result<u32, String> {
 
     let binary = store::core_binary()?;
     if !binary.is_file() {
-        return Err(format!("{} not found; place mihomo in the Clash directory", binary.display()));
+        return Err(format!(
+            "{} not found; place mihomo in the Clash directory",
+            binary.display()
+        ));
     }
     let config = store::run_config_path()?;
     if !config.is_file() {
@@ -249,11 +257,15 @@ fn failure_reason(path: &Path, from: u64) -> Option<String> {
 }
 
 pub fn stop(slot: &CoreSlot) -> Result<(), String> {
-    let mut guard = slot.lock().map_err(|_| "Core state lock is poisoned".to_string())?;
+    let mut guard = slot
+        .lock()
+        .map_err(|_| "Core state lock is poisoned".to_string())?;
     let Some(mut child) = guard.take() else {
         return Ok(());
     };
-    child.kill().map_err(|e| format!("Failed to stop mihomo: {e}"))?;
+    child
+        .kill()
+        .map_err(|e| format!("Failed to stop mihomo: {e}"))?;
     let _ = child.wait();
     Ok(())
 }
@@ -340,7 +352,12 @@ fn probe_controller(addr: &str, secret: Option<&str>) -> (bool, Option<String>) 
         .build()
     {
         Ok(client) => client,
-        Err(error) => return (false, Some(format!("Failed to create HTTP client: {error}"))),
+        Err(error) => {
+            return (
+                false,
+                Some(format!("Failed to create HTTP client: {error}")),
+            )
+        }
     };
 
     let mut verdict = (false, Some(format!("{addr} does not answer")));
@@ -396,7 +413,9 @@ pub fn reload(path: &Path) -> Result<String, String> {
     match request.send() {
         Ok(response) if response.status().is_success() => Ok("Config hot reloaded".to_string()),
         Ok(response) => Err(format!("Hot reload failed: HTTP {}", response.status())),
-        Err(error) => Err(format!("Cannot reach the core controller at {addr}: {error}")),
+        Err(error) => Err(format!(
+            "Cannot reach the core controller at {addr}: {error}"
+        )),
     }
 }
 
@@ -447,10 +466,7 @@ pub fn own_controller(yaml: &str) -> Result<String, String> {
 /// `127.0.0.1:9090`, `:9090`, `'0.0.0.0:9090'` — all the same port to everyone
 /// else on the machine. Anything without a port is not a valid address anyway.
 fn is_shared(value: &str) -> bool {
-    let value = value
-        .trim()
-        .trim_matches(|c| c == '"' || c == '\'')
-        .trim();
+    let value = value.trim().trim_matches(|c| c == '"' || c == '\'').trim();
     match value.rsplit_once(':') {
         Some((_, port)) => port.trim() == "9090",
         None => true,

@@ -91,12 +91,11 @@ const PREVIEWABLE: &[&str] = &[
     "xls", "xlsx", "xlsm", "xltx", "xltm", "csv", "tsv", "ods", "ots", "fods",
     // presentation
     "pptx", "pptm", "ppsx", "ppsm", "potx", "potm", "odp", "otp", "fodp", // pdf
-    "pdf", // audio
+    "pdf",  // audio
     "mp3", "wav", "ogg", "oga", "opus", "flac", "m4a", "aac", // video
     "mp4", "m4v", "webm", "ogv", "mov", // email
     "eml", // archive
-    "zip", "crx", "jar", "vsix", "apk", "tar", "tgz", "tar.gz", "7z", "rar",
-    // book
+    "zip", "crx", "jar", "vsix", "apk", "tar", "tgz", "tar.gz", "7z", "rar", // book
     "epub", "fb2", "cbz", // visual
     "xmind", "psd", "cur", "tif", "tiff", "icns", // image
     "png", "jpg", "jpeg", "pjp", "pjpeg", "gif", "webp", "bmp", "ico", "avif", "apng",
@@ -127,7 +126,10 @@ mod tests {
 
     #[test]
     fn keeps_compound_tar_extensions_intact() {
-        assert_eq!(extension(Path::new("a/b.tar.gz")).as_deref(), Some("tar.gz"));
+        assert_eq!(
+            extension(Path::new("a/b.tar.gz")).as_deref(),
+            Some("tar.gz")
+        );
         assert_eq!(extension(Path::new("a/b.TGZ")).as_deref(), Some("tgz"));
         assert_eq!(extension(Path::new("a/b.ZIP")).as_deref(), Some("zip"));
         assert_eq!(extension(Path::new("noext")), None);

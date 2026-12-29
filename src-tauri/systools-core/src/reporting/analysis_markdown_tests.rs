@@ -1,8 +1,9 @@
-use super::super::{
-    AnalysisReportRemaining, AnalysisReportScan, AnalysisReportTotals,
-};
+use super::super::{AnalysisReportRemaining, AnalysisReportScan, AnalysisReportTotals};
 use super::*;
-use crate::{platform::contracts::ScanOmissionCounts, reporting::AnalysisExportFormat, storage::analysis::AnalysisScanMode};
+use crate::{
+    platform::contracts::ScanOmissionCounts, reporting::AnalysisExportFormat,
+    storage::analysis::AnalysisScanMode,
+};
 
 fn file(name: &str, bytes: u64) -> AnalysisReportEntry {
     AnalysisReportEntry {

@@ -218,17 +218,10 @@ mod tests {
         };
         run(&["checkout", &url, wc.to_str().unwrap()], None);
         std::fs::create_dir(wc.join("子目录")).unwrap();
-        std::fs::write(wc.join("子目录/文件.xlsx"), "中文内容")
-            .unwrap();
+        std::fs::write(wc.join("子目录/文件.xlsx"), "中文内容").unwrap();
         run(&["add", "子目录"], Some(wc.to_str().unwrap()));
         run(
-            &[
-                "commit",
-                "-m",
-                "提交中文文件",
-                "子目录/文件.xlsx",
-                "子目录",
-            ],
+            &["commit", "-m", "提交中文文件", "子目录/文件.xlsx", "子目录"],
             Some(wc.to_str().unwrap()),
         );
         let log = run(&["log", "--xml", "-v", &url], None);
@@ -277,7 +270,10 @@ mod tests {
         ]);
         command.kill_on_drop(true);
         let output = runtime()
-            .block_on(collect_command_output(&mut command, Duration::from_secs(10)))
+            .block_on(collect_command_output(
+                &mut command,
+                Duration::from_secs(10),
+            ))
             .unwrap();
         assert_eq!(output.lines().count(), 10000);
     }

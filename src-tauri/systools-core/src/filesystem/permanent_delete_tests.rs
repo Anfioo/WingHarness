@@ -313,19 +313,22 @@ fn name_guard_preserves_descendants_created_after_preflight() {
         let path = sandbox.0.join("guarded-directory");
         fs::create_dir(&path).unwrap();
         let prepared = prepare_path_for_permanent_delete(&path).unwrap();
-        let names =
-            crate::platform::contracts::NameExclusions::compile(&[crate::platform::contracts::ScanNameExclusion {
+        let names = crate::platform::contracts::NameExclusions::compile(&[
+            crate::platform::contracts::ScanNameExclusion {
                 name: "keep".into(),
                 kind,
-            }])
-            .unwrap();
+            },
+        ])
+        .unwrap();
         // The parent identity remains valid when a protected child appears after preflight.
         let protected = path.join("keep");
         match kind {
             crate::platform::contracts::ExcludedNameKind::File => {
                 fs::write(&protected, b"protected").unwrap()
             }
-            crate::platform::contracts::ExcludedNameKind::Folder => fs::create_dir(&protected).unwrap(),
+            crate::platform::contracts::ExcludedNameKind::Folder => {
+                fs::create_dir(&protected).unwrap()
+            }
         }
         let error = delete_directory_tree_with_name_exclusions(prepared, 0, 0, &names, &|| false)
             .unwrap_err();

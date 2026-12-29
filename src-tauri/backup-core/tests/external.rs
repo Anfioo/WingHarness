@@ -68,7 +68,10 @@ fn take_ui_settings_returns_strings_once_and_deletes_the_file() {
     ]);
     assert_eq!(settings, expected);
     assert!(!path.exists());
-    assert_eq!(take_ui_settings(directory.path()).expect("second take"), None);
+    assert_eq!(
+        take_ui_settings(directory.path()).expect("second take"),
+        None
+    );
 }
 
 #[test]

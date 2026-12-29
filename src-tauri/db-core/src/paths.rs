@@ -18,7 +18,10 @@ pub fn global_sources(data_dir: &Path) -> PathBuf {
 /// keeps the folder identifiable, the hash keeps two projects whose paths slug
 /// the same apart.
 pub fn project_sources(data_dir: &Path, root: &str) -> PathBuf {
-    data_dir.join("projects").join(project_folder(root)).join("data-sources.toml")
+    data_dir
+        .join("projects")
+        .join(project_folder(root))
+        .join("data-sources.toml")
 }
 
 fn project_folder(root: &str) -> String {
@@ -89,15 +92,24 @@ mod tests {
     #[test]
     fn project_folders_differ_when_the_slug_collides() {
         let dir = Path::new("/data");
-        assert_eq!(project_sources(dir, "C:\\work\\app"), project_sources(dir, "C:\\work\\app"));
-        assert_ne!(project_sources(dir, "C:\\work\\app"), project_sources(dir, "D:\\work\\app"));
+        assert_eq!(
+            project_sources(dir, "C:\\work\\app"),
+            project_sources(dir, "C:\\work\\app")
+        );
+        assert_ne!(
+            project_sources(dir, "C:\\work\\app"),
+            project_sources(dir, "D:\\work\\app")
+        );
         // A run of separators becomes one dash, so the slug stays readable.
         assert!(project_folder("C:\\work\\app").starts_with("c-work-app-"));
     }
 
     #[test]
     fn the_project_workspace_sits_under_the_project_root() {
-        assert_eq!(project_data_dir("C:\\work\\app"), Path::new("C:\\work\\app").join(".wh").join("db"));
+        assert_eq!(
+            project_data_dir("C:\\work\\app"),
+            Path::new("C:\\work\\app").join(".wh").join("db")
+        );
         assert_eq!(
             project_data_dir("C:\\work\\my app"),
             Path::new("C:\\work\\my app").join(".wh").join("db")

@@ -12,15 +12,14 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use backup_core::create::{CreateHooks, CreateInput};
 use backup_core::{
     AppInfo, BackupApplyInput, BackupCleanupInput, BackupCleanupResult, BackupCreateInput,
-    BackupError, BackupErrorCode, BackupHistoryEntry, BackupPlan, BackupPlanInput,
-    BackupPaths, BackupPreflightInput, BackupPreflightReport, BackupRestoreReport,
-    BackupRestoreStatus, BackupScheduleResult, BackupTaskKind, BackupTaskState, BackupTaskStatus,
-    BackupVerifyInput, BackupVerifyResult, CancelToken, CleanupWhat, PlanInput, Progress,
-    RestorePaths,
+    BackupError, BackupErrorCode, BackupHistoryEntry, BackupPaths, BackupPlan, BackupPlanInput,
+    BackupPreflightInput, BackupPreflightReport, BackupRestoreReport, BackupRestoreStatus,
+    BackupScheduleResult, BackupTaskKind, BackupTaskState, BackupTaskStatus, BackupVerifyInput,
+    BackupVerifyResult, CancelToken, CleanupWhat, PlanInput, Progress, RestorePaths,
 };
-use backup_core::create::{CreateHooks, CreateInput};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 
 pub mod inventory;
@@ -344,7 +343,10 @@ pub async fn backup_create(
         }
         Err(error) => {
             state.finish_error(error);
-            let _ = app.emit("backup:failed", failure_payload(BackupTaskKind::Create, error));
+            let _ = app.emit(
+                "backup:failed",
+                failure_payload(BackupTaskKind::Create, error),
+            );
         }
     }
     state.clear_cancel();
@@ -377,7 +379,11 @@ pub fn backup_history() -> Result<Vec<BackupHistoryEntry>, BackupError> {
 pub fn backup_verify(input: BackupVerifyInput) -> Result<BackupVerifyResult, BackupError> {
     let path = PathBuf::from(&input.path);
     let header = backup_core::container::verify_header(&path)?;
-    match input.password.as_deref().filter(|password| !password.is_empty()) {
+    match input
+        .password
+        .as_deref()
+        .filter(|password| !password.is_empty())
+    {
         Some(password) => {
             let archive = backup_core::container::Archive::open(&path, password)?;
             Ok(BackupVerifyResult {
@@ -396,9 +402,7 @@ pub fn backup_verify(input: BackupVerifyInput) -> Result<BackupVerifyResult, Bac
 
 /// Write the pending-restore marker. The caller restarts the app afterwards.
 #[tauri::command]
-pub fn backup_schedule_restore(
-    path: String,
-) -> Result<BackupScheduleResult, BackupError> {
+pub fn backup_schedule_restore(path: String) -> Result<BackupScheduleResult, BackupError> {
     let data_dir = crate::config::dir();
     let pending = backup_core::startup::schedule(Path::new(&path), &data_dir)?;
     Ok(BackupScheduleResult {
@@ -496,7 +500,10 @@ pub async fn backup_apply(
         }
         Err(error) => {
             state.finish_error(error);
-            let _ = app.emit("backup:failed", failure_payload(BackupTaskKind::Restore, error));
+            let _ = app.emit(
+                "backup:failed",
+                failure_payload(BackupTaskKind::Restore, error),
+            );
         }
     }
     state.clear_cancel();

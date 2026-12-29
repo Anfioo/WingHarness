@@ -23,11 +23,15 @@ pub(crate) fn identity_for(application: &InstalledApplication) -> ApplicationUni
     ApplicationUninstallIdentity {
         schema_version: APPLICATION_UNINSTALL_IDENTITY_SCHEMA_VERSION,
         metadata: Some(ApplicationIdentityMetadata::Windows {
-            product_name: metadata.as_ref().and_then(|value| value.product_name.clone()),
+            product_name: metadata
+                .as_ref()
+                .and_then(|value| value.product_name.clone()),
             file_description: metadata
                 .as_ref()
                 .and_then(|value| value.file_description.clone()),
-            company_name: metadata.as_ref().and_then(|value| value.company_name.clone()),
+            company_name: metadata
+                .as_ref()
+                .and_then(|value| value.company_name.clone()),
             package_identity,
         }),
     }
@@ -119,7 +123,9 @@ mod tests {
             }),
             Vec::new(),
         ));
-        let Some(ApplicationIdentityMetadata::Windows { package_identity, .. }) = identity.metadata
+        let Some(ApplicationIdentityMetadata::Windows {
+            package_identity, ..
+        }) = identity.metadata
         else {
             panic!("Windows identity is always reported");
         };
@@ -139,7 +145,9 @@ mod tests {
             }),
             Vec::new(),
         ));
-        let Some(ApplicationIdentityMetadata::Windows { package_identity, .. }) = identity.metadata
+        let Some(ApplicationIdentityMetadata::Windows {
+            package_identity, ..
+        }) = identity.metadata
         else {
             panic!("Windows identity is always reported");
         };

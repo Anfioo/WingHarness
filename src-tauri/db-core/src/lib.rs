@@ -32,8 +32,8 @@ pub use models::{
     PlanProperty, QueryFile, SortKey, StatementOutcome, TabRecord, TablePage, WindowTabs,
 };
 pub use objects::{
-    ColumnInfo, Databases, DbObjectKind, DbTableKind, ForeignKey, IndexInfo, RoutineInfo, SchemaObjects,
-    SequenceInfo, TableDetails, TableInfo, TriggerInfo,
+    ColumnInfo, Databases, DbObjectKind, DbTableKind, ForeignKey, IndexInfo, RoutineInfo,
+    SchemaObjects, SequenceInfo, TableDetails, TableInfo, TriggerInfo,
 };
 pub use source::{DataSource, DbDriver};
 pub use split::SqlStatement;

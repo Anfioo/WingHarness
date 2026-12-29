@@ -100,4 +100,3 @@ pub(crate) async fn release_auto(
         .release_auto(rule_id, owner)
         .await
 }
-

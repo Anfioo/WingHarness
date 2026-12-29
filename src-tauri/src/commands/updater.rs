@@ -293,12 +293,16 @@ fn configured_endpoints(app: &AppHandle) -> Result<Vec<Url>, String> {
 /// GitHub, Cloudflare R2 and Gitee; anything else is shown by its host.
 fn endpoint_label(endpoint: &Url) -> String {
     let host = endpoint.host_str().unwrap_or_default().to_ascii_lowercase();
-    if host == "github.com" || host.ends_with(".github.com") || host.ends_with("githubusercontent.com")
+    if host == "github.com"
+        || host.ends_with(".github.com")
+        || host.ends_with("githubusercontent.com")
     {
         "GitHub".to_string()
     } else if host == "gitee.com" || host.ends_with(".gitee.com") {
         "Gitee".to_string()
-    } else if host.contains("cloudflare") || host.ends_with(".r2.dev") || host == "wingharness.dpdns.org"
+    } else if host.contains("cloudflare")
+        || host.ends_with(".r2.dev")
+        || host == "wingharness.dpdns.org"
     {
         "Cloudflare".to_string()
     } else {
@@ -384,6 +388,9 @@ mod tests {
 
     #[test]
     fn an_unknown_host_is_its_own_label() {
-        assert_eq!(label("https://mirror.example.test/latest.json"), "mirror.example.test");
+        assert_eq!(
+            label("https://mirror.example.test/latest.json"),
+            "mirror.example.test"
+        );
     }
 }

@@ -177,7 +177,10 @@ fn integration_status() -> ArchiveIntegrationStatus {
 
     let verb_ok = COMPRESS_ROOTS.iter().any(|(root, _)| {
         CURRENT_USER
-            .open(format!("{CLASSES}\\{root}\\shell\\{}", COMPRESS_VERBS[0].key))
+            .open(format!(
+                "{CLASSES}\\{root}\\shell\\{}",
+                COMPRESS_VERBS[0].key
+            ))
             .is_ok()
     }) || ARCHIVE_EXTENSIONS.iter().any(|extension| {
         CURRENT_USER
@@ -243,11 +246,7 @@ fn manifest(exe: &Path, icons: Option<&str>) -> Vec<(String, String, String)> {
             String::new(),
             "WingHarness Archive".to_string(),
         ));
-        entries.push((
-            format!("{prog_id}\\DefaultIcon"),
-            String::new(),
-            icon,
-        ));
+        entries.push((format!("{prog_id}\\DefaultIcon"), String::new(), icon));
         entries.push((
             format!("{prog_id}\\shell\\open\\command"),
             String::new(),
@@ -299,10 +298,7 @@ fn manifest(exe: &Path, icons: Option<&str>) -> Vec<(String, String, String)> {
     for extension in ARCHIVE_EXTENSIONS {
         for verb in EXTRACT_VERBS.iter() {
             entries.extend(verb_entries(
-                &format!(
-                    "SystemFileAssociations\\.{extension}\\shell\\{}",
-                    verb.key
-                ),
+                &format!("SystemFileAssociations\\.{extension}\\shell\\{}", verb.key),
                 &exe_icon,
                 &exe,
                 "%1",
@@ -551,9 +547,7 @@ fn remember_association(
     backup
         .set_string(name, previous.as_deref().unwrap_or(""))
         .map_err(|error| {
-            format!(
-                "Cannot write HKCU\\{CLASSES}\\{ASSOCIATION_BACKUP} value \"{name}\": {error}"
-            )
+            format!("Cannot write HKCU\\{CLASSES}\\{ASSOCIATION_BACKUP} value \"{name}\": {error}")
         })
 }
 
@@ -692,7 +686,9 @@ fn write_manifest(exe: &Path) -> Result<(), String> {
 
         if let Err(error) = key.set_string(&name, &value) {
             roll_back(&created, &replaced);
-            return Err(format!("Cannot write HKCU\\{path} value \"{name}\": {error}"));
+            return Err(format!(
+                "Cannot write HKCU\\{path} value \"{name}\": {error}"
+            ));
         }
     }
 
@@ -837,11 +833,7 @@ mod tests {
         key_manifest(Path::new(EXE), Some(ICONS))
     }
 
-    fn find<'a>(
-        entries: &'a [(String, String, String)],
-        key: &str,
-        name: &str,
-    ) -> Option<&'a str> {
+    fn find<'a>(entries: &'a [(String, String, String)], key: &str, name: &str) -> Option<&'a str> {
         entries
             .iter()
             .find(|(key_path, value_name, _)| key_path == key && value_name == name)
@@ -928,13 +920,20 @@ mod tests {
     fn manifest_registers_the_application_and_supported_types() {
         let entries = entries();
         let application = "Applications\\wingharness.exe";
-        assert_eq!(find(&entries, application, "FriendlyAppName"), Some("WingHarness"));
+        assert_eq!(
+            find(&entries, application, "FriendlyAppName"),
+            Some("WingHarness")
+        );
         assert_eq!(
             find(&entries, &format!("{application}\\DefaultIcon"), ""),
             Some(r#""C:\Program Files\WingHarness\wingharness.exe",0"#)
         );
         assert_eq!(
-            find(&entries, &format!("{application}\\shell\\open\\command"), ""),
+            find(
+                &entries,
+                &format!("{application}\\shell\\open\\command"),
+                ""
+            ),
             Some(r#""C:\Program Files\WingHarness\wingharness.exe" "%1""#)
         );
         for extension in ARCHIVE_EXTENSIONS {
@@ -1014,9 +1013,8 @@ mod tests {
                 assert_eq!(find(&entries, &key, "MUIVerb"), Some(label));
                 assert_eq!(find(&entries, &key, "MultiSelectModel"), Some("Player"));
                 assert_eq!(find(&entries, &key, "Position"), Some(position));
-                let expected = format!(
-                    "\"C:\\Program Files\\WingHarness\\wingharness.exe\" {flag} \"%1\""
-                );
+                let expected =
+                    format!("\"C:\\Program Files\\WingHarness\\wingharness.exe\" {flag} \"%1\"");
                 assert_eq!(
                     find(&entries, &format!("{key}\\command"), ""),
                     Some(expected.as_str())
@@ -1065,11 +1063,7 @@ mod tests {
             let (kind, rest) = line
                 .split_once(' ')
                 .expect("the hook only holds directives");
-            let quoted: Vec<&str> = rest
-                .split('"')
-                .skip(1)
-                .step_by(2)
-                .collect();
+            let quoted: Vec<&str> = rest.split('"').skip(1).step_by(2).collect();
             match kind {
                 // The restore macro reads the backup and writes it back; it
                 // touches no key the manifest owns.

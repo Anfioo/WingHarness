@@ -255,7 +255,9 @@ fn endpoint_label(href: &str) -> &str {
         .to_ascii_lowercase();
     if host.ends_with("github.com") {
         "GitHub"
-    } else if host.contains("cloudflare") || host.ends_with("r2.dev") || host == "wingharness.dpdns.org"
+    } else if host.contains("cloudflare")
+        || host.ends_with("r2.dev")
+        || host == "wingharness.dpdns.org"
     {
         "Cloudflare"
     } else {
@@ -266,7 +268,11 @@ fn endpoint_label(href: &str) -> &str {
 /// The key `platforms` uses for this machine — the updater's own target
 /// spelling, which is what the release workflow writes.
 fn target_key() -> Option<&'static str> {
-    match (cfg!(target_os = "windows"), cfg!(target_arch = "x86_64"), cfg!(target_arch = "aarch64")) {
+    match (
+        cfg!(target_os = "windows"),
+        cfg!(target_arch = "x86_64"),
+        cfg!(target_arch = "aarch64"),
+    ) {
         (true, true, _) => Some("windows-x86_64"),
         (true, _, true) => Some("windows-aarch64"),
         _ => None,
@@ -299,8 +305,8 @@ pub fn read_archive(path: &str, sha256: &str, size: u64) -> Result<Response, Str
         ));
     }
 
-    let bytes = std::fs::read(path)
-        .map_err(|error| format!("Cannot read {}: {error}", path.display()))?;
+    let bytes =
+        std::fs::read(path).map_err(|error| format!("Cannot read {}: {error}", path.display()))?;
     let digest = hex(&Sha256::digest(&bytes));
     if !digest.eq_ignore_ascii_case(sha256.trim()) {
         return Err(format!(
@@ -481,9 +487,28 @@ fn is_reserved_device(name: &str) -> bool {
     let stem = name.split('.').next().unwrap_or(name).to_ascii_uppercase();
     matches!(
         stem.as_str(),
-        "CON" | "PRN" | "AUX" | "NUL" | "COM1" | "COM2" | "COM3" | "COM4" | "COM5"
-            | "COM6" | "COM7" | "COM8" | "COM9" | "LPT1" | "LPT2" | "LPT3" | "LPT4"
-            | "LPT5" | "LPT6" | "LPT7" | "LPT8" | "LPT9"
+        "CON"
+            | "PRN"
+            | "AUX"
+            | "NUL"
+            | "COM1"
+            | "COM2"
+            | "COM3"
+            | "COM4"
+            | "COM5"
+            | "COM6"
+            | "COM7"
+            | "COM8"
+            | "COM9"
+            | "LPT1"
+            | "LPT2"
+            | "LPT3"
+            | "LPT4"
+            | "LPT5"
+            | "LPT6"
+            | "LPT7"
+            | "LPT8"
+            | "LPT9"
     )
 }
 
@@ -623,7 +648,10 @@ mod tests {
             endpoint_label("https://wingharness.dpdns.org/WhCodeg/latest/server.json"),
             "Cloudflare"
         );
-        assert_eq!(endpoint_label("https://mirror.example.test/server.json"), "Mirror");
+        assert_eq!(
+            endpoint_label("https://mirror.example.test/server.json"),
+            "Mirror"
+        );
     }
 
     #[test]

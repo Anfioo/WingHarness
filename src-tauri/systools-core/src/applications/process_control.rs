@@ -94,7 +94,9 @@ pub(crate) fn running_identities(
             .cmp(&right.executable_name.to_ascii_lowercase())
             .then_with(|| {
                 running_identity::path_identity_key(
-                    left.executable_path.as_deref().unwrap_or(std::path::Path::new("")),
+                    left.executable_path
+                        .as_deref()
+                        .unwrap_or(std::path::Path::new("")),
                 )
                 .cmp(&running_identity::path_identity_key(
                     right
@@ -135,13 +137,12 @@ pub(crate) fn close_application_processes_many(
     if validation_errors.iter().all(Option::is_some) {
         return validation_errors
             .into_iter()
-            .map(|error| Err(error.unwrap_or_else(|| "application_close_target_invalid".to_string())))
+            .map(|error| {
+                Err(error.unwrap_or_else(|| "application_close_target_invalid".to_string()))
+            })
             .collect();
     }
-    let matchers = targets
-        .iter()
-        .map(TargetMatcher::new)
-        .collect::<Vec<_>>();
+    let matchers = targets.iter().map(TargetMatcher::new).collect::<Vec<_>>();
     let cancellation = Cancellation::new();
     let initial_snapshot = match enumerate_processes(&cancellation) {
         Ok(snapshot) => snapshot,
@@ -526,11 +527,7 @@ fn request_close(mode: ApplicationProcessCloseMode, pids: &[u32]) -> Result<(), 
     if ids.is_empty() {
         return Ok(());
     }
-    let list = ids
-        .iter()
-        .map(u32::to_string)
-        .collect::<Vec<_>>()
-        .join(",");
+    let list = ids.iter().map(u32::to_string).collect::<Vec<_>>().join(",");
     let template = match mode {
         ApplicationProcessCloseMode::Graceful => GRACEFUL_CLOSE_SCRIPT,
         ApplicationProcessCloseMode::Force => FORCE_CLOSE_SCRIPT,
@@ -569,8 +566,7 @@ fn validate_target(target: &ApplicationProcessTarget) -> Result<(), String> {
     {
         return Err("application_close_target_path_invalid".to_string());
     }
-    if requires_exact_close_identity(&target.executable_names)
-        && target.executable_paths.is_empty()
+    if requires_exact_close_identity(&target.executable_names) && target.executable_paths.is_empty()
     {
         return Err("application_close_target_requires_exact_path".to_string());
     }

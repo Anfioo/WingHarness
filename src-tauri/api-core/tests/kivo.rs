@@ -380,7 +380,10 @@ fn apply_import_optimistic_lock_accepts_current_and_rejects_stale() {
 
 #[test]
 fn import_document_above_8_mib_is_rejected() {
-    let oversized = format!(r#"{{"kivo":"1.0","padding":"{}"}}"#, "x".repeat(8 * 1024 * 1024));
+    let oversized = format!(
+        r#"{{"kivo":"1.0","padding":"{}"}}"#,
+        "x".repeat(8 * 1024 * 1024)
+    );
     let error = parse_import_content(&oversized, &KivoImportTarget::default()).unwrap_err();
     assert!(error.to_string().contains("8 MiB"), "got {error}");
 }
@@ -608,7 +611,8 @@ fn redaction_applies_to_every_export_format() {
     };
     let mut options = export_options("kivo", false);
     options.exclude_env_contained_fields = true;
-    options.env_vars
+    options
+        .env_vars
         .insert("token".to_string(), "resolved-secret".to_string());
 
     for &(format, _) in FORMATS {

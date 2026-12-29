@@ -585,7 +585,11 @@ fn assets_publish_retry_does_not_overwrite_newer_local_edits() {
 
     // The user edits the file before retrying. The old snapshot holds the
     // original bytes; restoring it would silently lose this edit.
-    write(&root, "skills/web-search/SKILL.md", "edited after the failure\n");
+    write(
+        &root,
+        "skills/web-search/SKILL.md",
+        "edited after the failure\n",
+    );
     fs::remove_file(root.join("block-asset-commit")).unwrap();
 
     let outcome = publish::publish(
@@ -629,7 +633,11 @@ fn assets_publish_retry_does_not_overwrite_newer_local_edits() {
     assert_eq!(again.version, "0.0.2");
     assert!(again.asset_commit.is_none());
     assert!(!again.pending);
-    assert_eq!(commit_count(&root), commits, "an unchanged publish is a no-op");
+    assert_eq!(
+        commit_count(&root),
+        commits,
+        "an unchanged publish is a no-op"
+    );
 }
 
 #[test]

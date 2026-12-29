@@ -5,10 +5,10 @@
 //! settings file.
 
 pub mod handle_scan;
-pub mod util;
 pub mod sampler;
 pub mod service;
 pub mod store;
+pub mod util;
 
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};

@@ -380,8 +380,9 @@ fn rewrite_projects(plan: &mut RewritePlan, old_home: &str, new_home: &str) {
     }
 
     if dropped > 0 {
-        plan.notes
-            .push(format!("removed {dropped} recent projects that no longer exist"));
+        plan.notes.push(format!(
+            "removed {dropped} recent projects that no longer exist"
+        ));
     }
     commit(
         plan,
@@ -480,17 +481,15 @@ fn rewrite_db_sources(
     };
     let mut folders: Vec<String> = entries
         .flatten()
-        .filter(|entry| {
-            entry
-                .file_type()
-                .map(|kind| kind.is_dir())
-                .unwrap_or(false)
-        })
+        .filter(|entry| entry.file_type().map(|kind| kind.is_dir()).unwrap_or(false))
         .map(|entry| entry.file_name().to_string_lossy().into_owned())
         .collect();
     folders.sort();
     for folder in folders {
-        let final_folder = renamed.get(&folder).cloned().unwrap_or_else(|| folder.clone());
+        let final_folder = renamed
+            .get(&folder)
+            .cloned()
+            .unwrap_or_else(|| folder.clone());
         let source = projects_dir.join(&folder).join("data-sources.toml");
         let target = projects_dir.join(&final_folder).join("data-sources.toml");
         rewrite_data_sources_toml(plan, &source, &target, machine);
@@ -694,9 +693,7 @@ fn rewrite_git_tabs(plan: &mut RewritePlan, dir: &Path, old_home: &str, new_home
                     continue;
                 };
                 let rewritten = json::rewrite_path(raw, old_home, new_home);
-                if Path::new(&rewritten).is_dir()
-                    && seen.insert(json::normalized_key(&rewritten))
-                {
+                if Path::new(&rewritten).is_dir() && seen.insert(json::normalized_key(&rewritten)) {
                     tabs.push(Value::String(rewritten));
                 }
             }
@@ -958,9 +955,7 @@ fn rewrite_recent_repositories(plan: &mut RewritePlan, dir: &Path, old_home: &st
             continue;
         };
         let rewritten = json::rewrite_path(&raw, old_home, new_home);
-        if !Path::new(&rewritten).is_dir()
-            || !seen.insert(json::normalized_key(&rewritten))
-        {
+        if !Path::new(&rewritten).is_dir() || !seen.insert(json::normalized_key(&rewritten)) {
             continue;
         }
         object.insert("path".into(), json!(rewritten));
@@ -1044,9 +1039,7 @@ fn rewrite_svn_recent(plan: &mut RewritePlan, dir: &Path, old_home: &str, new_ho
             continue;
         };
         let rewritten = json::rewrite_path(&raw, old_home, new_home);
-        if !Path::new(&rewritten).is_dir()
-            || !seen.insert(json::normalized_key(&rewritten))
-        {
+        if !Path::new(&rewritten).is_dir() || !seen.insert(json::normalized_key(&rewritten)) {
             continue;
         }
         object.insert("path".into(), json!(rewritten));
@@ -1233,7 +1226,10 @@ fn rewrite_md_session(plan: &mut RewritePlan, old_home: &str, new_home: &str) {
             {
                 json!(rewritten)
             } else {
-                kept.first().cloned().map(Value::String).unwrap_or(Value::Null)
+                kept.first()
+                    .cloned()
+                    .map(Value::String)
+                    .unwrap_or(Value::Null)
             };
             object.insert("activePath".into(), next);
         }
@@ -1281,8 +1277,7 @@ fn rewrite_mise(plan: &mut RewritePlan, old_home: &str, new_home: &str) {
                     continue;
                 };
                 let rewritten = json::rewrite_path(&raw, old_home, new_home);
-                if !Path::new(&rewritten).is_dir()
-                    || !seen.insert(json::normalized_key(&rewritten))
+                if !Path::new(&rewritten).is_dir() || !seen.insert(json::normalized_key(&rewritten))
                 {
                     continue;
                 }
@@ -1325,10 +1320,7 @@ fn rewrite_moin_categories(plan: &mut RewritePlan, old_home: &str, new_home: &st
                     continue;
                 };
                 for key in ["save_dir", "incomplete_dir"] {
-                    let Some(raw) = category
-                        .get(key)
-                        .and_then(Value::as_str)
-                        .map(str::to_owned)
+                    let Some(raw) = category.get(key).and_then(Value::as_str).map(str::to_owned)
                     else {
                         continue;
                     };
@@ -1661,11 +1653,7 @@ fn rewrite_string_field(
     true
 }
 
-fn rewrite_root_field(
-    object: &mut Map<String, Value>,
-    key: &str,
-    machine: &MachinePaths,
-) -> bool {
+fn rewrite_root_field(object: &mut Map<String, Value>, key: &str, machine: &MachinePaths) -> bool {
     let Some(Value::String(raw)) = object.get(key) else {
         return false;
     };
@@ -1764,10 +1752,7 @@ fn rewrite_agent_sync_projects(plan: &mut RewritePlan, dir: &Path, machine: &Mac
                 .file_type()
                 .map(|kind| kind.is_file())
                 .unwrap_or(false)
-                && entry
-                    .file_name()
-                    .to_string_lossy()
-                    .ends_with(".local.json")
+                && entry.file_name().to_string_lossy().ends_with(".local.json")
         })
         .map(|entry| entry.path())
         .collect();
@@ -1820,12 +1805,7 @@ fn rewrite_agent_sync_git(plan: &mut RewritePlan, dir: &Path, machine: &MachineP
     if let Ok(entries) = fs::read_dir(&worktrees) {
         let mut directories: Vec<PathBuf> = entries
             .flatten()
-            .filter(|entry| {
-                entry
-                    .file_type()
-                    .map(|kind| kind.is_dir())
-                    .unwrap_or(false)
-            })
+            .filter(|entry| entry.file_type().map(|kind| kind.is_dir()).unwrap_or(false))
             .map(|entry| entry.path())
             .collect();
         directories.sort();
@@ -1841,14 +1821,8 @@ fn rewrite_agent_sync_git(plan: &mut RewritePlan, dir: &Path, machine: &MachineP
         let mut stores: Vec<PathBuf> = entries
             .flatten()
             .filter(|entry| {
-                entry
-                    .file_type()
-                    .map(|kind| kind.is_dir())
-                    .unwrap_or(false)
-                    && entry
-                        .file_name()
-                        .to_string_lossy()
-                        .starts_with("repo-")
+                entry.file_type().map(|kind| kind.is_dir()).unwrap_or(false)
+                    && entry.file_name().to_string_lossy().starts_with("repo-")
             })
             .map(|entry| entry.path())
             .collect();
@@ -1899,11 +1873,7 @@ fn rewrite_agent_sync_gitdir(plan: &mut RewritePlan, path: &Path, machine: &Mach
     );
 }
 
-fn rewrite_agent_sync_worktree_file(
-    plan: &mut RewritePlan,
-    path: &Path,
-    machine: &MachinePaths,
-) {
+fn rewrite_agent_sync_worktree_file(plan: &mut RewritePlan, path: &Path, machine: &MachinePaths) {
     let text = match fs::read_to_string(path) {
         Ok(text) => text,
         Err(error) => {

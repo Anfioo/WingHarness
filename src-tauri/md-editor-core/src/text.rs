@@ -206,9 +206,9 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> MdEditorResult<()> {
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty())
         .unwrap_or_else(|| Path::new("."));
-    let name = path.file_name().ok_or_else(|| {
-        MdEditorError::invalid_input("path", "The path has no file name.")
-    })?;
+    let name = path
+        .file_name()
+        .ok_or_else(|| MdEditorError::invalid_input("path", "The path has no file name."))?;
     let sequence = TEMP_FILE_SEQUENCE.fetch_add(1, Ordering::Relaxed);
     let temp = directory.join(format!(
         ".{}.{}.{}.tmp",
@@ -234,8 +234,5 @@ fn write_and_rename(temp: &Path, path: &Path, bytes: &[u8]) -> std::io::Result<(
 }
 
 fn io_error(operation: &str, path: &Path, error: std::io::Error) -> MdEditorError {
-    MdEditorError::io(format!(
-        "Failed to {operation} {}: {error}",
-        path.display()
-    ))
+    MdEditorError::io(format!("Failed to {operation} {}: {error}", path.display()))
 }

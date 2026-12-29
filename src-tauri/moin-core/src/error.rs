@@ -44,7 +44,10 @@ impl MoinError {
     }
 
     pub fn not_found(kind: &str, id: &str) -> Self {
-        Self::new(MoinErrorCode::NotFound, format!("{kind} '{id}' was not found."))
+        Self::new(
+            MoinErrorCode::NotFound,
+            format!("{kind} '{id}' was not found."),
+        )
     }
 
     pub fn invalid_input(field: &str, message: impl Into<String>) -> Self {

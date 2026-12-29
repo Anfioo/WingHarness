@@ -46,7 +46,13 @@ pub fn read_system(app: &AppHandle, config: &AutostartConfig) -> SystemRegistrat
     let run_registered = run_exists && windows::run_entry_registered(app);
     let task_exists = windows::task_exists();
     let task_registered = task_exists && windows::task_registered();
-    let matches = matches_expected(expected, run_registered, run_exists, task_registered, task_exists);
+    let matches = matches_expected(
+        expected,
+        run_registered,
+        run_exists,
+        task_registered,
+        task_exists,
+    );
 
     SystemRegistration {
         run_registered,

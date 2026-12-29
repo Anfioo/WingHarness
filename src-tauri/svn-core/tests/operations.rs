@@ -19,7 +19,10 @@ fn apply_patch_rejects_an_empty_patch_before_spawning_svn() {
     let error = runtime()
         .block_on(core::apply_patch("some-workspace", "   \n", false))
         .unwrap_err();
-    assert!(matches!(error, SvnError::InvalidArguments(_)), "got {error:?}");
+    assert!(
+        matches!(error, SvnError::InvalidArguments(_)),
+        "got {error:?}"
+    );
 }
 
 #[test]
@@ -27,7 +30,11 @@ fn apply_patch_rejects_a_missing_workspace() {
     let missing = std::env::temp_dir().join("svn-core-no-such-workspace-directory");
     let _ = std::fs::remove_dir_all(&missing);
     let error = runtime()
-        .block_on(core::apply_patch(missing.to_str().unwrap(), "Index: a\n", false))
+        .block_on(core::apply_patch(
+            missing.to_str().unwrap(),
+            "Index: a\n",
+            false,
+        ))
         .unwrap_err();
     assert!(matches!(error, SvnError::CommandFailed(_)), "got {error:?}");
 }
@@ -93,7 +100,12 @@ fn operations_round_trip_against_a_local_repository() {
             .unwrap();
         assert!(log.iter().any(|entry| entry.message.contains("add hello")));
 
-        core::revert(wc_str, &["hello.txt".to_string()]).await.unwrap();
-        assert_eq!(std::fs::read_to_string(wc.join("hello.txt")).unwrap(), "hello\n");
+        core::revert(wc_str, &["hello.txt".to_string()])
+            .await
+            .unwrap();
+        assert_eq!(
+            std::fs::read_to_string(wc.join("hello.txt")).unwrap(),
+            "hello\n"
+        );
     });
 }

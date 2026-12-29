@@ -17,10 +17,7 @@ fn require_id(id: &str) -> FrpResult<&str> {
     Ok(trimmed)
 }
 
-pub(crate) async fn list(
-    state: &FrpState,
-    profile_id: Option<&str>,
-) -> FrpResult<Vec<TunnelView>> {
+pub(crate) async fn list(state: &FrpState, profile_id: Option<&str>) -> FrpResult<Vec<TunnelView>> {
     let workspace = store::current(state)?;
     Ok(tunnels::list(&workspace, profile_id))
 }
@@ -29,11 +26,7 @@ pub(crate) async fn create(state: &FrpState, input: TunnelInput) -> FrpResult<Tu
     store::update(state, |workspace| tunnels::create(workspace, &input))
 }
 
-pub(crate) async fn update(
-    state: &FrpState,
-    id: &str,
-    input: TunnelInput,
-) -> FrpResult<Tunnel> {
+pub(crate) async fn update(state: &FrpState, id: &str, input: TunnelInput) -> FrpResult<Tunnel> {
     let id = require_id(id)?;
     store::update(state, |workspace| tunnels::update(workspace, id, &input))
 }

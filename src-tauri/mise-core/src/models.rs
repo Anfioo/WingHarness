@@ -316,7 +316,10 @@ impl MiseActionResult {
 
     /// The sum of every command's own duration.
     pub fn duration_ms(&self) -> u64 {
-        self.commands.iter().map(|command| command.duration_ms).sum()
+        self.commands
+            .iter()
+            .map(|command| command.duration_ms)
+            .sum()
     }
 
     pub fn stdout(&self) -> String {

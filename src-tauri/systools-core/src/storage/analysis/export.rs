@@ -1,6 +1,8 @@
 use std::time::Instant;
 
-use super::models::{AnalysisCoverage, AnalysisIndexSnapshot, AnalysisScanMode, DirectoryEntryInfo};
+use super::models::{
+    AnalysisCoverage, AnalysisIndexSnapshot, AnalysisScanMode, DirectoryEntryInfo,
+};
 use crate::{
     platform::contracts::diagnostics,
     reporting::analysis::{AnalysisReport, AnalysisReportScan},

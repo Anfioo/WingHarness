@@ -16,10 +16,9 @@ use crate::unversioned::resolve_workspace_child;
 /// wait: the program is the user's, and the app only needs it to have started.
 fn spawn(mut command: Command) -> Result<(), SvnError> {
     crate::proc::hide_console(&mut command);
-    command
-        .spawn()
-        .map(|_| ())
-        .map_err(|error| SvnError::CommandFailed(format!("failed to open the working copy: {error}")))
+    command.spawn().map(|_| ()).map_err(|error| {
+        SvnError::CommandFailed(format!("failed to open the working copy: {error}"))
+    })
 }
 
 /// Open the working copy itself in `target`.

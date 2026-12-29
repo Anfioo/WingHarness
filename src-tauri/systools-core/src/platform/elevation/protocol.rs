@@ -62,9 +62,7 @@ impl LaunchRequest {
 
     pub(super) fn message_directory(&self) -> Option<PathBuf> {
         match self {
-            Self::Settings { request, .. } => {
-                request.parent().map(ToOwned::to_owned)
-            }
+            Self::Settings { request, .. } => request.parent().map(ToOwned::to_owned),
             _ => None,
         }
     }

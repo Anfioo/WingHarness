@@ -90,10 +90,10 @@ ON CONFLICT(id) DO UPDATE SET
 /// Whether `tasks` carries a column. A migration that removes one has to run on
 /// both a database from an older release and one this version just created.
 async fn has_column(pool: &SqlitePool, name: &str) -> Result<bool, sqlx::Error> {
-    let rows = sqlx::query("PRAGMA table_info(tasks)").fetch_all(pool).await?;
-    Ok(rows
-        .iter()
-        .any(|row| row.get::<String, _>("name") == name))
+    let rows = sqlx::query("PRAGMA table_info(tasks)")
+        .fetch_all(pool)
+        .await?;
+    Ok(rows.iter().any(|row| row.get::<String, _>("name") == name))
 }
 
 #[derive(Clone)]
@@ -195,7 +195,9 @@ impl Store {
 /// database message attached, which is what the engine reports to the UI.
 impl From<sqlx::Error> for MoinError {
     fn from(error: sqlx::Error) -> Self {
-        MoinError::io(format!("The downloads database rejected the request: {error}"))
+        MoinError::io(format!(
+            "The downloads database rejected the request: {error}"
+        ))
     }
 }
 
@@ -302,8 +304,17 @@ mod tests {
             .into_iter()
             .filter_map(|row| row.try_get::<String, _>("name").ok())
             .collect();
-        for column in ["headers", "final_dir", "backend", "category", "completed_at"] {
-            assert!(columns.iter().any(|name| name == column), "{column} is missing");
+        for column in [
+            "headers",
+            "final_dir",
+            "backend",
+            "category",
+            "completed_at",
+        ] {
+            assert!(
+                columns.iter().any(|name| name == column),
+                "{column} is missing"
+            );
         }
     }
 
@@ -341,8 +352,12 @@ mod tests {
         let store = Store::open(dir.path()).await.unwrap();
         store.upsert(&task("plain", 1)).await.unwrap();
         let mut with_headers = task("auth", 2);
-        with_headers.headers.insert("Cookie".to_string(), "a=b".to_string());
-        with_headers.headers.insert("Referer".to_string(), "https://example.test/".to_string());
+        with_headers
+            .headers
+            .insert("Cookie".to_string(), "a=b".to_string());
+        with_headers
+            .headers
+            .insert("Referer".to_string(), "https://example.test/".to_string());
         store.upsert(&with_headers).await.unwrap();
 
         assert_eq!(raw_headers(&store, "plain").await, None);
@@ -355,7 +370,12 @@ mod tests {
         let all = store.all().await.unwrap();
         let auth = all.iter().find(|task| task.id == "auth").unwrap();
         assert_eq!(auth.headers, with_headers.headers);
-        assert!(all.iter().find(|task| task.id == "plain").unwrap().headers.is_empty());
+        assert!(all
+            .iter()
+            .find(|task| task.id == "plain")
+            .unwrap()
+            .headers
+            .is_empty());
     }
 
     #[tokio::test]
@@ -406,7 +426,9 @@ mod tests {
         migrated.backend = Some("embedded".to_string());
         migrated.category = Some("archives".to_string());
         migrated.final_dir = Some("D:/Downloads".to_string());
-        migrated.headers.insert("Cookie".to_string(), "a=b".to_string());
+        migrated
+            .headers
+            .insert("Cookie".to_string(), "a=b".to_string());
         store.upsert(&migrated).await.unwrap();
 
         let reloaded = store.all().await.unwrap();
@@ -414,7 +436,10 @@ mod tests {
         assert_eq!(reloaded[0].backend.as_deref(), Some("embedded"));
         assert_eq!(reloaded[0].category.as_deref(), Some("archives"));
         assert_eq!(reloaded[0].final_dir.as_deref(), Some("D:/Downloads"));
-        assert_eq!(reloaded[0].headers.get("Cookie").map(String::as_str), Some("a=b"));
+        assert_eq!(
+            reloaded[0].headers.get("Cookie").map(String::as_str),
+            Some("a=b")
+        );
     }
 
     #[tokio::test]

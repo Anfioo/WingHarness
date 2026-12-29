@@ -170,7 +170,11 @@ mod tests {
     fn falls_back_to_default_visibility() {
         let settings = CcsSettings::default();
         for app in AppType::ALL {
-            assert!(settings.is_visible(app), "{} should be visible", app.as_str());
+            assert!(
+                settings.is_visible(app),
+                "{} should be visible",
+                app.as_str()
+            );
         }
     }
 

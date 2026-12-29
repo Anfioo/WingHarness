@@ -42,11 +42,7 @@ pub fn on_startup(dir: &Path) -> BackupResult<()> {
 ///
 /// Deleting is best effort and per path: one locked file lands in `failed`
 /// without stopping the rest of the sweep.
-pub fn cleanup(
-    what: CleanupWhat,
-    dir: &Path,
-    report: &Path,
-) -> BackupResult<BackupCleanupResult> {
+pub fn cleanup(what: CleanupWhat, dir: &Path, report: &Path) -> BackupResult<BackupCleanupResult> {
     let mut result = BackupCleanupResult::default();
     match what {
         CleanupWhat::PreRestore => remove_pre_restore(report, &mut result),

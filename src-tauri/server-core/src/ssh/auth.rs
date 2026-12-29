@@ -52,11 +52,14 @@ pub(crate) async fn authenticate(
             }
             let passphrase = vault_secrets::read(&profile.id, vault_secrets::PASSPHRASE)?
                 .filter(|value| !value.is_empty());
-            let key = russh::keys::decode_secret_key(text.as_str(), passphrase.as_deref().map(String::as_str))
-                .map_err(|error| {
-                    log::warn!("server_ssh_key_decode_failed error={error}");
-                    credential_error("invalid-private-key")
-                })?;
+            let key = russh::keys::decode_secret_key(
+                text.as_str(),
+                passphrase.as_deref().map(String::as_str),
+            )
+            .map_err(|error| {
+                log::warn!("server_ssh_key_decode_failed error={error}");
+                credential_error("invalid-private-key")
+            })?;
 
             let hash_algorithm = handle
                 .best_supported_rsa_hash()

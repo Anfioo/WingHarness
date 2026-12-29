@@ -64,22 +64,34 @@ fn assert_no_temp_files(dir: &Path) {
 fn typed_values_round_trip_and_leave_no_temp_files() {
     let (_guard, dir) = setup();
 
-    assert!(store::read_json::<SvnStatus>("typed.json").unwrap().is_none());
+    assert!(store::read_json::<SvnStatus>("typed.json")
+        .unwrap()
+        .is_none());
     let mut value = status("src/a");
     value.locked = true;
     store::write_json("typed.json", &value).unwrap();
-    let loaded = store::read_json::<SvnStatus>("typed.json").unwrap().unwrap();
+    let loaded = store::read_json::<SvnStatus>("typed.json")
+        .unwrap()
+        .unwrap();
     assert_eq!(loaded.path, "src/a");
     assert!(loaded.locked);
 
     // A second write replaces the first rather than leaving both behind.
     value.path = "src/b".to_string();
     store::write_json("typed.json", &value).unwrap();
-    assert_eq!(store::read_json::<SvnStatus>("typed.json").unwrap().unwrap().path, "src/b");
+    assert_eq!(
+        store::read_json::<SvnStatus>("typed.json")
+            .unwrap()
+            .unwrap()
+            .path,
+        "src/b"
+    );
     assert_no_temp_files(&dir);
 
     store::remove_file("typed.json").unwrap();
-    assert!(store::read_json::<SvnStatus>("typed.json").unwrap().is_none());
+    assert!(store::read_json::<SvnStatus>("typed.json")
+        .unwrap()
+        .is_none());
     // Removing a missing file is not an error.
     store::remove_file("typed.json").unwrap();
 }
@@ -162,7 +174,10 @@ fn export_stash_writes_where_pointed() {
     let _ = std::fs::remove_file(&target);
 
     store::export_stash(target.to_str().unwrap(), "patch contents\n").unwrap();
-    assert_eq!(std::fs::read_to_string(&target).unwrap(), "patch contents\n");
+    assert_eq!(
+        std::fs::read_to_string(&target).unwrap(),
+        "patch contents\n"
+    );
     assert!(store::export_stash("   ", "x").is_err());
 
     let _ = std::fs::remove_file(&target);
@@ -174,8 +189,14 @@ fn models_serialize_camel_case_on_the_wire() {
 
     store::write_json("wire.json", &status("src/a")).unwrap();
     let raw = std::fs::read_to_string(dir.join("wire.json")).unwrap();
-    assert!(raw.contains("\"statusCode\""), "missing camelCase field: {raw}");
-    assert!(raw.contains("\"propStatus\""), "missing camelCase field: {raw}");
+    assert!(
+        raw.contains("\"statusCode\""),
+        "missing camelCase field: {raw}"
+    );
+    assert!(
+        raw.contains("\"propStatus\""),
+        "missing camelCase field: {raw}"
+    );
     assert!(!raw.contains("status_code"), "snake_case leaked: {raw}");
 
     let log = SvnLogEntry {
@@ -190,7 +211,10 @@ fn models_serialize_camel_case_on_the_wire() {
     };
     store::write_json("wire-log.json", &log).unwrap();
     let raw = std::fs::read_to_string(dir.join("wire-log.json")).unwrap();
-    assert!(raw.contains("\"changedPaths\""), "missing camelCase field: {raw}");
+    assert!(
+        raw.contains("\"changedPaths\""),
+        "missing camelCase field: {raw}"
+    );
 
     store::remove_file("wire.json").unwrap();
     store::remove_file("wire-log.json").unwrap();

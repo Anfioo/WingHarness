@@ -193,12 +193,7 @@ pub(crate) fn is_owned_by_document(app: &AppHandle, tab_id: &str, document: &str
 /// or by none at all, a leftover — belongs to the page that was just replaced
 /// and is safe to remove. Tabs of other windows are untouched: the main
 /// window's browser page and the server manager's browser both use this module.
-pub(crate) fn sweep_other_documents(
-    app: &AppHandle,
-    window: &str,
-    document: &str,
-    keep: &str,
-) {
+pub(crate) fn sweep_other_documents(app: &AppHandle, window: &str, document: &str, keep: &str) {
     // Tabs this table knows about in this window, opened by another document.
     let foreign: Vec<String> = app
         .state::<BrowserState>()

@@ -712,25 +712,24 @@ pub fn apply_mcp_writes(
             let key = server_manifest_key(merged);
             let digest = writer::content_digest(key.as_bytes());
             let size = key.len() as u64;
-            let entry = entries
-                .entry(write.server.clone())
-                .or_insert_with(|| {
-                    let (source_scope, source_project_id) = crate::assets::install::resolve_entry_source(
+            let entry = entries.entry(write.server.clone()).or_insert_with(|| {
+                let (source_scope, source_project_id) =
+                    crate::assets::install::resolve_entry_source(
                         existing,
                         source,
                         AssetKind::Mcp,
                         &write.server,
                     );
-                    InstallMapEntry {
-                        asset_type: AssetKind::Mcp,
-                        asset_id: write.server.clone(),
-                        source_scope,
-                        source_project_id,
-                        version: server_meta.version.clone(),
-                        content_digest: server_meta.content_digest.clone().unwrap_or_default(),
-                        targets: Vec::new(),
-                    }
-                });
+                InstallMapEntry {
+                    asset_type: AssetKind::Mcp,
+                    asset_id: write.server.clone(),
+                    source_scope,
+                    source_project_id,
+                    version: server_meta.version.clone(),
+                    content_digest: server_meta.content_digest.clone().unwrap_or_default(),
+                    targets: Vec::new(),
+                }
+            });
             entry.targets.push(InstalledTarget {
                 agent: write.agent.clone(),
                 scope: write.scope.clone(),

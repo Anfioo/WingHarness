@@ -1140,7 +1140,10 @@ mod tests {
         .fetch_one(&pool)
         .await
         .expect("search the header index");
-        assert_eq!(indexed, 1, "a synced header must be searchable before it is opened");
+        assert_eq!(
+            indexed, 1,
+            "a synced header must be searchable before it is opened"
+        );
 
         let (last_uid, uid_validity): (i64, String) = sqlx::query_as(
             "SELECT last_uid, uid_validity FROM folder_sync_states WHERE folder_id = ?1",

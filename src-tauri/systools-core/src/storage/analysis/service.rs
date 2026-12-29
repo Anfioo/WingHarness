@@ -188,8 +188,8 @@ impl AnalysisService {
                     "duplicate analysis deletion selection",
                 ));
             }
-            let candidate =
-                resolve_entry_candidate(scan_id, path).map_err(crate::shared::CoreError::invalid_input)?;
+            let candidate = resolve_entry_candidate(scan_id, path)
+                .map_err(crate::shared::CoreError::invalid_input)?;
             selected_bytes.insert(path.clone(), candidate.expected_displayed_bytes);
         }
         let operation = OperationGuard::start(CoordinatedOperationKind::PermanentDelete)?;
@@ -634,10 +634,7 @@ mod tests {
         cache::clear_all().unwrap();
         let fixture = AnalysisFixture::new();
         fs::write(fixture.root.join("a.bin"), vec![7; 8192]).unwrap();
-        if !hard_link_or_skip(
-            &fixture.root.join("a.bin"),
-            &fixture.root.join("b.bin"),
-        ) {
+        if !hard_link_or_skip(&fixture.root.join("a.bin"), &fixture.root.join("b.bin")) {
             return;
         }
         let result = AnalysisService::analyze_with_progress(

@@ -75,7 +75,10 @@ impl std::fmt::Debug for LaunchSpec {
 pub(crate) fn is_active(state: ProcessState) -> bool {
     matches!(
         state,
-        ProcessState::Starting | ProcessState::Running | ProcessState::Reconnecting | ProcessState::Stopping
+        ProcessState::Starting
+            | ProcessState::Running
+            | ProcessState::Reconnecting
+            | ProcessState::Stopping
     )
 }
 

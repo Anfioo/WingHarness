@@ -238,10 +238,16 @@ mod tests {
     #[test]
     fn target_formats_follow_frozen_keys() {
         assert_eq!(target_format(AppType::Gemini, "env"), ConfigFormat::Env);
-        assert_eq!(target_format(AppType::Gemini, "settings"), ConfigFormat::Json);
+        assert_eq!(
+            target_format(AppType::Gemini, "settings"),
+            ConfigFormat::Json
+        );
         assert_eq!(target_format(AppType::Codex, "auth"), ConfigFormat::Json);
         assert_eq!(target_format(AppType::Codex, "main"), ConfigFormat::Toml);
-        assert_eq!(target_format(AppType::OpenCode, "main"), ConfigFormat::Jsonc);
+        assert_eq!(
+            target_format(AppType::OpenCode, "main"),
+            ConfigFormat::Jsonc
+        );
         assert_eq!(target_format(AppType::Qoder, "main"), ConfigFormat::Jsonc);
         assert_eq!(target_format(AppType::Omp, "models"), ConfigFormat::Yaml);
         assert_eq!(target_format(AppType::Claude, "main"), ConfigFormat::Json);
@@ -271,7 +277,12 @@ mod tests {
     fn browse_start_dir_is_an_existing_directory() {
         for app in AppType::ALL {
             if let Some(dir) = browse_start_dir(app) {
-                assert!(dir.is_dir(), "{}: {} is not a directory", app.as_str(), dir.display());
+                assert!(
+                    dir.is_dir(),
+                    "{}: {} is not a directory",
+                    app.as_str(),
+                    dir.display()
+                );
             }
         }
     }

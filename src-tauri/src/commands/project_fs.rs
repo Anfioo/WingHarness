@@ -198,11 +198,7 @@ pub fn project_tree(
     let levels: usize = if all {
         usize::MAX
     } else {
-        depth
-            .as_ref()
-            .and_then(|d| d.as_u64())
-            .unwrap_or(1)
-            .max(1) as usize
+        depth.as_ref().and_then(|d| d.as_u64()).unwrap_or(1).max(1) as usize
     };
     let with_content = content.unwrap_or(false);
 
@@ -223,12 +219,21 @@ fn excluded_entry(root: &Path, path: &Path) -> bool {
 }
 
 /// Builds one entry, recursing while `levels` remain.
-fn entry_for(root: &Path, path: &Path, levels: usize, content: bool) -> Result<RemoteEntry, String> {
+fn entry_for(
+    root: &Path,
+    path: &Path,
+    levels: usize,
+    content: bool,
+) -> Result<RemoteEntry, String> {
     let metadata = fs::metadata(path).map_err(|e| format!("读取 {path:?} 失败：{e}"))?;
     let joined = relative_posix(root, path);
     // The client addresses the root as `/`, and gives it no basename — a path
     // of `""` would name nothing, and `relative_posix` yields that for the root.
-    let rel = if joined.is_empty() { "/".to_string() } else { joined };
+    let rel = if joined.is_empty() {
+        "/".to_string()
+    } else {
+        joined
+    };
     let name = if rel == "/" {
         String::new()
     } else {
@@ -324,8 +329,7 @@ pub fn project_read(root: String, path: String) -> Result<ReadResult, String> {
     }
     let mtime = metadata.modified().ok().map(millis).unwrap_or(0);
     let bytes = fs::read(&target).map_err(|e| format!("读取 {path} 失败：{e}"))?;
-    let text = String::from_utf8(bytes)
-        .map_err(|_| format!("{path} 不是文本文件，无法读取。"))?;
+    let text = String::from_utf8(bytes).map_err(|_| format!("{path} 不是文本文件，无法读取。"))?;
     Ok(ReadResult {
         text: to_lf(&text),
         etag: Some(etag_of(metadata.len(), mtime)),
@@ -351,8 +355,10 @@ pub fn project_write(
     }
     if let Some(expected) = etag {
         if let Ok(current) = fs::metadata(&target) {
-            let current_tag =
-                etag_of(current.len(), current.modified().ok().map(millis).unwrap_or(0));
+            let current_tag = etag_of(
+                current.len(),
+                current.modified().ok().map(millis).unwrap_or(0),
+            );
             if current_tag != expected {
                 return Err(format!("{path} 已在磁盘上被修改，请重新打开后再编辑。"));
             }

@@ -33,10 +33,8 @@ mod tests {
 
     #[test]
     fn a_missing_path_is_already_done() {
-        let path = std::env::temp_dir().join(format!(
-            "archive-trash-missing-{}.tmp",
-            std::process::id()
-        ));
+        let path =
+            std::env::temp_dir().join(format!("archive-trash-missing-{}.tmp", std::process::id()));
         let _ = std::fs::remove_file(&path);
 
         assert!(move_to_trash(&path).is_ok());

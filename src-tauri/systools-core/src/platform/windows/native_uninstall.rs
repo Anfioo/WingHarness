@@ -22,9 +22,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Output};
 
 use windows_sys::Win32::{
-    Foundation::{
-        CloseHandle, GetLastError, ERROR_CANCELLED, ERROR_INVALID_HANDLE, HANDLE,
-    },
+    Foundation::{CloseHandle, GetLastError, ERROR_CANCELLED, ERROR_INVALID_HANDLE, HANDLE},
     System::Threading::{GetExitCodeProcess, WaitForSingleObject, INFINITE},
     UI::{
         Shell::{ShellExecuteExW, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW},
@@ -99,13 +97,9 @@ pub(crate) fn launch_privileged_uninstaller(
             } else {
                 WindowsRegistryView::Registry64
             };
-            let handle = execute_registered(
-                &key_name,
-                ApplicationInstallScope::Machine,
-                view,
-                &digest,
-            )
-            .map_err(to_platform_error)?;
+            let handle =
+                execute_registered(&key_name, ApplicationInstallScope::Machine, view, &digest)
+                    .map_err(to_platform_error)?;
             Ok(Some(handle))
         }
         UninstallRequest::Chocolatey { .. } => Err(PlatformError::new(
@@ -126,8 +120,7 @@ pub(crate) fn registration_state(
             ..
         } => msi_state(product_code, *scope),
         ApplicationUninstallRegistration::WindowsAppx {
-            package_full_name,
-            ..
+            package_full_name, ..
         } => appx_state(package_full_name),
         ApplicationUninstallRegistration::WindowsRegistered {
             key_name,
@@ -199,12 +192,8 @@ pub(crate) fn execute_registration(
                     wait_for_handle(handle)?
                 }
                 ApplicationInstallScope::CurrentUser => {
-                    let parsed = validated_command(
-                        key_name,
-                        *scope,
-                        *registry_view,
-                        command_digest,
-                    )?;
+                    let parsed =
+                        validated_command(key_name, *scope, *registry_view, command_digest)?;
                     launch_parsed(&parsed)?
                 }
             };
@@ -258,8 +247,8 @@ fn validated_command(
     view: WindowsRegistryView,
     expected_digest: &str,
 ) -> Result<ParsedUninstallCommand, ApplicationUninstallPlatformError> {
-    let key = open_uninstall_key(key_name, scope, view)
-        .map_err(|error| registration_error(&error))?;
+    let key =
+        open_uninstall_key(key_name, scope, view).map_err(|error| registration_error(&error))?;
     let command = read_uninstall_string(&key).map_err(|error| registration_error(&error))?;
     let parsed = package_sources::parse_uninstall_command(&command, key_name, scope)
         .map_err(|_| ApplicationUninstallPlatformError::RegistrationChanged)?;
@@ -308,7 +297,8 @@ fn msi_state(
     }
     let root = registry_root(scope);
     for view in [KEY_WOW64_64KEY, KEY_WOW64_32KEY] {
-        match root.open_subkey_with_flags(format!(r"{UNINSTALL_PATH}\{product_code}"), KEY_READ | view)
+        match root
+            .open_subkey_with_flags(format!(r"{UNINSTALL_PATH}\{product_code}"), KEY_READ | view)
         {
             Ok(_) => return Ok(ApplicationUninstallRegistrationState::Installed),
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}
@@ -363,8 +353,7 @@ fn launch_parsed(
     parsed: &ParsedUninstallCommand,
 ) -> Result<i32, ApplicationUninstallPlatformError> {
     match parsed.kind {
-        WindowsRegisteredUninstallKind::Executable
-        | WindowsRegisteredUninstallKind::Rundll32 => {
+        WindowsRegisteredUninstallKind::Executable | WindowsRegisteredUninstallKind::Rundll32 => {
             let handle = shell_execute(&parsed.executable, &parsed.arguments, false)?;
             wait_for_handle(handle)
         }
@@ -391,8 +380,7 @@ fn execute_registered(
 ) -> Result<HANDLE, ApplicationUninstallPlatformError> {
     let parsed = validated_command(key_name, scope, view, digest)?;
     match parsed.kind {
-        WindowsRegisteredUninstallKind::Executable
-        | WindowsRegisteredUninstallKind::Rundll32 => {
+        WindowsRegisteredUninstallKind::Executable | WindowsRegisteredUninstallKind::Rundll32 => {
             shell_execute(&parsed.executable, &parsed.arguments, false)
         }
         WindowsRegisteredUninstallKind::BatchScript => {
@@ -416,7 +404,9 @@ fn spawn_msiexec(
         .map_err(spawn_error)
 }
 
-fn spawn_batch(parsed: &ParsedUninstallCommand) -> Result<Child, ApplicationUninstallPlatformError> {
+fn spawn_batch(
+    parsed: &ParsedUninstallCommand,
+) -> Result<Child, ApplicationUninstallPlatformError> {
     let line = if parsed.arguments.trim().is_empty() {
         format!("\"{}\"", parsed.executable.to_string_lossy())
     } else {
@@ -433,9 +423,7 @@ fn spawn_batch(parsed: &ParsedUninstallCommand) -> Result<Child, ApplicationUnin
         .map_err(spawn_error)
 }
 
-fn spawn_appx_removal(
-    package_full_name: &str,
-) -> Result<Child, ApplicationUninstallPlatformError> {
+fn spawn_appx_removal(package_full_name: &str) -> Result<Child, ApplicationUninstallPlatformError> {
     hidden_command(powershell_path())
         .args([
             "-NoProfile",
@@ -524,11 +512,11 @@ fn wait_for_handle(handle: HANDLE) -> Result<i32, ApplicationUninstallPlatformEr
 }
 
 fn wait_for_child(child: &mut Child) -> Result<i32, ApplicationUninstallPlatformError> {
-    let status = child
-        .wait()
-        .map_err(|error| ApplicationUninstallPlatformError::NativeFailure(
+    let status = child.wait().map_err(|error| {
+        ApplicationUninstallPlatformError::NativeFailure(
             error.raw_os_error().unwrap_or_default().max(0) as u32,
-        ))?;
+        )
+    })?;
     match status.code() {
         Some(code) => Ok(code),
         None => Ok(-1),
@@ -538,24 +526,23 @@ fn wait_for_child(child: &mut Child) -> Result<i32, ApplicationUninstallPlatform
 fn launch_through_broker(
     request: UninstallRequest,
 ) -> Result<HANDLE, ApplicationUninstallPlatformError> {
-    crate::platform::elevation::launch(LaunchRequest::Uninstall(request))
-        .map_err(|error| {
-            log::warn!(
-                "windows_uninstall_broker_rejected native_code={} may_have_started={} reason={:?}",
-                error.code,
-                error.may_have_started,
-                error.reason
-            );
-            if error.reason == RejectionReason::ItemChanged {
-                ApplicationUninstallPlatformError::RegistrationChanged
-            } else if error.code == ERROR_CANCELLED {
-                ApplicationUninstallPlatformError::UserCancelled
-            } else if error.may_have_started {
-                ApplicationUninstallPlatformError::LaunchUnconfirmed(error.code)
-            } else {
-                ApplicationUninstallPlatformError::NativeFailure(error.code)
-            }
-        })
+    crate::platform::elevation::launch(LaunchRequest::Uninstall(request)).map_err(|error| {
+        log::warn!(
+            "windows_uninstall_broker_rejected native_code={} may_have_started={} reason={:?}",
+            error.code,
+            error.may_have_started,
+            error.reason
+        );
+        if error.reason == RejectionReason::ItemChanged {
+            ApplicationUninstallPlatformError::RegistrationChanged
+        } else if error.code == ERROR_CANCELLED {
+            ApplicationUninstallPlatformError::UserCancelled
+        } else if error.may_have_started {
+            ApplicationUninstallPlatformError::LaunchUnconfirmed(error.code)
+        } else {
+            ApplicationUninstallPlatformError::NativeFailure(error.code)
+        }
+    })
 }
 
 /// Maps a native exit code to the stable execution outcome.
@@ -631,10 +618,8 @@ fn to_platform_error(error: ApplicationUninstallPlatformError) -> PlatformError 
         ApplicationUninstallPlatformError::LaunchUnconfirmed(code)
         | ApplicationUninstallPlatformError::NativeFailure(code)
         | ApplicationUninstallPlatformError::NativeFailureAfterRemoval(code) => {
-            PlatformError::operation_failed(format!(
-                "windows_uninstall_native_failure code={code}"
-            ))
-            .with_possible_side_effects()
+            PlatformError::operation_failed(format!("windows_uninstall_native_failure code={code}"))
+                .with_possible_side_effects()
         }
     }
 }
@@ -680,9 +665,10 @@ pub(crate) fn valid_product_code(value: &str) -> bool {
         && [9, 14, 19, 24]
             .into_iter()
             .all(|index| bytes.get(index) == Some(&b'-'))
-        && bytes[1..37].iter().enumerate().all(|(index, byte)| {
-            matches!(index + 1, 9 | 14 | 19 | 24) || byte.is_ascii_hexdigit()
-        })
+        && bytes[1..37]
+            .iter()
+            .enumerate()
+            .all(|(index, byte)| matches!(index + 1, 9 | 14 | 19 | 24) || byte.is_ascii_hexdigit())
 }
 
 /// Accepts only the characters Windows allows in a package identity. The
@@ -690,9 +676,9 @@ pub(crate) fn valid_product_code(value: &str) -> bool {
 pub(crate) fn valid_package_full_name(value: &str) -> bool {
     !value.is_empty()
         && value.len() <= 256
-        && value.bytes().all(|byte| {
-            byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-')
-        })
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-'))
 }
 
 #[cfg(test)]

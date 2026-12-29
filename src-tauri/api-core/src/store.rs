@@ -97,9 +97,15 @@ mod tests {
 
         assert_eq!(read_json::<Sample>("sample.json").unwrap(), None);
         write_json("sample.json", &Sample { a: 1 }).unwrap();
-        assert_eq!(read_json::<Sample>("sample.json").unwrap(), Some(Sample { a: 1 }));
+        assert_eq!(
+            read_json::<Sample>("sample.json").unwrap(),
+            Some(Sample { a: 1 })
+        );
         write_json("sample.json", &Sample { a: 2 }).unwrap();
-        assert_eq!(read_json::<Sample>("sample.json").unwrap(), Some(Sample { a: 2 }));
+        assert_eq!(
+            read_json::<Sample>("sample.json").unwrap(),
+            Some(Sample { a: 2 })
+        );
         remove_file("sample.json").unwrap();
         assert_eq!(read_json::<Sample>("sample.json").unwrap(), None);
 

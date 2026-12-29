@@ -493,7 +493,10 @@ fn new_items_have_the_expected_tiers_defaults_and_filters() {
     let standard = backup_core::catalog::plan(&input(dir.path(), BackupTier::Standard)).unwrap();
     let full = backup_core::catalog::plan(&input(dir.path(), BackupTier::Full)).unwrap();
 
-    let light_ids: Vec<&str> = file_items(&light.items).iter().map(|item| item.id.as_str()).collect();
+    let light_ids: Vec<&str> = file_items(&light.items)
+        .iter()
+        .map(|item| item.id.as_str())
+        .collect();
     assert!(light_ids.contains(&"core.archive"));
     assert!(light_ids.contains(&"core.keyboardSettings"));
     assert!(!light_ids.contains(&"content.keyboardStats"));
@@ -501,8 +504,10 @@ fn new_items_have_the_expected_tiers_defaults_and_filters() {
     assert!(!light_ids.contains(&"conn.agentRules"));
     assert!(!light_ids.contains(&"ai.agentSync"));
 
-    let standard_ids: Vec<&str> =
-        file_items(&standard.items).iter().map(|item| item.id.as_str()).collect();
+    let standard_ids: Vec<&str> = file_items(&standard.items)
+        .iter()
+        .map(|item| item.id.as_str())
+        .collect();
     for id in [
         "core.archive",
         "core.keyboardSettings",
@@ -525,7 +530,10 @@ fn new_items_have_the_expected_tiers_defaults_and_filters() {
     let filters = agent_sync.filters.as_ref().expect("agent-sync filters");
     assert!(filters.include.is_empty());
     assert!(filters.exclude.iter().any(|pattern| pattern == "scan/**"));
-    assert!(filters.exclude.iter().any(|pattern| pattern == "reports/**"));
+    assert!(filters
+        .exclude
+        .iter()
+        .any(|pattern| pattern == "reports/**"));
     let files = backup_core::catalog::collect(
         agent_sync,
         &input(dir.path(), BackupTier::Full),
@@ -568,7 +576,11 @@ fn new_items_have_the_expected_tiers_defaults_and_filters() {
         .filter(|item| item.scope == backup_core::BackupScope::System)
         .map(|item| item.id.as_str())
         .collect();
-    for id in ["system.autostart", "system.argusHistory", "system.browserProfile"] {
+    for id in [
+        "system.autostart",
+        "system.argusHistory",
+        "system.browserProfile",
+    ] {
         assert!(skip_ids.contains(&id));
     }
 }

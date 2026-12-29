@@ -115,7 +115,8 @@ pub fn atomic_write(path: &Path, content: &str) -> Result<(), String> {
         std::process::id(),
         WRITE_SEQ.fetch_add(1, Ordering::Relaxed)
     ));
-    std::fs::write(&temp, content).map_err(|e| format!("Failed to write {}: {e}", temp.display()))?;
+    std::fs::write(&temp, content)
+        .map_err(|e| format!("Failed to write {}: {e}", temp.display()))?;
     std::fs::rename(&temp, path).map_err(|e| {
         let _ = std::fs::remove_file(&temp);
         format!("Failed to write {}: {e}", path.display())

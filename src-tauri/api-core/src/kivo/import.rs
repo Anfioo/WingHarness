@@ -404,7 +404,8 @@ fn import_kivo(value: &Value) -> Result<CollectionRecord, String> {
     }
 
     if let Some(collection_value) = value.get("collection") {
-        if let Ok(collection) = serde_json::from_value::<CollectionRecord>(collection_value.clone()) {
+        if let Ok(collection) = serde_json::from_value::<CollectionRecord>(collection_value.clone())
+        {
             return Ok(normalize_imported_kivo_collection(collection));
         }
     }
@@ -451,7 +452,10 @@ fn import_kivo(value: &Value) -> Result<CollectionRecord, String> {
         });
     }
 
-    Err("Unsupported Kivo JSON payload. Provide a Kivo request or collection export file.".to_string())
+    Err(
+        "Unsupported Kivo JSON payload. Provide a Kivo request or collection export file."
+            .to_string(),
+    )
 }
 
 pub fn detect_format(value: &Value) -> String {
@@ -472,11 +476,7 @@ pub fn detect_format(value: &Value) -> String {
     if value.get("openapi").is_some() {
         return "openapi3".to_string();
     }
-    if value
-        .get("swagger")
-        .and_then(|v| v.as_str())
-        == Some("2.0")
-    {
+    if value.get("swagger").and_then(|v| v.as_str()) == Some("2.0") {
         return "swagger2".to_string();
     }
     if value.get("item").is_some()
@@ -529,7 +529,9 @@ fn import_openapi_like(value: &Value, format: &str) -> CollectionRecord {
             let Some(path_obj) = path_item.as_object() else {
                 continue;
             };
-            for method in ["get", "query", "post", "put", "patch", "delete", "head", "options", "trace"] {
+            for method in [
+                "get", "query", "post", "put", "patch", "delete", "head", "options", "trace",
+            ] {
                 let Some(op) = path_obj.get(method) else {
                     continue;
                 };
@@ -845,12 +847,17 @@ fn import_insomnia(value: &Value) -> CollectionRecord {
                     if url.is_empty() { "/" } else { &url }
                 )
             }),
-            if method.is_empty() { "GET".to_string() } else { method },
+            if method.is_empty() {
+                "GET".to_string()
+            } else {
+                method
+            },
             url,
         );
         request.query_params = query_params;
         request.headers = parse_headers_any(item.get("headers"));
-        request.folder_path = group_path(&as_str(item.get("parentId")), &group_names, &group_parents);
+        request.folder_path =
+            group_path(&as_str(item.get("parentId")), &group_names, &group_parents);
         if !request.folder_path.trim().is_empty() {
             folders.insert(request.folder_path.clone());
         }
@@ -861,7 +868,8 @@ fn import_insomnia(value: &Value) -> CollectionRecord {
             .and_then(|v| v.as_str())
         {
             request.body = RequestTextOrJson::Text(body_text.to_string());
-            request.body_type = detect_raw_body_type(item.get("body").unwrap_or(&Value::Null), &request.headers);
+            request.body_type =
+                detect_raw_body_type(item.get("body").unwrap_or(&Value::Null), &request.headers);
         }
         requests.push(request);
     }
@@ -925,7 +933,7 @@ pub fn import_collection_value(value: &Value) -> Result<ImportedCollectionResult
             }
             return Err(
                 "Unsupported collection format. Use Kivo JSON, Postman, Insomnia, OpenAPI 3, Swagger 2, or Bruno.".to_string(),
-            )
+            );
         }
     };
 

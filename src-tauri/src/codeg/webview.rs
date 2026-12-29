@@ -664,7 +664,10 @@ mod tests {
         );
         assert!(script.contains(r#""codeg_token", "tok\"en""#), "{script}");
         assert!(script.contains(r#""theme", "dark""#), "{script}");
-        assert!(script.contains(r#""codeg-theme-preset", "sunset""#), "{script}");
+        assert!(
+            script.contains(r#""codeg-theme-preset", "sunset""#),
+            "{script}"
+        );
         assert!(!script.contains("__TOKEN__"), "{script}");
         assert!(!script.contains("__CUSTOM__"), "{script}");
         assert!(!script.contains("__PRESET__"), "{script}");

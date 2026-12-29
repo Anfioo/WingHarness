@@ -104,11 +104,7 @@ pub(crate) struct NativeIdentity {
 }
 
 impl NativeIdentity {
-    const fn user(
-        subkey: &'static str,
-        value_name: &'static str,
-        kind: RegistryValueKind,
-    ) -> Self {
+    const fn user(subkey: &'static str, value_name: &'static str, kind: RegistryValueKind) -> Self {
         Self {
             contract: NativeContract::Registry,
             root: RegistryRoot::CurrentUser,
@@ -290,7 +286,12 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Missing,
         DefinitionValue::Text("%s.lnk"),
         true,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Explorer\NamingTemplates", "ShortcutNameTemplate", RegistryValueKind::Text).shortcut_name_template(),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\Explorer\NamingTemplates",
+            "ShortcutNameTemplate",
+            RegistryValueKind::Text,
+        )
+        .shortcut_name_template(),
     ),
     custom(
         "windows.explorer.hide-shortcut-arrows",
@@ -298,7 +299,12 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Boolean(false),
         DefinitionValue::Boolean(true),
         true,
-        NativeIdentity::machine(r"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Shell Icons", "29", RegistryValueKind::Text).unavailable(),
+        NativeIdentity::machine(
+            r"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Shell Icons",
+            "29",
+            RegistryValueKind::Text,
+        )
+        .unavailable(),
     ),
     one_click(
         "windows.explorer.show-file-extensions",
@@ -306,7 +312,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         true,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "HideFileExt", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
+            "HideFileExt",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.explorer.show-hidden-files",
@@ -314,7 +324,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(2),
         DefinitionValue::Integer(1),
         true,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "Hidden", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
+            "Hidden",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.explorer.launch-this-pc",
@@ -322,7 +336,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(2),
         DefinitionValue::Integer(1),
         true,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "LaunchTo", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
+            "LaunchTo",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.explorer.compact-mode",
@@ -330,7 +348,12 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(0),
         DefinitionValue::Integer(1),
         true,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "UseCompactMode", RegistryValueKind::Dword).at_least(22000),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
+            "UseCompactMode",
+            RegistryValueKind::Dword,
+        )
+        .at_least(22000),
     ),
     custom(
         "windows.explorer.show-full-path",
@@ -338,7 +361,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(0),
         DefinitionValue::Integer(1),
         true,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Explorer\CabinetState", "FullPath", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\Explorer\CabinetState",
+            "FullPath",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.explorer.show-item-checkboxes",
@@ -346,7 +373,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(0),
         DefinitionValue::Integer(1),
         true,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "AutoCheckSelect", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
+            "AutoCheckSelect",
+            RegistryValueKind::Dword,
+        ),
     ),
     one_click(
         "windows.explorer.hide-recent-files",
@@ -354,7 +385,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         true,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Explorer", "ShowRecent", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\Explorer",
+            "ShowRecent",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.explorer.hide-frequent-folders",
@@ -362,7 +397,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         true,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Explorer", "ShowFrequent", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\Explorer",
+            "ShowFrequent",
+            RegistryValueKind::Dword,
+        ),
     ),
     one_click(
         "windows.explorer.enable-auto-suggest",
@@ -370,7 +409,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Text("no"),
         DefinitionValue::Text("yes"),
         true,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Explorer\AutoComplete", "AutoSuggest", RegistryValueKind::Text),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\Explorer\AutoComplete",
+            "AutoSuggest",
+            RegistryValueKind::Text,
+        ),
     ),
     custom(
         "windows.explorer.disable-aero-shake",
@@ -378,7 +421,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(0),
         DefinitionValue::Integer(1),
         true,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "DisallowShaking", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
+            "DisallowShaking",
+            RegistryValueKind::Dword,
+        ),
     ),
     one_click(
         "windows.explorer.show-operation-details",
@@ -386,7 +433,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(0),
         DefinitionValue::Integer(1),
         true,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Explorer\OperationStatusManager", "EnthusiastMode", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\Explorer\OperationStatusManager",
+            "EnthusiastMode",
+            RegistryValueKind::Dword,
+        ),
     ),
     one_click(
         "windows.explorer.hide-sync-notifications",
@@ -394,7 +445,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         true,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "ShowSyncProviderNotifications", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
+            "ShowSyncProviderNotifications",
+            RegistryValueKind::Dword,
+        ),
     ),
     with_disabled_value(
         custom(
@@ -403,7 +458,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
             DefinitionValue::Integer(1),
             DefinitionValue::Integer(1),
             true,
-            NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "ShowStatusBar", RegistryValueKind::Dword),
+            NativeIdentity::user(
+                r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
+                "ShowStatusBar",
+                RegistryValueKind::Dword,
+            ),
         ),
         DefinitionValue::Integer(0),
     ),
@@ -413,7 +472,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(0),
         DefinitionValue::Integer(1),
         true,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "SeparateProcess", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
+            "SeparateProcess",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.explorer.restore-folders-at-login",
@@ -421,7 +484,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(0),
         DefinitionValue::Integer(1),
         true,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "PersistBrowsers", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
+            "PersistBrowsers",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.explorer.disable-sharing-wizard",
@@ -429,7 +496,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         true,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "SharingWizardOn", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
+            "SharingWizardOn",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.explorer.confirm-file-delete",
@@ -437,7 +508,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(0),
         DefinitionValue::Integer(1),
         true,
-        NativeIdentity::elevated_user(r"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer", "ConfirmFileDelete", RegistryValueKind::Dword),
+        NativeIdentity::elevated_user(
+            r"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer",
+            "ConfirmFileDelete",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.explorer.use-manual-default-printer",
@@ -445,7 +520,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(0),
         DefinitionValue::Integer(1),
         false,
-        NativeIdentity::user(r"Software\Microsoft\Windows NT\CurrentVersion\Windows", "LegacyDefaultPrinterMode", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows NT\CurrentVersion\Windows",
+            "LegacyDefaultPrinterMode",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.explorer.classic-context-menu",
@@ -453,7 +532,13 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Missing,
         DefinitionValue::Text(""),
         true,
-        NativeIdentity::user(r"Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32", "", RegistryValueKind::Text).at_least(22000).delete_tree(r"Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}"),
+        NativeIdentity::user(
+            r"Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32",
+            "",
+            RegistryValueKind::Text,
+        )
+        .at_least(22000)
+        .delete_tree(r"Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}"),
     ),
     custom(
         "windows.explorer.remove-cast-to-device",
@@ -461,7 +546,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Missing,
         DefinitionValue::Text("Play to Menu"),
         true,
-        NativeIdentity::machine(r"SOFTWARE\Microsoft\Windows\CurrentVersion\Shell Extensions\Blocked", "{7AD84985-87B4-4a16-BE58-8B72A5B390F7}", RegistryValueKind::Text),
+        NativeIdentity::machine(
+            r"SOFTWARE\Microsoft\Windows\CurrentVersion\Shell Extensions\Blocked",
+            "{7AD84985-87B4-4a16-BE58-8B72A5B390F7}",
+            RegistryValueKind::Text,
+        ),
     ),
     custom(
         "windows.taskbar.show-seconds",
@@ -469,7 +558,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(0),
         DefinitionValue::Integer(1),
         true,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "ShowSecondsInSystemClock", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
+            "ShowSecondsInSystemClock",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.taskbar.hide-task-view",
@@ -477,7 +570,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         true,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "ShowTaskViewButton", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
+            "ShowTaskViewButton",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.taskbar.hide-widgets",
@@ -485,7 +582,12 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Missing,
         DefinitionValue::Integer(0),
         true,
-        NativeIdentity::machine(r"SOFTWARE\Policies\Microsoft\Dsh", "AllowNewsAndInterests", RegistryValueKind::Dword).range(22000, 26100),
+        NativeIdentity::machine(
+            r"SOFTWARE\Policies\Microsoft\Dsh",
+            "AllowNewsAndInterests",
+            RegistryValueKind::Dword,
+        )
+        .range(22000, 26100),
     ),
     custom(
         "windows.taskbar.disable-widgets-board",
@@ -493,7 +595,12 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Missing,
         DefinitionValue::Integer(1),
         true,
-        NativeIdentity::machine(r"SOFTWARE\Policies\Microsoft\Dsh", "DisableWidgetsBoard", RegistryValueKind::Dword).at_least(26100),
+        NativeIdentity::machine(
+            r"SOFTWARE\Policies\Microsoft\Dsh",
+            "DisableWidgetsBoard",
+            RegistryValueKind::Dword,
+        )
+        .at_least(26100),
     ),
     custom(
         "windows.taskbar.enable-end-task",
@@ -501,7 +608,12 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(0),
         DefinitionValue::Integer(1),
         true,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\TaskbarDeveloperSettings", "TaskbarEndTask", RegistryValueKind::Dword).at_least(22000),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\TaskbarDeveloperSettings",
+            "TaskbarEndTask",
+            RegistryValueKind::Dword,
+        )
+        .at_least(22000),
     ),
     custom(
         "windows.taskbar.hide-search",
@@ -509,7 +621,12 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(2),
         DefinitionValue::Integer(0),
         true,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Search", "SearchboxTaskbarMode", RegistryValueKind::Dword).before(26100),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\Search",
+            "SearchboxTaskbarMode",
+            RegistryValueKind::Dword,
+        )
+        .before(26100),
     ),
     custom(
         "windows.taskbar.hide-search-policy",
@@ -517,7 +634,12 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Missing,
         DefinitionValue::Integer(0),
         true,
-        NativeIdentity::machine(r"SOFTWARE\Policies\Microsoft\Windows\Windows Search", "ConfigureSearchOnTaskbarMode", RegistryValueKind::Dword).at_least(26100),
+        NativeIdentity::machine(
+            r"SOFTWARE\Policies\Microsoft\Windows\Windows Search",
+            "ConfigureSearchOnTaskbarMode",
+            RegistryValueKind::Dword,
+        )
+        .at_least(26100),
     ),
     custom(
         "windows.taskbar.align-left",
@@ -525,7 +647,12 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         true,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "TaskbarAl", RegistryValueKind::Dword).at_least(22000),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
+            "TaskbarAl",
+            RegistryValueKind::Dword,
+        )
+        .at_least(22000),
     ),
     custom(
         "windows.taskbar.show-all-tray-icons",
@@ -533,7 +660,12 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         true,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Explorer", "EnableAutoTray", RegistryValueKind::Dword).windows11_tray(),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\Explorer",
+            "EnableAutoTray",
+            RegistryValueKind::Dword,
+        )
+        .windows11_tray(),
     ),
     custom(
         "windows.taskbar.hide-badges",
@@ -541,7 +673,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         false,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "TaskbarBadges", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
+            "TaskbarBadges",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.taskbar.disable-flashing",
@@ -549,7 +685,12 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         false,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "TaskbarFlashing", RegistryValueKind::Dword).at_least(22000),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
+            "TaskbarFlashing",
+            RegistryValueKind::Dword,
+        )
+        .at_least(22000),
     ),
     one_click(
         "windows.taskbar.hide-window-sharing",
@@ -557,7 +698,12 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         false,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "TaskbarSn", RegistryValueKind::Dword).at_least(22000),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
+            "TaskbarSn",
+            RegistryValueKind::Dword,
+        )
+        .at_least(22000),
     ),
     with_disabled_value(
         custom(
@@ -566,7 +712,12 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
             DefinitionValue::Integer(1),
             DefinitionValue::Integer(1),
             false,
-            NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "TaskbarSd", RegistryValueKind::Dword).at_least(22000),
+            NativeIdentity::user(
+                r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
+                "TaskbarSd",
+                RegistryValueKind::Dword,
+            )
+            .at_least(22000),
         ),
         DefinitionValue::Integer(0),
     ),
@@ -576,7 +727,12 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Missing,
         DefinitionValue::Integer(0),
         true,
-        NativeIdentity::machine(r"SOFTWARE\Policies\Microsoft\Windows\Windows Feeds", "EnableFeeds", RegistryValueKind::Dword).before(22000),
+        NativeIdentity::machine(
+            r"SOFTWARE\Policies\Microsoft\Windows\Windows Feeds",
+            "EnableFeeds",
+            RegistryValueKind::Dword,
+        )
+        .before(22000),
     ),
     custom(
         "windows.taskbar.hide-chat",
@@ -584,7 +740,12 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         true,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "TaskbarMn", RegistryValueKind::Dword).at_least(22000),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
+            "TaskbarMn",
+            RegistryValueKind::Dword,
+        )
+        .at_least(22000),
     ),
     custom(
         "windows.taskbar.hide-copilot",
@@ -592,7 +753,12 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         true,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "ShowCopilotButton", RegistryValueKind::Dword).range(22621, 26100),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
+            "ShowCopilotButton",
+            RegistryValueKind::Dword,
+        )
+        .range(22621, 26100),
     ),
     custom(
         "windows.taskbar.disable-animations",
@@ -600,7 +766,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         true,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "TaskbarAnimations", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
+            "TaskbarAnimations",
+            RegistryValueKind::Dword,
+        ),
     ),
     with_disabled_value(
         custom(
@@ -609,7 +779,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
             DefinitionValue::Integer(1),
             DefinitionValue::Integer(1),
             true,
-            NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "MMTaskbarEnabled", RegistryValueKind::Dword),
+            NativeIdentity::user(
+                r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
+                "MMTaskbarEnabled",
+                RegistryValueKind::Dword,
+            ),
         ),
         DefinitionValue::Integer(0),
     ),
@@ -619,7 +793,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(0),
         DefinitionValue::Integer(2),
         true,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects", "VisualFXSetting", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects",
+            "VisualFXSetting",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.windowing.disable-snap-assist",
@@ -627,7 +805,12 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         true,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "EnableSnapAssistFlyout", RegistryValueKind::Dword).at_least(22000),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
+            "EnableSnapAssistFlyout",
+            RegistryValueKind::Dword,
+        )
+        .at_least(22000),
     ),
     custom(
         "windows.personalization.dark-apps",
@@ -635,7 +818,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         true,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+            "AppsUseLightTheme",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.personalization.dark-system",
@@ -643,7 +830,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         true,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "SystemUsesLightTheme", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+            "SystemUsesLightTheme",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.personalization.disable-transparency",
@@ -651,7 +842,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         false,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "EnableTransparency", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+            "EnableTransparency",
+            RegistryValueKind::Dword,
+        ),
     ),
     one_click(
         "windows.gaming.enable-game-mode",
@@ -659,7 +854,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(0),
         DefinitionValue::Integer(1),
         false,
-        NativeIdentity::user(r"Software\Microsoft\GameBar", "AutoGameModeEnabled", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\GameBar",
+            "AutoGameModeEnabled",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.gaming.disable-capture",
@@ -667,7 +866,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         false,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\GameDVR", "AppCaptureEnabled", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\GameDVR",
+            "AppCaptureEnabled",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.gaming.disable-game-dvr",
@@ -675,7 +878,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         false,
-        NativeIdentity::user(r"System\GameConfigStore", "GameDVR_Enabled", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"System\GameConfigStore",
+            "GameDVR_Enabled",
+            RegistryValueKind::Dword,
+        ),
     ),
     one_click(
         "windows.gaming.optimize-windowed-games",
@@ -683,7 +890,13 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Text(""),
         DefinitionValue::Text("SwapEffectUpgradeEnable=1;"),
         true,
-        NativeIdentity::user(r"Software\Microsoft\DirectX\UserGpuPreferences", "DirectXUserGlobalSettings", RegistryValueKind::Text).at_least(22000).composite("SwapEffectUpgradeEnable"),
+        NativeIdentity::user(
+            r"Software\Microsoft\DirectX\UserGpuPreferences",
+            "DirectXUserGlobalSettings",
+            RegistryValueKind::Text,
+        )
+        .at_least(22000)
+        .composite("SwapEffectUpgradeEnable"),
     ),
     custom(
         "windows.gaming.disable-game-bar-controller",
@@ -691,7 +904,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         false,
-        NativeIdentity::user(r"Software\Microsoft\GameBar", "UseNexusForGameBarEnabled", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\GameBar",
+            "UseNexusForGameBarEnabled",
+            RegistryValueKind::Dword,
+        ),
     ),
     one_click(
         "windows.gaming.disable-game-bar-tips",
@@ -699,7 +916,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         false,
-        NativeIdentity::user(r"Software\Microsoft\GameBar", "ShowStartupPanel", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\GameBar",
+            "ShowStartupPanel",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.gaming.disable-dynamic-lighting",
@@ -707,7 +928,12 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         false,
-        NativeIdentity::user(r"Software\Microsoft\Lighting", "AmbientLightingEnabled", RegistryValueKind::Dword).at_least(22000),
+        NativeIdentity::user(
+            r"Software\Microsoft\Lighting",
+            "AmbientLightingEnabled",
+            RegistryValueKind::Dword,
+        )
+        .at_least(22000),
     ),
     custom(
         "windows.gaming.disable-app-lighting-control",
@@ -715,7 +941,12 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         false,
-        NativeIdentity::user(r"Software\Microsoft\Lighting", "ControlledByForegroundApp", RegistryValueKind::Dword).at_least(22000),
+        NativeIdentity::user(
+            r"Software\Microsoft\Lighting",
+            "ControlledByForegroundApp",
+            RegistryValueKind::Dword,
+        )
+        .at_least(22000),
     ),
     one_click(
         "windows.performance.disable-background-store-apps",
@@ -723,7 +954,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(0),
         DefinitionValue::Integer(1),
         false,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications", "GlobalUserDisabled", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications",
+            "GlobalUserDisabled",
+            RegistryValueKind::Dword,
+        ),
     ),
     one_click(
         "windows.privacy.disable-advertising-id",
@@ -731,7 +966,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         false,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo", "Enabled", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo",
+            "Enabled",
+            RegistryValueKind::Dword,
+        ),
     ),
     one_click(
         "windows.privacy.disable-tailored-experiences",
@@ -739,7 +978,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         false,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Privacy", "TailoredExperiencesWithDiagnosticDataEnabled", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\Privacy",
+            "TailoredExperiencesWithDiagnosticDataEnabled",
+            RegistryValueKind::Dword,
+        ),
     ),
     one_click(
         "windows.privacy.disable-activity-publishing",
@@ -747,7 +990,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         false,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Privacy", "PublishUserActivities", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\Privacy",
+            "PublishUserActivities",
+            RegistryValueKind::Dword,
+        ),
     ),
     one_click(
         "windows.privacy.disable-activity-upload",
@@ -755,7 +1002,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         false,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Privacy", "UploadUserActivities", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\Privacy",
+            "UploadUserActivities",
+            RegistryValueKind::Dword,
+        ),
     ),
     one_click(
         "windows.privacy.disable-input-personalization",
@@ -763,7 +1014,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(0),
         DefinitionValue::Integer(1),
         false,
-        NativeIdentity::user(r"Software\Microsoft\InputPersonalization", "RestrictImplicitTextCollection", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\InputPersonalization",
+            "RestrictImplicitTextCollection",
+            RegistryValueKind::Dword,
+        ),
     ),
     one_click(
         "windows.privacy.disable-ink-personalization",
@@ -771,7 +1026,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(0),
         DefinitionValue::Integer(1),
         false,
-        NativeIdentity::user(r"Software\Microsoft\InputPersonalization", "RestrictImplicitInkCollection", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\InputPersonalization",
+            "RestrictImplicitInkCollection",
+            RegistryValueKind::Dword,
+        ),
     ),
     one_click(
         "windows.privacy.disable-feedback-requests",
@@ -779,7 +1038,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         false,
-        NativeIdentity::user(r"Software\Microsoft\Siuf\Rules", "NumberOfSIUFInPeriod", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Siuf\Rules",
+            "NumberOfSIUFInPeriod",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.privacy.disable-nearby-sharing",
@@ -787,7 +1050,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         false,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\CDP", "NearShareChannelUserAuthzPolicy", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\CDP",
+            "NearShareChannelUserAuthzPolicy",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.privacy.disable-cross-device-experiences",
@@ -795,7 +1062,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         false,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\CDP", "RomeSdkChannelUserAuthzPolicy", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\CDP",
+            "RomeSdkChannelUserAuthzPolicy",
+            RegistryValueKind::Dword,
+        ),
     ),
     one_click(
         "windows.privacy.disable-language-list-sharing",
@@ -803,7 +1074,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(0),
         DefinitionValue::Integer(1),
         false,
-        NativeIdentity::user(r"Control Panel\International\User Profile", "HttpAcceptLanguageOptOut", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Control Panel\International\User Profile",
+            "HttpAcceptLanguageOptOut",
+            RegistryValueKind::Dword,
+        ),
     ),
     with_disabled_value(
         custom(
@@ -812,7 +1087,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
             DefinitionValue::Integer(0),
             DefinitionValue::Integer(0),
             false,
-            NativeIdentity::user(r"Software\Microsoft\Clipboard", "EnableClipboardHistory", RegistryValueKind::Dword),
+            NativeIdentity::user(
+                r"Software\Microsoft\Clipboard",
+                "EnableClipboardHistory",
+                RegistryValueKind::Dword,
+            ),
         ),
         DefinitionValue::Integer(1),
     ),
@@ -822,7 +1101,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         false,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager", "SilentInstalledAppsEnabled", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager",
+            "SilentInstalledAppsEnabled",
+            RegistryValueKind::Dword,
+        ),
     ),
     one_click(
         "windows.content.disable-suggestions",
@@ -830,7 +1113,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         false,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager", "SoftLandingEnabled", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager",
+            "SoftLandingEnabled",
+            RegistryValueKind::Dword,
+        ),
     ),
     one_click(
         "windows.content.disable-lock-screen-tips",
@@ -838,7 +1125,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         false,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager", "RotatingLockScreenOverlayEnabled", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager",
+            "RotatingLockScreenOverlayEnabled",
+            RegistryValueKind::Dword,
+        ),
     ),
     one_click(
         "windows.content.disable-welcome-experience",
@@ -846,7 +1137,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         false,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager", "SubscribedContent-310093Enabled", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager",
+            "SubscribedContent-310093Enabled",
+            RegistryValueKind::Dword,
+        ),
     ),
     one_click(
         "windows.content.disable-usage-tips",
@@ -854,7 +1149,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         false,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager", "SubscribedContent-338389Enabled", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager",
+            "SubscribedContent-338389Enabled",
+            RegistryValueKind::Dword,
+        ),
     ),
     one_click(
         "windows.content.disable-notification-suggestions",
@@ -862,7 +1161,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         false,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager", "SystemPaneSuggestionsEnabled", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager",
+            "SystemPaneSuggestionsEnabled",
+            RegistryValueKind::Dword,
+        ),
     ),
     one_click(
         "windows.content.disable-device-setup-suggestions",
@@ -870,7 +1173,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         false,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\UserProfileEngagement", "ScoobeSystemSettingEnabled", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\UserProfileEngagement",
+            "ScoobeSystemSettingEnabled",
+            RegistryValueKind::Dword,
+        ),
     ),
     one_click(
         "windows.content.disable-spotlight",
@@ -878,7 +1185,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         false,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager", "RotatingLockScreenEnabled", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager",
+            "RotatingLockScreenEnabled",
+            RegistryValueKind::Dword,
+        ),
     ),
     one_click(
         "windows.content.disable-phone-link-suggestions",
@@ -886,7 +1197,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         false,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Mobility", "OptedIn", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\Mobility",
+            "OptedIn",
+            RegistryValueKind::Dword,
+        ),
     ),
     one_click(
         "windows.content.disable-service-suggestions",
@@ -894,7 +1209,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         false,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\Windows.SystemToast.Suggested", "Enabled", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\Windows.SystemToast.Suggested",
+            "Enabled",
+            RegistryValueKind::Dword,
+        ),
     ),
     one_click(
         "windows.content.disable-preinstalled-app-suggestions",
@@ -902,7 +1221,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         false,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager", "PreInstalledAppsEverEnabled", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager",
+            "PreInstalledAppsEverEnabled",
+            RegistryValueKind::Dword,
+        ),
     ),
     one_click(
         "windows.search.disable-highlights",
@@ -910,7 +1233,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Missing,
         DefinitionValue::Integer(0),
         false,
-        NativeIdentity::machine(r"SOFTWARE\Policies\Microsoft\Windows\Windows Search", "EnableDynamicContentInWSB", RegistryValueKind::Dword),
+        NativeIdentity::machine(
+            r"SOFTWARE\Policies\Microsoft\Windows\Windows Search",
+            "EnableDynamicContentInWSB",
+            RegistryValueKind::Dword,
+        ),
     ),
     one_click(
         "windows.start.disable-recommendations",
@@ -918,7 +1245,12 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         false,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "Start_IrisRecommendations", RegistryValueKind::Dword).at_least(22000),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
+            "Start_IrisRecommendations",
+            RegistryValueKind::Dword,
+        )
+        .at_least(22000),
     ),
     one_click(
         "windows.start.disable-account-notifications",
@@ -926,7 +1258,12 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         false,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "Start_AccountNotifications", RegistryValueKind::Dword).at_least(22000),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
+            "Start_AccountNotifications",
+            RegistryValueKind::Dword,
+        )
+        .at_least(22000),
     ),
     one_click(
         "windows.start.hide-recently-added-apps",
@@ -934,7 +1271,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         false,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Start", "ShowRecentList", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\Start",
+            "ShowRecentList",
+            RegistryValueKind::Dword,
+        ),
     ),
     one_click(
         "windows.start.hide-most-used-apps",
@@ -942,7 +1283,12 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         false,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Start", "ShowFrequentList", RegistryValueKind::Dword).at_least(22000),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\Start",
+            "ShowFrequentList",
+            RegistryValueKind::Dword,
+        )
+        .at_least(22000),
     ),
     one_click(
         "windows.start.hide-recent-items",
@@ -950,7 +1296,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         false,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "Start_TrackDocs", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
+            "Start_TrackDocs",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.edge.disable-sidebar",
@@ -958,7 +1308,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         false,
-        NativeIdentity::machine(r"SOFTWARE\Policies\Microsoft\Edge", "HubsSidebarEnabled", RegistryValueKind::Dword),
+        NativeIdentity::machine(
+            r"SOFTWARE\Policies\Microsoft\Edge",
+            "HubsSidebarEnabled",
+            RegistryValueKind::Dword,
+        ),
     ),
     one_click(
         "windows.edge.disable-personalization",
@@ -966,7 +1320,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         false,
-        NativeIdentity::machine(r"SOFTWARE\Policies\Microsoft\Edge", "PersonalizationReportingEnabled", RegistryValueKind::Dword),
+        NativeIdentity::machine(
+            r"SOFTWARE\Policies\Microsoft\Edge",
+            "PersonalizationReportingEnabled",
+            RegistryValueKind::Dword,
+        ),
     ),
     one_click(
         "windows.edge.disable-recommendations",
@@ -974,7 +1332,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         false,
-        NativeIdentity::machine(r"SOFTWARE\Policies\Microsoft\Edge", "SpotlightExperiencesAndRecommendationsEnabled", RegistryValueKind::Dword),
+        NativeIdentity::machine(
+            r"SOFTWARE\Policies\Microsoft\Edge",
+            "SpotlightExperiencesAndRecommendationsEnabled",
+            RegistryValueKind::Dword,
+        ),
     ),
     one_click(
         "windows.edge.limit-diagnostic-data",
@@ -982,7 +1344,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(2),
         DefinitionValue::Integer(1),
         true,
-        NativeIdentity::machine(r"SOFTWARE\Policies\Microsoft\Edge", "DiagnosticData", RegistryValueKind::Dword),
+        NativeIdentity::machine(
+            r"SOFTWARE\Policies\Microsoft\Edge",
+            "DiagnosticData",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.edge.disable-web-widget",
@@ -990,7 +1356,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Missing,
         DefinitionValue::Integer(0),
         true,
-        NativeIdentity::machine(r"SOFTWARE\Policies\Microsoft\Edge", "WebWidgetAllowed", RegistryValueKind::Dword),
+        NativeIdentity::machine(
+            r"SOFTWARE\Policies\Microsoft\Edge",
+            "WebWidgetAllowed",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.office.disable-optional-telemetry",
@@ -998,7 +1368,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Missing,
         DefinitionValue::Integer(3),
         true,
-        NativeIdentity::elevated_user(r"Software\Policies\Microsoft\Office\16.0\Common\Privacy", "SendTelemetry", RegistryValueKind::Dword),
+        NativeIdentity::elevated_user(
+            r"Software\Policies\Microsoft\Office\16.0\Common\Privacy",
+            "SendTelemetry",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.firefox.disable-telemetry",
@@ -1006,7 +1380,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Missing,
         DefinitionValue::Integer(1),
         true,
-        NativeIdentity::machine(r"SOFTWARE\Policies\Mozilla\Firefox", "DisableTelemetry", RegistryValueKind::Dword),
+        NativeIdentity::machine(
+            r"SOFTWARE\Policies\Mozilla\Firefox",
+            "DisableTelemetry",
+            RegistryValueKind::Dword,
+        ),
     ),
     one_click(
         "windows.ai.disable-recall-snapshots",
@@ -1014,7 +1392,12 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(0),
         DefinitionValue::Integer(1),
         true,
-        NativeIdentity::machine(r"SOFTWARE\Policies\Microsoft\Windows\WindowsAI", "DisableAIDataAnalysis", RegistryValueKind::Dword).at_least(26100),
+        NativeIdentity::machine(
+            r"SOFTWARE\Policies\Microsoft\Windows\WindowsAI",
+            "DisableAIDataAnalysis",
+            RegistryValueKind::Dword,
+        )
+        .at_least(26100),
     ),
     custom(
         "windows.ai.disable-copilot",
@@ -1022,7 +1405,12 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(0),
         DefinitionValue::Integer(1),
         true,
-        NativeIdentity::machine(r"SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot", "TurnOffWindowsCopilot", RegistryValueKind::Dword).at_least(22000),
+        NativeIdentity::machine(
+            r"SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot",
+            "TurnOffWindowsCopilot",
+            RegistryValueKind::Dword,
+        )
+        .at_least(22000),
     ),
     custom(
         "windows.typing.disable-autocorrect",
@@ -1030,7 +1418,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         false,
-        NativeIdentity::user(r"Software\Microsoft\TabletTip\1.7", "EnableAutocorrection", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\TabletTip\1.7",
+            "EnableAutocorrection",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.typing.disable-spellcheck",
@@ -1038,7 +1430,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         false,
-        NativeIdentity::user(r"Software\Microsoft\TabletTip\1.7", "EnableSpellchecking", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\TabletTip\1.7",
+            "EnableSpellchecking",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.typing.disable-text-prediction",
@@ -1046,7 +1442,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         false,
-        NativeIdentity::user(r"Software\Microsoft\TabletTip\1.7", "EnableTextPrediction", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\TabletTip\1.7",
+            "EnableTextPrediction",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.typing.disable-double-space-period",
@@ -1054,7 +1454,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         false,
-        NativeIdentity::user(r"Software\Microsoft\TabletTip\1.7", "EnableDoubleTapSpace", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\TabletTip\1.7",
+            "EnableDoubleTapSpace",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.accessibility.disable-sticky-keys-shortcut",
@@ -1062,7 +1466,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Text("510"),
         DefinitionValue::Text("506"),
         false,
-        NativeIdentity::user(r"Control Panel\Accessibility\StickyKeys", "Flags", RegistryValueKind::Text),
+        NativeIdentity::user(
+            r"Control Panel\Accessibility\StickyKeys",
+            "Flags",
+            RegistryValueKind::Text,
+        ),
     ),
     custom(
         "windows.accessibility.disable-filter-keys-shortcut",
@@ -1070,7 +1478,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Text("126"),
         DefinitionValue::Text("122"),
         false,
-        NativeIdentity::user(r"Control Panel\Accessibility\Keyboard Response", "Flags", RegistryValueKind::Text),
+        NativeIdentity::user(
+            r"Control Panel\Accessibility\Keyboard Response",
+            "Flags",
+            RegistryValueKind::Text,
+        ),
     ),
     custom(
         "windows.accessibility.disable-toggle-keys-shortcut",
@@ -1078,7 +1490,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Text("62"),
         DefinitionValue::Text("58"),
         false,
-        NativeIdentity::user(r"Control Panel\Accessibility\ToggleKeys", "Flags", RegistryValueKind::Text),
+        NativeIdentity::user(
+            r"Control Panel\Accessibility\ToggleKeys",
+            "Flags",
+            RegistryValueKind::Text,
+        ),
     ),
     custom(
         "windows.search.disable-web-suggestions",
@@ -1086,7 +1502,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(0),
         DefinitionValue::Integer(1),
         true,
-        NativeIdentity::machine(r"SOFTWARE\Policies\Microsoft\Windows\Explorer", "DisableSearchBoxSuggestions", RegistryValueKind::Dword),
+        NativeIdentity::machine(
+            r"SOFTWARE\Policies\Microsoft\Windows\Explorer",
+            "DisableSearchBoxSuggestions",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.storage.enable-storage-sense",
@@ -1094,7 +1514,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(0),
         DefinitionValue::Integer(1),
         false,
-        NativeIdentity::user(r"Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy", "01", RegistryValueKind::Dword),
+        NativeIdentity::user(
+            r"Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy",
+            "01",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.desktop.reduce-menu-delay",
@@ -1102,7 +1526,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Text("400"),
         DefinitionValue::Text("200"),
         false,
-        NativeIdentity::user(r"Control Panel\Desktop", "MenuShowDelay", RegistryValueKind::Text),
+        NativeIdentity::user(
+            r"Control Panel\Desktop",
+            "MenuShowDelay",
+            RegistryValueKind::Text,
+        ),
     ),
     custom(
         "windows.desktop.reduce-hover-delay",
@@ -1110,7 +1538,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Text("400"),
         DefinitionValue::Text("100"),
         false,
-        NativeIdentity::user(r"Control Panel\Mouse", "MouseHoverTime", RegistryValueKind::Text),
+        NativeIdentity::user(
+            r"Control Panel\Mouse",
+            "MouseHoverTime",
+            RegistryValueKind::Text,
+        ),
     ),
     custom(
         "windows.performance.reduce-crash-dump",
@@ -1118,7 +1550,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(7),
         DefinitionValue::Integer(3),
         true,
-        NativeIdentity::machine(r"SYSTEM\CurrentControlSet\Control\CrashControl", "CrashDumpEnabled", RegistryValueKind::Dword),
+        NativeIdentity::machine(
+            r"SYSTEM\CurrentControlSet\Control\CrashControl",
+            "CrashDumpEnabled",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.privacy.disable-remote-assistance",
@@ -1126,7 +1562,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         true,
-        NativeIdentity::machine(r"SYSTEM\CurrentControlSet\Control\Remote Assistance", "fAllowToGetHelp", RegistryValueKind::Dword),
+        NativeIdentity::machine(
+            r"SYSTEM\CurrentControlSet\Control\Remote Assistance",
+            "fAllowToGetHelp",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.performance.reduce-service-shutdown-timeout",
@@ -1134,7 +1574,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Text("5000"),
         DefinitionValue::Text("2000"),
         true,
-        NativeIdentity::machine(r"SYSTEM\CurrentControlSet\Control", "WaitToKillServiceTimeout", RegistryValueKind::Text),
+        NativeIdentity::machine(
+            r"SYSTEM\CurrentControlSet\Control",
+            "WaitToKillServiceTimeout",
+            RegistryValueKind::Text,
+        ),
     ),
     custom(
         "windows.performance.disable-network-throttling",
@@ -1142,7 +1586,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Missing,
         DefinitionValue::Integer(4294967295),
         true,
-        NativeIdentity::machine(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile", "NetworkThrottlingIndex", RegistryValueKind::Dword),
+        NativeIdentity::machine(
+            r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile",
+            "NetworkThrottlingIndex",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.performance.remove-reserved-bandwidth",
@@ -1150,7 +1598,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(80),
         DefinitionValue::Integer(0),
         true,
-        NativeIdentity::machine(r"SOFTWARE\Policies\Microsoft\Windows\Psched", "NonBestEffortLimit", RegistryValueKind::Dword),
+        NativeIdentity::machine(
+            r"SOFTWARE\Policies\Microsoft\Windows\Psched",
+            "NonBestEffortLimit",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.performance.multimedia-responsiveness",
@@ -1158,7 +1610,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(14),
         DefinitionValue::Integer(1),
         true,
-        NativeIdentity::machine(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile", "SystemResponsiveness", RegistryValueKind::Dword),
+        NativeIdentity::machine(
+            r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile",
+            "SystemResponsiveness",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.performance.multimedia-no-lazy-mode",
@@ -1166,7 +1622,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Missing,
         DefinitionValue::Integer(1),
         true,
-        NativeIdentity::machine(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile", "NoLazyMode", RegistryValueKind::Dword),
+        NativeIdentity::machine(
+            r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile",
+            "NoLazyMode",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.performance.multimedia-always-on",
@@ -1174,7 +1634,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Missing,
         DefinitionValue::Integer(1),
         true,
-        NativeIdentity::machine(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile", "AlwaysOn", RegistryValueKind::Dword),
+        NativeIdentity::machine(
+            r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile",
+            "AlwaysOn",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.gaming.enable-hardware-gpu-scheduling",
@@ -1182,7 +1646,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(2),
         true,
-        NativeIdentity::machine(r"SYSTEM\CurrentControlSet\Control\GraphicsDrivers", "HwSchMode", RegistryValueKind::Dword),
+        NativeIdentity::machine(
+            r"SYSTEM\CurrentControlSet\Control\GraphicsDrivers",
+            "HwSchMode",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.compatibility.disable-camera-frame-server",
@@ -1190,7 +1658,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         true,
-        NativeIdentity::machine(r"SOFTWARE\WOW6432Node\Microsoft\Windows Media Foundation", "EnableFrameServerMode", RegistryValueKind::Dword),
+        NativeIdentity::machine(
+            r"SOFTWARE\WOW6432Node\Microsoft\Windows Media Foundation",
+            "EnableFrameServerMode",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.services.print-spooler-manual",
@@ -1198,7 +1670,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(2),
         DefinitionValue::Integer(3),
         true,
-        NativeIdentity::existing_machine(r"SYSTEM\CurrentControlSet\Services\Spooler", "Start", RegistryValueKind::Dword),
+        NativeIdentity::existing_machine(
+            r"SYSTEM\CurrentControlSet\Services\Spooler",
+            "Start",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.services.disable-sysmain",
@@ -1206,7 +1682,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(2),
         DefinitionValue::Integer(4),
         true,
-        NativeIdentity::existing_machine(r"SYSTEM\CurrentControlSet\Services\SysMain", "Start", RegistryValueKind::Dword),
+        NativeIdentity::existing_machine(
+            r"SYSTEM\CurrentControlSet\Services\SysMain",
+            "Start",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.services.disable-compatibility-assistant",
@@ -1214,7 +1694,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(2),
         DefinitionValue::Integer(4),
         true,
-        NativeIdentity::existing_machine(r"SYSTEM\CurrentControlSet\Services\PcaSvc", "Start", RegistryValueKind::Dword),
+        NativeIdentity::existing_machine(
+            r"SYSTEM\CurrentControlSet\Services\PcaSvc",
+            "Start",
+            RegistryValueKind::Dword,
+        ),
     ),
     with_risk(
         custom(
@@ -1223,7 +1707,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
             DefinitionValue::Integer(2),
             DefinitionValue::Integer(4),
             true,
-            NativeIdentity::existing_machine(r"SYSTEM\CurrentControlSet\Services\WSearch", "Start", RegistryValueKind::Dword),
+            NativeIdentity::existing_machine(
+                r"SYSTEM\CurrentControlSet\Services\WSearch",
+                "Start",
+                RegistryValueKind::Dword,
+            ),
         ),
         SystemSettingRiskLevel::Caution,
     ),
@@ -1233,7 +1721,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(2),
         DefinitionValue::Integer(4),
         true,
-        NativeIdentity::existing_machine(r"SYSTEM\CurrentControlSet\Services\DiagTrack", "Start", RegistryValueKind::Dword),
+        NativeIdentity::existing_machine(
+            r"SYSTEM\CurrentControlSet\Services\DiagTrack",
+            "Start",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.services.disable-error-reporting",
@@ -1241,7 +1733,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(2),
         DefinitionValue::Integer(4),
         true,
-        NativeIdentity::existing_machine(r"SYSTEM\CurrentControlSet\Services\WerSvc", "Start", RegistryValueKind::Dword),
+        NativeIdentity::existing_machine(
+            r"SYSTEM\CurrentControlSet\Services\WerSvc",
+            "Start",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.services.disable-sensors",
@@ -1249,7 +1745,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(2),
         DefinitionValue::Integer(4),
         true,
-        NativeIdentity::existing_machine(r"SYSTEM\CurrentControlSet\Services\SensrSvc", "Start", RegistryValueKind::Dword),
+        NativeIdentity::existing_machine(
+            r"SYSTEM\CurrentControlSet\Services\SensrSvc",
+            "Start",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.services.disable-insider",
@@ -1257,7 +1757,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(3),
         DefinitionValue::Integer(4),
         true,
-        NativeIdentity::existing_machine(r"SYSTEM\CurrentControlSet\Services\wisvc", "Start", RegistryValueKind::Dword),
+        NativeIdentity::existing_machine(
+            r"SYSTEM\CurrentControlSet\Services\wisvc",
+            "Start",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.services.disable-xbox-auth",
@@ -1265,7 +1769,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(2),
         DefinitionValue::Integer(4),
         true,
-        NativeIdentity::existing_machine(r"SYSTEM\CurrentControlSet\Services\XblAuthManager", "Start", RegistryValueKind::Dword),
+        NativeIdentity::existing_machine(
+            r"SYSTEM\CurrentControlSet\Services\XblAuthManager",
+            "Start",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.services.disable-fax",
@@ -1273,7 +1781,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(3),
         DefinitionValue::Integer(4),
         true,
-        NativeIdentity::existing_machine(r"SYSTEM\CurrentControlSet\Services\Fax", "Start", RegistryValueKind::Dword),
+        NativeIdentity::existing_machine(
+            r"SYSTEM\CurrentControlSet\Services\Fax",
+            "Start",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.services.disable-media-player-sharing",
@@ -1281,7 +1793,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(3),
         DefinitionValue::Integer(4),
         true,
-        NativeIdentity::existing_machine(r"SYSTEM\CurrentControlSet\Services\WMPNetworkSvc", "Start", RegistryValueKind::Dword),
+        NativeIdentity::existing_machine(
+            r"SYSTEM\CurrentControlSet\Services\WMPNetworkSvc",
+            "Start",
+            RegistryValueKind::Dword,
+        ),
     ),
     with_risk(
         custom(
@@ -1290,7 +1806,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
             DefinitionValue::Missing,
             DefinitionValue::Integer(1),
             true,
-            NativeIdentity::machine(r"SOFTWARE\Policies\Microsoft\Windows NT\SystemRestore", "DisableSR", RegistryValueKind::Dword),
+            NativeIdentity::machine(
+                r"SOFTWARE\Policies\Microsoft\Windows NT\SystemRestore",
+                "DisableSR",
+                RegistryValueKind::Dword,
+            ),
         ),
         SystemSettingRiskLevel::High,
     ),
@@ -1301,7 +1821,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
             DefinitionValue::Missing,
             DefinitionValue::Integer(1),
             true,
-            NativeIdentity::machine(r"SOFTWARE\Policies\Microsoft\Windows Defender", "DisableAntiVirus", RegistryValueKind::Dword),
+            NativeIdentity::machine(
+                r"SOFTWARE\Policies\Microsoft\Windows Defender",
+                "DisableAntiVirus",
+                RegistryValueKind::Dword,
+            ),
         ),
         SystemSettingRiskLevel::High,
     ),
@@ -1312,7 +1836,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
             DefinitionValue::Missing,
             DefinitionValue::Integer(0),
             true,
-            NativeIdentity::machine(r"SOFTWARE\Policies\Microsoft\Windows\System", "EnableSmartScreen", RegistryValueKind::Dword),
+            NativeIdentity::machine(
+                r"SOFTWARE\Policies\Microsoft\Windows\System",
+                "EnableSmartScreen",
+                RegistryValueKind::Dword,
+            ),
         ),
         SystemSettingRiskLevel::High,
     ),
@@ -1322,7 +1850,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(145),
         DefinitionValue::Integer(255),
         true,
-        NativeIdentity::elevated_user(r"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer", "NoDriveTypeAutoRun", RegistryValueKind::Dword),
+        NativeIdentity::elevated_user(
+            r"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer",
+            "NoDriveTypeAutoRun",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.network.disable-llmnr",
@@ -1330,7 +1862,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         true,
-        NativeIdentity::machine(r"SOFTWARE\Policies\Microsoft\Windows NT\DNSClient", "EnableMulticast", RegistryValueKind::Dword),
+        NativeIdentity::machine(
+            r"SOFTWARE\Policies\Microsoft\Windows NT\DNSClient",
+            "EnableMulticast",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.network.disable-smb1",
@@ -1338,7 +1874,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Missing,
         DefinitionValue::Integer(0),
         true,
-        NativeIdentity::machine(r"SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters", "SMB1", RegistryValueKind::Dword),
+        NativeIdentity::machine(
+            r"SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters",
+            "SMB1",
+            RegistryValueKind::Dword,
+        ),
     ),
     with_risk(
         custom(
@@ -1347,7 +1887,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
             DefinitionValue::Missing,
             DefinitionValue::Integer(0),
             true,
-            NativeIdentity::machine(r"SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters", "SMB2", RegistryValueKind::Dword),
+            NativeIdentity::machine(
+                r"SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters",
+                "SMB2",
+                RegistryValueKind::Dword,
+            ),
         ),
         SystemSettingRiskLevel::High,
     ),
@@ -1358,7 +1902,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
             DefinitionValue::Integer(1),
             DefinitionValue::Integer(0),
             true,
-            NativeIdentity::machine(r"SYSTEM\CurrentControlSet\Control\DeviceGuard", "EnableVirtualizationBasedSecurity", RegistryValueKind::Dword),
+            NativeIdentity::machine(
+                r"SYSTEM\CurrentControlSet\Control\DeviceGuard",
+                "EnableVirtualizationBasedSecurity",
+                RegistryValueKind::Dword,
+            ),
         ),
         SystemSettingRiskLevel::High,
     ),
@@ -1368,7 +1916,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(2),
         DefinitionValue::Integer(1),
         true,
-        NativeIdentity::machine(r"SYSTEM\CurrentControlSet\Control\FileSystem", "NtfsDisableLastAccessUpdate", RegistryValueKind::Dword),
+        NativeIdentity::machine(
+            r"SYSTEM\CurrentControlSet\Control\FileSystem",
+            "NtfsDisableLastAccessUpdate",
+            RegistryValueKind::Dword,
+        ),
     ),
     with_risk(
         custom(
@@ -1377,7 +1929,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
             DefinitionValue::Missing,
             DefinitionValue::Integer(2),
             true,
-            NativeIdentity::machine(r"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU", "AUOptions", RegistryValueKind::Dword),
+            NativeIdentity::machine(
+                r"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU",
+                "AUOptions",
+                RegistryValueKind::Dword,
+            ),
         ),
         SystemSettingRiskLevel::Caution,
     ),
@@ -1387,7 +1943,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Missing,
         DefinitionValue::Integer(0),
         false,
-        NativeIdentity::machine(r"SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization", "DODownloadMode", RegistryValueKind::Dword),
+        NativeIdentity::machine(
+            r"SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization",
+            "DODownloadMode",
+            RegistryValueKind::Dword,
+        ),
     ),
     one_click(
         "windows.update.disable-preview-builds",
@@ -1395,7 +1955,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Missing,
         DefinitionValue::Integer(0),
         false,
-        NativeIdentity::machine(r"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate", "ManagePreviewBuilds", RegistryValueKind::Dword),
+        NativeIdentity::machine(
+            r"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate",
+            "ManagePreviewBuilds",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.update.prevent-restart-when-logged-on",
@@ -1403,7 +1967,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Missing,
         DefinitionValue::Integer(1),
         false,
-        NativeIdentity::machine(r"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU", "NoAutoRebootWithLoggedOnUsers", RegistryValueKind::Dword),
+        NativeIdentity::machine(
+            r"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU",
+            "NoAutoRebootWithLoggedOnUsers",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.update.enable-microsoft-product-updates",
@@ -1411,7 +1979,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(0),
         DefinitionValue::Integer(1),
         false,
-        NativeIdentity::machine(r"SOFTWARE\Microsoft\WindowsUpdate\UX\Settings", "AllowMUUpdateService", RegistryValueKind::Dword),
+        NativeIdentity::machine(
+            r"SOFTWARE\Microsoft\WindowsUpdate\UX\Settings",
+            "AllowMUUpdateService",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.update.enable-restart-notifications",
@@ -1419,7 +1991,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(0),
         DefinitionValue::Integer(1),
         false,
-        NativeIdentity::machine(r"SOFTWARE\Microsoft\WindowsUpdate\UX\Settings", "RestartNotificationsAllowed2", RegistryValueKind::Dword),
+        NativeIdentity::machine(
+            r"SOFTWARE\Microsoft\WindowsUpdate\UX\Settings",
+            "RestartNotificationsAllowed2",
+            RegistryValueKind::Dword,
+        ),
     ),
     with_risk(
         custom(
@@ -1428,7 +2004,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
             DefinitionValue::Missing,
             DefinitionValue::Integer(1),
             false,
-            NativeIdentity::machine(r"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU", "NoAutoUpdate", RegistryValueKind::Dword),
+            NativeIdentity::machine(
+                r"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU",
+                "NoAutoUpdate",
+                RegistryValueKind::Dword,
+            ),
         ),
         SystemSettingRiskLevel::High,
     ),
@@ -1438,7 +2018,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Missing,
         DefinitionValue::Integer(1),
         true,
-        NativeIdentity::machine(r"SOFTWARE\Policies\Microsoft\Windows\DataCollection", "AllowTelemetry", RegistryValueKind::Dword),
+        NativeIdentity::machine(
+            r"SOFTWARE\Policies\Microsoft\Windows\DataCollection",
+            "AllowTelemetry",
+            RegistryValueKind::Dword,
+        ),
     ),
     with_risk(
         custom(
@@ -1447,7 +2031,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
             DefinitionValue::Integer(0),
             DefinitionValue::Integer(1),
             true,
-            NativeIdentity::machine(r"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate", "ExcludeWUDriversInQualityUpdate", RegistryValueKind::Dword),
+            NativeIdentity::machine(
+                r"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate",
+                "ExcludeWUDriversInQualityUpdate",
+                RegistryValueKind::Dword,
+            ),
         ),
         SystemSettingRiskLevel::Caution,
     ),
@@ -1458,7 +2046,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
             DefinitionValue::Missing,
             DefinitionValue::Integer(2),
             true,
-            NativeIdentity::machine(r"SOFTWARE\Policies\Microsoft\WindowsStore", "AutoDownload", RegistryValueKind::Dword),
+            NativeIdentity::machine(
+                r"SOFTWARE\Policies\Microsoft\WindowsStore",
+                "AutoDownload",
+                RegistryValueKind::Dword,
+            ),
         ),
         SystemSettingRiskLevel::Caution,
     ),
@@ -1468,7 +2060,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(0),
         DefinitionValue::Integer(1),
         true,
-        NativeIdentity::machine(r"SOFTWARE\Policies\Microsoft\Windows\OneDrive", "DisableFileSyncNGSC", RegistryValueKind::Dword),
+        NativeIdentity::machine(
+            r"SOFTWARE\Policies\Microsoft\Windows\OneDrive",
+            "DisableFileSyncNGSC",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.search.disable-cortana-policy",
@@ -1476,7 +2072,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         true,
-        NativeIdentity::machine(r"SOFTWARE\Policies\Microsoft\Windows\Windows Search", "AllowCortana", RegistryValueKind::Dword),
+        NativeIdentity::machine(
+            r"SOFTWARE\Policies\Microsoft\Windows\Windows Search",
+            "AllowCortana",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.input.disable-windows-ink",
@@ -1484,7 +2084,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         true,
-        NativeIdentity::machine(r"SOFTWARE\Policies\Microsoft\WindowsInkWorkspace", "AllowWindowsInkWorkspace", RegistryValueKind::Dword),
+        NativeIdentity::machine(
+            r"SOFTWARE\Policies\Microsoft\WindowsInkWorkspace",
+            "AllowWindowsInkWorkspace",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.clipboard.disable-cross-device-policy",
@@ -1492,7 +2096,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(1),
         DefinitionValue::Integer(0),
         true,
-        NativeIdentity::machine(r"SOFTWARE\Policies\Microsoft\Windows\System", "AllowCrossDeviceClipboard", RegistryValueKind::Dword),
+        NativeIdentity::machine(
+            r"SOFTWARE\Policies\Microsoft\Windows\System",
+            "AllowCrossDeviceClipboard",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.filesystem.enable-long-paths",
@@ -1500,7 +2108,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Integer(0),
         DefinitionValue::Integer(1),
         true,
-        NativeIdentity::machine(r"SYSTEM\CurrentControlSet\Control\FileSystem", "LongPathsEnabled", RegistryValueKind::Dword),
+        NativeIdentity::machine(
+            r"SYSTEM\CurrentControlSet\Control\FileSystem",
+            "LongPathsEnabled",
+            RegistryValueKind::Dword,
+        ),
     ),
     with_risk(
         custom(
@@ -1509,7 +2121,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
             DefinitionValue::Integer(0),
             DefinitionValue::Integer(1),
             true,
-            NativeIdentity::machine(r"SYSTEM\Setup\MoSetup", "AllowUpgradesWithUnsupportedTPMOrCPU", RegistryValueKind::Dword),
+            NativeIdentity::machine(
+                r"SYSTEM\Setup\MoSetup",
+                "AllowUpgradesWithUnsupportedTPMOrCPU",
+                RegistryValueKind::Dword,
+            ),
         ),
         SystemSettingRiskLevel::Caution,
     ),
@@ -1519,7 +2135,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Missing,
         DefinitionValue::Integer(1),
         true,
-        NativeIdentity::machine(r"SYSTEM\CurrentControlSet\Control\TimeZoneInformation", "RealTimeIsUniversal", RegistryValueKind::Dword),
+        NativeIdentity::machine(
+            r"SYSTEM\CurrentControlSet\Control\TimeZoneInformation",
+            "RealTimeIsUniversal",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.power.disable-modern-standby",
@@ -1527,7 +2147,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Missing,
         DefinitionValue::Integer(0),
         true,
-        NativeIdentity::machine(r"SYSTEM\CurrentControlSet\Control\Power", "PlatformAoAcOverride", RegistryValueKind::Dword),
+        NativeIdentity::machine(
+            r"SYSTEM\CurrentControlSet\Control\Power",
+            "PlatformAoAcOverride",
+            RegistryValueKind::Dword,
+        ),
     ),
     with_risk(
         custom(
@@ -1536,7 +2160,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
             DefinitionValue::Integer(1),
             DefinitionValue::Integer(0),
             true,
-            NativeIdentity::machine(r"SYSTEM\CurrentControlSet\Control\Power", "HibernateEnabled", RegistryValueKind::Dword),
+            NativeIdentity::machine(
+                r"SYSTEM\CurrentControlSet\Control\Power",
+                "HibernateEnabled",
+                RegistryValueKind::Dword,
+            ),
         ),
         SystemSettingRiskLevel::Caution,
     ),
@@ -1546,7 +2174,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Missing,
         DefinitionValue::Integer(1),
         true,
-        NativeIdentity::machine(r"SYSTEM\CurrentControlSet\Control\Session Manager\Configuration Manager", "EnablePeriodicBackup", RegistryValueKind::Dword),
+        NativeIdentity::machine(
+            r"SYSTEM\CurrentControlSet\Control\Session Manager\Configuration Manager",
+            "EnablePeriodicBackup",
+            RegistryValueKind::Dword,
+        ),
     ),
     custom(
         "windows.login.enable-verbose-status",
@@ -1554,7 +2186,11 @@ const WINDOWS_SETTINGS: &[SettingDefinition] = &[
         DefinitionValue::Missing,
         DefinitionValue::Integer(1),
         true,
-        NativeIdentity::machine(r"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System", "VerboseStatus", RegistryValueKind::Dword),
+        NativeIdentity::machine(
+            r"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System",
+            "VerboseStatus",
+            RegistryValueKind::Dword,
+        ),
     ),
 ];
 
@@ -1612,14 +2248,8 @@ mod tests {
     fn definition_lookup_returns_the_matching_entry_only() {
         let shortcut = definition("windows.explorer.remove-shortcut-suffix")
             .expect("the shortcut naming setting should be present");
-        assert_eq!(
-            shortcut.category,
-            SystemSettingCategory::Appearance
-        );
-        assert_eq!(
-            shortcut.recommended_value,
-            DefinitionValue::Text("%s.lnk")
-        );
+        assert_eq!(shortcut.category, SystemSettingCategory::Appearance);
+        assert_eq!(shortcut.recommended_value, DefinitionValue::Text("%s.lnk"));
         assert_eq!(shortcut.default_value, DefinitionValue::Missing);
         assert_eq!(
             shortcut.native.contract,

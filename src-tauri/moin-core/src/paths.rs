@@ -22,8 +22,9 @@ pub fn dir() -> MoinResult<&'static PathBuf> {
 
 pub fn ensure_dir() -> MoinResult<PathBuf> {
     let dir = dir()?.clone();
-    fs::create_dir_all(&dir)
-        .map_err(|error| MoinError::io(format!("Could not create the moin data directory: {error}")))?;
+    fs::create_dir_all(&dir).map_err(|error| {
+        MoinError::io(format!("Could not create the moin data directory: {error}"))
+    })?;
     Ok(dir)
 }
 

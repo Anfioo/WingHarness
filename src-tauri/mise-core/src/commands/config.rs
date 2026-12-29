@@ -3,7 +3,9 @@
 
 use crate::config;
 use crate::error::MiseResult;
-use crate::models::{MiseConfigEdit, MiseConfigSavePreview, MiseConfigSaveResult, MiseConfigWorkspace};
+use crate::models::{
+    MiseConfigEdit, MiseConfigSavePreview, MiseConfigSaveResult, MiseConfigWorkspace,
+};
 
 #[tauri::command]
 pub async fn mise_config_workspace(

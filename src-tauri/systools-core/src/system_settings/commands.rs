@@ -54,8 +54,8 @@ pub fn cancel_scan() -> SystoolsResult<()> {
 pub async fn prepare_change(
     selection: SystemSettingsChangeSelection,
 ) -> SystoolsResult<SystemSettingsChangePlan> {
-    let joined = tauri::async_runtime::spawn_blocking(move || service().prepare_change(selection))
-        .await;
+    let joined =
+        tauri::async_runtime::spawn_blocking(move || service().prepare_change(selection)).await;
     joined
         .map_err(|_| join_failed(PREPARE_CHANGE_OPERATION))?
         .map_err(|error| command_error(PREPARE_CHANGE_OPERATION, error))

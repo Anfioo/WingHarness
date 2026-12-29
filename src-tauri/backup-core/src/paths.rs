@@ -34,10 +34,7 @@ pub fn dir() -> BackupResult<&'static PathBuf> {
 pub fn ensure_dir() -> BackupResult<PathBuf> {
     let directory = dir()?.clone();
     std::fs::create_dir_all(&directory).map_err(|error| {
-        BackupError::io(format!(
-            "Failed to create {}: {error}",
-            directory.display()
-        ))
+        BackupError::io(format!("Failed to create {}: {error}", directory.display()))
     })?;
     Ok(directory)
 }
@@ -101,7 +98,9 @@ pub fn unique_suffix(path: &Path) -> PathBuf {
     let parent = path.parent().unwrap_or_else(|| Path::new(""));
     for index in 1..=u32::MAX {
         let candidate = match &extension {
-            Some(extension) => parent.join(format!("{stem}-{index}.{}", extension.to_string_lossy())),
+            Some(extension) => {
+                parent.join(format!("{stem}-{index}.{}", extension.to_string_lossy()))
+            }
             None => parent.join(format!("{stem}-{index}")),
         };
         if !candidate.exists() {

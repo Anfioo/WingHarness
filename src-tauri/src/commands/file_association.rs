@@ -356,9 +356,7 @@ fn roll_back(created: &[String], replaced: &[(String, String, Option<String>)]) 
             None => key.remove_value(name),
         };
         if let Err(error) = result {
-            eprintln!(
-                "md_association_rollback_value_failed path={path} name={name} error={error}"
-            );
+            eprintln!("md_association_rollback_value_failed path={path} name={name} error={error}");
         }
     }
 

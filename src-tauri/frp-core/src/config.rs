@@ -155,19 +155,15 @@ fn generate_with(
     let token = match mode {
         SecretMode::Redacted => REDACTED.to_string(),
         SecretMode::Templated if profile.has_token => {
-            let value = crate::secrets::required(
-                crate::secrets::token(&profile.id)?,
-                "token",
-            )?;
+            let value = crate::secrets::required(crate::secrets::token(&profile.id)?, "token")?;
             env.insert(TOKEN_ENV.to_string(), value);
             TOKEN_TEMPLATE.to_string()
         }
-        SecretMode::Literal if profile.has_token => crate::secrets::required(
-            crate::secrets::token(&profile.id)?,
-            "token",
-        )?
-        .as_str()
-        .to_string(),
+        SecretMode::Literal if profile.has_token => {
+            crate::secrets::required(crate::secrets::token(&profile.id)?, "token")?
+                .as_str()
+                .to_string()
+        }
         SecretMode::Templated | SecretMode::Literal => String::new(),
     };
 
@@ -187,12 +183,18 @@ fn generate_with(
     let file = FrpcFile {
         server_addr: profile.server_addr.clone(),
         server_port: profile.server_port,
-        auth: FrpcAuth { method: "token", token },
+        auth: FrpcAuth {
+            method: "token",
+            token,
+        },
         proxies,
         visitors,
     };
     let content = toml::to_string_pretty(&file).map_err(|error| {
-        log::warn!("frp_config_serialize_failed profile={} error={error}", profile.id);
+        log::warn!(
+            "frp_config_serialize_failed profile={} error={error}",
+            profile.id
+        );
         FrpError::internal("The frpc configuration could not be serialized.")
     })?;
     Ok((content, env))
@@ -306,12 +308,11 @@ fn to_entry(
     secret_index: &mut usize,
     env: &mut BTreeMap<String, zeroize::Zeroizing<String>>,
 ) -> FrpResult<FrpcEntry> {
-    let options = tunnels::normalize_options(tunnel.tunnel_type, &tunnel.options).map_err(
-        |mut error| {
+    let options =
+        tunnels::normalize_options(tunnel.tunnel_type, &tunnel.options).map_err(|mut error| {
             error.message = format!("Tunnel '{}' is invalid: {}", tunnel.name, error.message);
             error
-        },
-    )?;
+        })?;
 
     let mut proxy = FrpcProxy {
         name: tunnel.name.clone(),
@@ -335,10 +336,8 @@ fn to_entry(
                 let index = *secret_index;
                 *secret_index += 1;
                 let name = secret_env_name(index);
-                let value = crate::secrets::required(
-                    crate::secrets::secret_key(tunnel_id)?,
-                    "secretKey",
-                )?;
+                let value =
+                    crate::secrets::required(crate::secrets::secret_key(tunnel_id)?, "secretKey")?;
                 env.insert(name.clone(), value);
                 Ok(format!("{{{{ .Envs.{name} }}}}"))
             }
@@ -437,7 +436,10 @@ fn verify_file(
         .arg(config_path)
         // The templates in the file are resolved from these values; `frpc`
         // itself never sees a secret written to disk.
-        .envs(env.iter().map(|(name, value)| (name.as_str(), value.as_str())))
+        .envs(
+            env.iter()
+                .map(|(name, value)| (name.as_str(), value.as_str())),
+        )
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
@@ -469,9 +471,7 @@ fn verify_file(
                 let _ = child.kill();
                 let _ = child.wait();
                 log::warn!("frp_verify_wait_failed error={error}");
-                return Err(FrpError::internal(
-                    "frpc verify could not be awaited.",
-                ));
+                return Err(FrpError::internal("frpc verify could not be awaited."));
             }
         }
     }
@@ -575,8 +575,7 @@ mod tests {
 
     #[test]
     fn previews_redact_the_token() {
-        let redacted =
-            preview_toml(&profile(), &[port_tunnel("ssh", 6000)]).expect("generate");
+        let redacted = preview_toml(&profile(), &[port_tunnel("ssh", 6000)]).expect("generate");
         assert!(redacted.contains("serverAddr = \"frps.example.com\""));
         assert!(redacted.contains("serverPort = 7000"));
         assert!(redacted.contains("[auth]"));
@@ -609,8 +608,7 @@ mod tests {
             crate::secrets::save_token(&profile(), "super-secret-token").expect("seed token");
 
             let (content, env) =
-                generate_runtime(&profile(), &[port_tunnel("ssh", 6000)], false)
-                    .expect("generate");
+                generate_runtime(&profile(), &[port_tunnel("ssh", 6000)], false).expect("generate");
             assert!(content.contains("token = \"super-secret-token\""));
             assert!(!content.contains(".Envs."));
             assert!(env.is_empty());
@@ -633,8 +631,7 @@ mod tests {
             crate::secrets::save_secret_key(&server.id, &server.name, "Home", "shared-key")
                 .expect("seed key");
 
-            let (content, env) =
-                generate_runtime(&profile(), &[server], false).expect("generate");
+            let (content, env) = generate_runtime(&profile(), &[server], false).expect("generate");
             assert!(content.contains("secretKey = \"shared-key\""));
             assert!(!content.contains(".Envs."));
             assert!(env.is_empty());
@@ -680,11 +677,7 @@ mod tests {
         let config = directory.join("frpc.toml");
         std::fs::write(&config, b"serverAddr = \"x\"\n").expect("write config");
 
-        let error = match verify_file(
-            &directory.join("frpc.exe"),
-            &config,
-            &BTreeMap::new(),
-        ) {
+        let error = match verify_file(&directory.join("frpc.exe"), &config, &BTreeMap::new()) {
             Err(error) => error,
             Ok(_) => panic!("a missing binary must not verify"),
         };
@@ -745,11 +738,13 @@ mod tests {
             assert!(!raw.contains("role ="));
             assert!(!raw.contains("shared-key"));
             assert_eq!(
-                env.get(&super::secret_env_name(0)).map(|value| value.as_str()),
+                env.get(&super::secret_env_name(0))
+                    .map(|value| value.as_str()),
                 Some("shared-key")
             );
             assert_eq!(
-                env.get(&super::secret_env_name(1)).map(|value| value.as_str()),
+                env.get(&super::secret_env_name(1))
+                    .map(|value| value.as_str()),
                 Some("shared-key")
             );
 
@@ -815,7 +810,6 @@ mod tests {
                     server_name: None,
                 },
             )],
-
         )
         .expect("generate");
         assert!(redacted.contains("secretKey = \"***\""));

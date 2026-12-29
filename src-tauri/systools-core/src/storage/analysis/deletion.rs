@@ -49,9 +49,11 @@ pub(crate) fn delete_candidate(
     let validation_started = Instant::now();
     reject_system_managed_file(Path::new(&candidate.path))?;
     if deletion_protection(Path::new(&candidate.path)).is_some() {
-        return Err("Systools cannot process a protected system or application item"
-            .to_string()
-            .into());
+        return Err(
+            "Systools cannot process a protected system or application item"
+                .to_string()
+                .into(),
+        );
     }
     let requested_root = PathBuf::from(&candidate.root);
     let root = current_platform()
@@ -106,9 +108,11 @@ pub(crate) fn delete_candidate(
         .is_some()
         || deletion_protection(&target).is_some()
     {
-        return Err("Systools cannot process a protected system or application item"
-            .to_string()
-            .into());
+        return Err(
+            "Systools cannot process a protected system or application item"
+                .to_string()
+                .into(),
+        );
     }
 
     let mut names = NameExclusions::compile(&candidate.exclusions.names)?;

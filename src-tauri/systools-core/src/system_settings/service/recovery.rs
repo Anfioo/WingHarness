@@ -312,7 +312,9 @@ mod tests {
         )
         .unwrap();
 
-        let document = load_recovery_at(&path).unwrap().expect("document should load");
+        let document = load_recovery_at(&path)
+            .unwrap()
+            .expect("document should load");
         assert_eq!(document.schema_version, RECOVERY_SCHEMA_VERSION);
         assert_eq!(document.recovery_id, "plan-1");
         assert_eq!(document.items.len(), 2);
@@ -355,7 +357,9 @@ mod tests {
             created_at_ms: 1,
             items: vec![RecoveryItem {
                 setting_id: "windows.explorer.animations".to_string(),
-                original_value: PlatformSystemSettingValue::Text("x".repeat(RECOVERY_MAX_TEXT_BYTES + 1)),
+                original_value: PlatformSystemSettingValue::Text(
+                    "x".repeat(RECOVERY_MAX_TEXT_BYTES + 1),
+                ),
                 optimized_value: PlatformSystemSettingValue::Integer(1),
             }],
         };

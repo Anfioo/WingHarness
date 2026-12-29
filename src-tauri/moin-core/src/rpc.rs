@@ -240,9 +240,7 @@ async fn serve_sink(sink: Arc<dyn CaptureSink>, mut shutdown: watch::Receiver<bo
     let settings = match sink.settings().await {
         Ok(settings) => settings,
         Err(error) => {
-            log::warn!(
-                "The browser integration could not read its settings: {error}"
-            );
+            log::warn!("The browser integration could not read its settings: {error}");
             return;
         }
     };
@@ -335,7 +333,13 @@ impl CaptureSink for MoinState {
             None => engine.categorize_capture(&payload.url, payload.filename.as_deref()),
         };
         engine
-            .add_http(payload.url, dir, category, payload.headers, payload.filename)
+            .add_http(
+                payload.url,
+                dir,
+                category,
+                payload.headers,
+                payload.filename,
+            )
             .await
     }
 }
@@ -442,13 +446,11 @@ fn parse_request(raw: &[u8]) -> Result<HttpRequest, RequestError> {
     let target = fields
         .next()
         .ok_or(RequestError::Malformed("the request line has no path"))?;
-    let version = fields
-        .next()
-        .ok_or(RequestError::Malformed("the request line has no HTTP version"))?;
+    let version = fields.next().ok_or(RequestError::Malformed(
+        "the request line has no HTTP version",
+    ))?;
     if fields.next().is_some() {
-        return Err(RequestError::Malformed(
-            "the request line has extra fields",
-        ));
+        return Err(RequestError::Malformed("the request line has extra fields"));
     }
     if !version.eq_ignore_ascii_case("HTTP/1.1") {
         return Err(RequestError::UnsupportedVersion);
@@ -866,12 +868,8 @@ async fn handle_add(request: &HttpRequest, sink: &dyn CaptureSink) -> Response {
     let payload = AddPayload {
         url,
         // An empty string is the extension's way of saying "no preference".
-        category: payload
-            .category
-            .filter(|value| !value.trim().is_empty()),
-        filename: payload
-            .filename
-            .filter(|value| !value.trim().is_empty()),
+        category: payload.category.filter(|value| !value.trim().is_empty()),
+        filename: payload.filename.filter(|value| !value.trim().is_empty()),
         headers: payload.headers,
     };
     let url = payload.url.clone();
@@ -973,18 +971,27 @@ mod tests {
     #[test]
     fn a_missing_content_length_means_an_empty_body() {
         let raw = b"GET /ping HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n";
-        assert!(parse_request(raw).expect("a well-formed request").body.is_empty());
+        assert!(parse_request(raw)
+            .expect("a well-formed request")
+            .body
+            .is_empty());
     }
 
     #[test]
     fn drops_the_query_string_from_the_path() {
         let raw = b"GET /ping?probe=1 HTTP/1.1\r\n\r\n";
-        assert_eq!(parse_request(raw).expect("a well-formed request").path, "/ping");
+        assert_eq!(
+            parse_request(raw).expect("a well-formed request").path,
+            "/ping"
+        );
     }
 
     #[test]
     fn a_body_over_one_mebibyte_is_refused() {
-        let raw = format!("POST /add HTTP/1.1\r\nContent-Length: {}\r\n\r\n", MAX_BODY + 1);
+        let raw = format!(
+            "POST /add HTTP/1.1\r\nContent-Length: {}\r\n\r\n",
+            MAX_BODY + 1
+        );
         assert_eq!(
             parse_request(raw.as_bytes()).unwrap_err(),
             RequestError::TooLarge
@@ -994,10 +1001,7 @@ mod tests {
     #[test]
     fn a_truncated_body_asks_for_more_bytes() {
         let raw = b"POST /add HTTP/1.1\r\nContent-Length: 10\r\n\r\n{}";
-        assert_eq!(
-            parse_request(raw).unwrap_err(),
-            RequestError::Incomplete
-        );
+        assert_eq!(parse_request(raw).unwrap_err(), RequestError::Incomplete);
     }
 
     #[test]
@@ -1048,7 +1052,10 @@ mod tests {
             redact("https://example.com/files/a.zip?token=s3cret#frag"),
             "example.com/files/a.zip"
         );
-        assert_eq!(redact("https://user:pass@example.com/a.zip"), "example.com/a.zip");
+        assert_eq!(
+            redact("https://user:pass@example.com/a.zip"),
+            "example.com/a.zip"
+        );
         assert_eq!(redact("https://example.com?x=1"), "example.com");
     }
 
@@ -1098,7 +1105,9 @@ mod tests {
     static GRANT_TESTS: Mutex<()> = Mutex::new(());
 
     fn grant_guard() -> std::sync::MutexGuard<'static, ()> {
-        let guard = GRANT_TESTS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let guard = GRANT_TESTS
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         set_grant_for_test(None, 0);
         guard
     }
@@ -1192,7 +1201,9 @@ mod tests {
         );
         let body: serde_json::Value = ping.json().await.expect("a ping body");
         assert_eq!(body["app"], APP_NAME);
-        assert!(body["version"].as_str().is_some_and(|value| !value.is_empty()));
+        assert!(body["version"]
+            .as_str()
+            .is_some_and(|value| !value.is_empty()));
 
         let preflight = client
             .request(reqwest::Method::OPTIONS, format!("{base}/add"))
@@ -1516,7 +1527,8 @@ mod tests {
         assert!(encoded(ping).contains("Access-Control-Allow-Origin: *\r\n"));
 
         let mut add = pair_request("POST", "/add", None, "{}");
-        add.headers.insert("authorization".to_string(), "Bearer test-token".to_string());
+        add.headers
+            .insert("authorization".to_string(), "Bearer test-token".to_string());
         let add = runtime.block_on(dispatch(&add, &sink));
         assert_eq!(add.status, 400);
         assert!(encoded(add).contains("Access-Control-Allow-Origin: *\r\n"));
@@ -1573,17 +1585,37 @@ mod tests {
         )
         .unwrap();
 
-        assert!(verify_chromium_origin_at(&format!("chrome-extension://{store}"), Some(&index)));
-        assert!(verify_chromium_origin_at(&format!("chrome-extension://{edge}"), Some(&index)));
-        assert!(!verify_chromium_origin_at("chrome-extension://cccc", Some(&index)));
-        assert!(!verify_chromium_origin_at(&format!("moz-extension://{store}"), Some(&index)));
-        assert!(!verify_chromium_origin_at(&format!("chrome-extension://{store}"), None));
+        assert!(verify_chromium_origin_at(
+            &format!("chrome-extension://{store}"),
+            Some(&index)
+        ));
+        assert!(verify_chromium_origin_at(
+            &format!("chrome-extension://{edge}"),
+            Some(&index)
+        ));
+        assert!(!verify_chromium_origin_at(
+            "chrome-extension://cccc",
+            Some(&index)
+        ));
+        assert!(!verify_chromium_origin_at(
+            &format!("moz-extension://{store}"),
+            Some(&index)
+        ));
+        assert!(!verify_chromium_origin_at(
+            &format!("chrome-extension://{store}"),
+            None
+        ));
 
         let missing = dir.path().join("missing.json");
-        assert!(!verify_chromium_origin_at(&format!("chrome-extension://{store}"), Some(&missing)));
+        assert!(!verify_chromium_origin_at(
+            &format!("chrome-extension://{store}"),
+            Some(&missing)
+        ));
 
         std::fs::write(&index, "not json").unwrap();
-        assert!(!verify_chromium_origin_at(&format!("chrome-extension://{store}"), Some(&index)));
+        assert!(!verify_chromium_origin_at(
+            &format!("chrome-extension://{store}"),
+            Some(&index)
+        ));
     }
-
 }

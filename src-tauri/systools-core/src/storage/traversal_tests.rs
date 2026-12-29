@@ -3,7 +3,6 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-
 use super::*;
 
 #[test]
@@ -107,8 +106,6 @@ fn retained_directory_rows_preserve_empty_entries_at_the_visible_limit() {
     }
 }
 
-
-
 #[test]
 fn retained_navigation_rows_match_independent_metadata_and_fall_back_after_eviction() {
     let _operation_lock = crate::shared::operation::test_operation_lock();
@@ -210,7 +207,6 @@ fn retained_navigation_rows_match_independent_metadata_and_fall_back_after_evict
     assert_eq!(fallback.total_entry_count, live.total_entry_count);
     assert_eq!(fallback.total_entry_count + 1, baseline.total_entry_count);
 }
-
 
 #[test]
 #[ignore = "requires MANGODISK_TEST_NAVIGATION_ROOT and MANGODISK_TEST_NAVIGATION_CHILD"]
@@ -475,7 +471,6 @@ fn duplicate_directory_aggregation_preserves_excluded_empty_folders() {
     );
 }
 
-
 // Service-level integration test owned by the analysis, duplicates, and large-file lanes;
 // re-enable when those services are ported.
 #[cfg(any())]
@@ -491,13 +486,14 @@ fn analysis_parent_deletion_preserves_restored_missing_exclusion() {
     fs::write(root.join("parent/source.txt"), b"source").unwrap();
     let protected = root.join("parent/keep");
     let requested = root.join("other/../parent/keep");
-    let result = crate::storage::analysis::service::AnalysisService::analyze_with_exclusions_progress(
-        Some(root.to_string_lossy().into_owned()),
-        true,
-        vec![requested.to_string_lossy().into_owned()],
-        |_| {},
-    )
-    .unwrap();
+    let result =
+        crate::storage::analysis::service::AnalysisService::analyze_with_exclusions_progress(
+            Some(root.to_string_lossy().into_owned()),
+            true,
+            vec![requested.to_string_lossy().into_owned()],
+            |_| {},
+        )
+        .unwrap();
     fs::create_dir(&protected).unwrap();
     fs::write(protected.join("keep.txt"), b"protected").unwrap();
     let parent = result
@@ -505,15 +501,16 @@ fn analysis_parent_deletion_preserves_restored_missing_exclusion() {
         .iter()
         .find(|entry| entry.name == "parent")
         .unwrap();
-    let deletion =
-        crate::storage::analysis::service::AnalysisService::delete_entry_permanently(result.scan_id, parent.path.clone());
+    let deletion = crate::storage::analysis::service::AnalysisService::delete_entry_permanently(
+        result.scan_id,
+        parent.path.clone(),
+    );
     assert!(
         deletion.is_err(),
         "a restored excluded directory must block parent deletion: {deletion:?}"
     );
     assert!(protected.join("keep.txt").exists());
 }
-
 
 // Service-level integration test owned by the analysis, duplicates, and large-file lanes;
 // re-enable when those services are ported.
@@ -530,23 +527,26 @@ fn analysis_parent_deletion_preserves_resolved_exclusions_on_repeated_scans() {
     fs::write(root.join("parent/source.txt"), b"source").unwrap();
     let requested = protected.join("..").join("keep");
     for refresh in [true, false] {
-        let result = crate::storage::analysis::service::AnalysisService::analyze_with_exclusions_progress(
-            Some(root.to_string_lossy().into_owned()),
-            refresh,
-            vec![requested.to_string_lossy().into_owned()],
-            |_| {},
-        )
-        .unwrap();
+        let result =
+            crate::storage::analysis::service::AnalysisService::analyze_with_exclusions_progress(
+                Some(root.to_string_lossy().into_owned()),
+                refresh,
+                vec![requested.to_string_lossy().into_owned()],
+                |_| {},
+            )
+            .unwrap();
         let parent = result
             .entries
             .iter()
             .find(|entry| entry.name == "parent")
             .unwrap();
-        assert!(crate::storage::analysis::service::AnalysisService::delete_entry_permanently(
-            result.scan_id,
-            parent.path.clone()
-        )
-        .is_err());
+        assert!(
+            crate::storage::analysis::service::AnalysisService::delete_entry_permanently(
+                result.scan_id,
+                parent.path.clone()
+            )
+            .is_err()
+        );
         assert!(protected.is_dir());
         assert!(root.join("parent/source.txt").exists());
     }
@@ -863,7 +863,6 @@ fn duplicate_native_large_file_candidate_is_idempotent() {
     );
 }
 
-
 #[test]
 fn isolated_analysis_scans_only_requested_root() {
     let _operation_lock = crate::shared::operation::test_operation_lock();
@@ -953,13 +952,14 @@ fn analysis_exclusions_prune_results_and_invalidate_the_previous_snapshot() {
         validated_exclusions.roots()
     );
 
-    let complete = crate::storage::analysis::service::AnalysisService::analyze_with_exclusions_progress(
-        Some(root_value.clone()),
-        true,
-        Vec::new(),
-        |_| {},
-    )
-    .expect("scan the complete fixture");
+    let complete =
+        crate::storage::analysis::service::AnalysisService::analyze_with_exclusions_progress(
+            Some(root_value.clone()),
+            true,
+            Vec::new(),
+            |_| {},
+        )
+        .expect("scan the complete fixture");
     assert!(complete
         .entries
         .iter()
@@ -1016,13 +1016,14 @@ fn analysis_rejects_a_root_covered_by_an_exclusion() {
         path.clone(),
         current_platform().display_path(fixture.path()),
     ] {
-        let error = crate::storage::analysis::service::AnalysisService::analyze_with_exclusions_progress(
-            Some(path.clone()),
-            true,
-            vec![excluded],
-            |_| {},
-        )
-        .expect_err("an excluded analysis root should not reach filesystem traversal");
+        let error =
+            crate::storage::analysis::service::AnalysisService::analyze_with_exclusions_progress(
+                Some(path.clone()),
+                true,
+                vec![excluded],
+                |_| {},
+            )
+            .expect_err("an excluded analysis root should not reach filesystem traversal");
 
         assert_eq!(error.code(), crate::shared::CoreErrorCode::InvalidInput);
         assert_eq!(
@@ -1159,8 +1160,6 @@ fn memory_index_rejects_duplicate_stream_records() {
         "an in-memory retry must not hide duplicate platform records by overwriting them"
     );
 }
-
-
 
 #[test]
 fn large_file_session_supports_switching_from_high_threshold_to_candidate_floor() {
@@ -1389,8 +1388,6 @@ fn complete_large_file_scan_preserves_real_analysis_snapshot() {
         );
 }
 
-
-
 #[test]
 fn hierarchy_counts_small_direct_items_without_recursive_descendants_or_empty_files() {
     let _operation_lock = crate::shared::operation::test_operation_lock();
@@ -1522,6 +1519,3 @@ fn hierarchy_projects_medium_files_below_large_file_floor_in_native_and_fallback
     assert_eq!(fallback.total_bytes, result.total_bytes);
     cache::clear_all().unwrap();
 }
-
-
-

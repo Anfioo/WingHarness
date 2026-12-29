@@ -253,7 +253,11 @@ mod tests {
             let targets = project(app, &provider).unwrap();
             // Claude Desktop / Pi / OMP / Agy keep their dedicated target key.
             for target in targets {
-                assert!(!target.key.is_empty(), "{} has an empty target key", app.as_str());
+                assert!(
+                    !target.key.is_empty(),
+                    "{} has an empty target key",
+                    app.as_str()
+                );
             }
         }
     }

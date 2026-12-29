@@ -67,8 +67,10 @@ fn request_path(path: &std::path::Path) -> Result<ApplicationQuitStatus, String>
         executable_names: Vec::new(),
         executable_paths: vec![path.to_path_buf()],
     };
-    let result =
-        process_control::close_application_processes(&target, ApplicationProcessCloseMode::Graceful)?;
+    let result = process_control::close_application_processes(
+        &target,
+        ApplicationProcessCloseMode::Graceful,
+    )?;
     if result.matched_process_count == 0 {
         return Ok(ApplicationQuitStatus::Unavailable);
     }
@@ -115,10 +117,7 @@ mod tests {
         let path = PathBuf::from(r"C:\Program Files\Example\example.exe");
         let id = running_identity::executable_id(&path);
         let snapshot = snapshot_of(&[("Example.exe", Some(path.to_string_lossy().as_ref()))]);
-        assert_eq!(
-            resolve_target(&id, &snapshot),
-            QuitTarget::Available(path)
-        );
+        assert_eq!(resolve_target(&id, &snapshot), QuitTarget::Available(path));
         let system = PathBuf::from(r"C:\Windows\System32\cmd.exe");
         let snapshot = snapshot_of(&[("cmd.exe", Some(system.to_string_lossy().as_ref()))]);
         assert_eq!(

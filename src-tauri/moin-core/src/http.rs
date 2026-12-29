@@ -63,7 +63,11 @@ fn parse_content_range(value: &str) -> Option<(u64, u64, Option<u64>)> {
     Some((
         start.parse().ok()?,
         end.parse().ok()?,
-        if total == "*" { None } else { total.parse().ok() },
+        if total == "*" {
+            None
+        } else {
+            total.parse().ok()
+        },
     ))
 }
 
@@ -146,8 +150,18 @@ pub async fn download(
         };
         if resumable {
             return segmented::download(
-                client, url, headers, part, dest, meta_path, connections, min_split, hide_part,
-                stall_timeout, control, progress,
+                client,
+                url,
+                headers,
+                part,
+                dest,
+                meta_path,
+                connections,
+                min_split,
+                hide_part,
+                stall_timeout,
+                control,
+                progress,
             )
             .await;
         }
@@ -162,8 +176,18 @@ pub async fn download(
 
     if connections > 1 && offset == 0 && total.is_some_and(|total| total >= min_split) {
         return segmented::download(
-            client, url, headers, part, dest, meta_path, connections, min_split, hide_part,
-            stall_timeout, control, progress,
+            client,
+            url,
+            headers,
+            part,
+            dest,
+            meta_path,
+            connections,
+            min_split,
+            hide_part,
+            stall_timeout,
+            control,
+            progress,
         )
         .await;
     }
@@ -231,10 +255,14 @@ async fn single_stream(
             .and_then(|value| value.to_str().ok())
             .and_then(parse_content_range)
         else {
-            return Outcome::Failed("The server returned an invalid Content-Range header.".to_string());
+            return Outcome::Failed(
+                "The server returned an invalid Content-Range header.".to_string(),
+            );
         };
         if range_start != offset {
-            return Outcome::Failed("The server resumed from an unexpected byte offset.".to_string());
+            return Outcome::Failed(
+                "The server resumed from an unexpected byte offset.".to_string(),
+            );
         }
         total
     } else {
@@ -338,12 +366,16 @@ async fn discard(part: &str, meta_path: &str) -> Result<(), String> {
 /// entry points agree on overwrite behaviour and on clearing the hidden flag.
 pub(super) async fn finalize(part: &str, destination: &Path, hide_part: bool) -> Outcome {
     if tokio::fs::try_exists(destination).await.unwrap_or(true) {
-        return Outcome::Failed("The destination file already exists; it was not overwritten.".to_string());
+        return Outcome::Failed(
+            "The destination file already exists; it was not overwritten.".to_string(),
+        );
     }
     if let Some(parent) = destination.parent() {
         if !parent.as_os_str().is_empty() {
             if let Err(error) = tokio::fs::create_dir_all(parent).await {
-                return Outcome::Failed(format!("Could not create the destination directory: {error}"));
+                return Outcome::Failed(format!(
+                    "Could not create the destination directory: {error}"
+                ));
             }
         }
     }

@@ -156,7 +156,9 @@ fn write_at(directory: &Path, bytes: &[u8]) -> ArchiveResult<()> {
             temp.display()
         );
         let _ = std::fs::remove_file(&temp);
-        return Err(ArchiveError::io("The archive settings could not be written."));
+        return Err(ArchiveError::io(
+            "The archive settings could not be written.",
+        ));
     }
 
     if let Err(error) = std::fs::rename(&temp, settings_file(directory)) {
@@ -164,7 +166,9 @@ fn write_at(directory: &Path, bytes: &[u8]) -> ArchiveResult<()> {
         // must not survive the failure.
         log::warn!("archive_store_rename_failed error={error}");
         let _ = std::fs::remove_file(&temp);
-        return Err(ArchiveError::io("The archive settings could not be written."));
+        return Err(ArchiveError::io(
+            "The archive settings could not be written.",
+        ));
     }
 
     Ok(())

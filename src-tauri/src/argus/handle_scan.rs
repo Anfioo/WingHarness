@@ -21,16 +21,15 @@ use argus_core::handles::{self, Cursor, HandleLocker, HandleReport, HandleSummar
 use serde::{Deserialize, Serialize};
 use windows::Win32::Foundation::HANDLE;
 use windows::Win32::System::JobObjects::{
-    AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_ACTIVE_PROCESS,
+    AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation,
+    SetInformationJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JOB_OBJECT_LIMIT_ACTIVE_PROCESS,
     JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOB_OBJECT_LIMIT_PROCESS_MEMORY,
-    JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
-    SetInformationJobObject,
 };
 use windows::Win32::System::Pipes::PeekNamedPipe;
 use windows::Win32::System::SystemInformation::GetSystemDirectoryW;
 use windows::Win32::System::Threading::WaitForSingleObject;
 
-use crate::argus::util::{Handle, io, win};
+use crate::argus::util::{io, win, Handle};
 
 /// Before Tauri initialises, a launch with this argument runs the worker and exits.
 pub const WORKER_ARG: &str = "--wingharness-handle-scan";
@@ -360,7 +359,8 @@ fn run(
                     report.summary.checked += checked;
                     report.summary.denied_processes += denied;
                     report.summary.skipped += skipped;
-                    report.summary.error = Some("The handle scan helper exited unexpectedly.".into());
+                    report.summary.error =
+                        Some("The handle scan helper exited unexpectedly.".into());
                     break 'restart;
                 }
             }

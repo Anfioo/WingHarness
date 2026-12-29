@@ -130,7 +130,9 @@ impl Aria2Backend {
                 Err(error) => {
                     // The reserved port can be taken between `bind` and the
                     // child's `listen`; one retry covers that race.
-                    log::warn!("Could not start the aria2c RPC daemon (attempt {attempt}): {error}");
+                    log::warn!(
+                        "Could not start the aria2c RPC daemon (attempt {attempt}): {error}"
+                    );
                     last_error = error;
                 }
             }
@@ -282,7 +284,8 @@ impl Aria2Backend {
             match rpc.tell_status(gid).await {
                 Ok(status) => {
                     let total = (status.total > 0).then_some(status.total);
-                    let segments = simulated_segments(status.total, status.completed, opts.connections);
+                    let segments =
+                        simulated_segments(status.total, status.completed, opts.connections);
                     progress(status.completed, total, &segments);
                     match status.state.as_str() {
                         "complete" => return Outcome::Completed,
@@ -292,9 +295,11 @@ impl Aria2Backend {
                             return Outcome::Paused;
                         }
                         "error" => {
-                            return Outcome::Failed(status.message.unwrap_or_else(|| {
-                                "aria2c reported an error.".to_string()
-                            }))
+                            return Outcome::Failed(
+                                status
+                                    .message
+                                    .unwrap_or_else(|| "aria2c reported an error.".to_string()),
+                            )
                         }
                         _ => {}
                     }
@@ -310,7 +315,9 @@ impl Aria2Backend {
                     // a short run of errors instead.
                     failures += 1;
                     if failures >= MAX_POLL_FAILURES {
-                        log::warn!("Giving up on an aria2c download after {failures} failed polls.");
+                        log::warn!(
+                            "Giving up on an aria2c download after {failures} failed polls."
+                        );
                         return Outcome::Failed(error);
                     }
                     log::warn!("aria2c status poll failed: {error}");
@@ -631,18 +638,21 @@ impl Rpc {
             .await
             .map_err(|error| format!("The aria2c RPC call {method} failed: {error}"))?;
         let status = response.status();
-        let text = response
-            .text()
-            .await
-            .map_err(|error| format!("The aria2c RPC reply to {method} could not be read: {error}"))?;
-        let parsed: Value = serde_json::from_str(&text)
-            .map_err(|_| format!("The aria2c RPC reply to {method} was not JSON (HTTP {status})."))?;
+        let text = response.text().await.map_err(|error| {
+            format!("The aria2c RPC reply to {method} could not be read: {error}")
+        })?;
+        let parsed: Value = serde_json::from_str(&text).map_err(|_| {
+            format!("The aria2c RPC reply to {method} was not JSON (HTTP {status}).")
+        })?;
         if let Some(error) = parsed.get("error") {
             let message = error
                 .get("message")
                 .and_then(Value::as_str)
                 .unwrap_or("unknown error");
-            let code = error.get("code").and_then(Value::as_i64).unwrap_or_default();
+            let code = error
+                .get("code")
+                .and_then(Value::as_i64)
+                .unwrap_or_default();
             return Err(format!("aria2c rejected {method}: {message} (code {code})"));
         }
         parsed
@@ -785,18 +795,23 @@ mod tests {
         };
         let options = download_options(&task, opts).expect("options");
         assert_eq!(options["split"], json!("16"));
-        assert_eq!(options["min-split-size"], json!(MIN_SPLIT_FLOOR.to_string()));
+        assert_eq!(
+            options["min-split-size"],
+            json!(MIN_SPLIT_FLOOR.to_string())
+        );
     }
 
     #[test]
     fn download_options_forward_request_headers() {
         let mut task = sample_task("/downloads/file.zip");
-        task.headers
-            .insert("Cookie".to_string(), "a=b".to_string());
+        task.headers.insert("Cookie".to_string(), "a=b".to_string());
         task.headers
             .insert("Referer".to_string(), "http://example.test/".to_string());
         let options = download_options(&task, options()).expect("options");
-        assert_eq!(options["header"], json!(["Cookie: a=b", "Referer: http://example.test/"]));
+        assert_eq!(
+            options["header"],
+            json!(["Cookie: a=b", "Referer: http://example.test/"])
+        );
     }
 
     #[test]
@@ -879,7 +894,9 @@ mod tests {
                             let mut buffer = Vec::new();
                             let mut chunk = [0u8; 1024];
                             loop {
-                                let Ok(read) = stream.read(&mut chunk) else { return };
+                                let Ok(read) = stream.read(&mut chunk) else {
+                                    return;
+                                };
                                 if read == 0 {
                                     return;
                                 }
@@ -905,7 +922,9 @@ mod tests {
                                 }
                             }
                             while buffer.len() < split + length {
-                                let Ok(read) = stream.read(&mut chunk) else { return };
+                                let Ok(read) = stream.read(&mut chunk) else {
+                                    return;
+                                };
                                 if read == 0 {
                                     break;
                                 }
@@ -972,7 +991,9 @@ mod tests {
         for pair in segments.windows(2) {
             assert_eq!(pair[0].end + 1, pair[1].start);
         }
-        assert!(segments.iter().all(|segment| segment.position <= segment.end + 1));
+        assert!(segments
+            .iter()
+            .all(|segment| segment.position <= segment.end + 1));
         let received: u64 = segments
             .iter()
             .map(|segment| segment.position - segment.start)
@@ -984,7 +1005,9 @@ mod tests {
     fn simulated_segments_never_split_more_ways_than_bytes() {
         let segments = simulated_segments(3, 3, 8);
         assert_eq!(segments.len(), 3);
-        assert!(segments.iter().all(|segment| segment.position == segment.end + 1));
+        assert!(segments
+            .iter()
+            .all(|segment| segment.position == segment.end + 1));
         assert!(simulated_segments(0, 0, 8).is_empty());
     }
 
@@ -1018,14 +1041,13 @@ mod tests {
             .monitor(&rpc, "gid-1", options(), &Control::new(), &progress)
             .await;
 
-        assert!(matches!(outcome, Outcome::Completed), "outcome: {outcome:?}");
+        assert!(
+            matches!(outcome, Outcome::Completed),
+            "outcome: {outcome:?}"
+        );
         assert_eq!(
             *seen.lock().expect("the progress log"),
-            vec![
-                (0, Some(100)),
-                (50, Some(100)),
-                (100, Some(100))
-            ]
+            vec![(0, Some(100)), (50, Some(100)), (100, Some(100))]
         );
         assert!(!daemon.calls().iter().any(|call| call == "aria2.remove"));
     }
@@ -1115,7 +1137,9 @@ mod tests {
     #[tokio::test]
     #[ignore = "requires a local aria2c on PATH"]
     async fn downloads_through_aria2_when_available() {
-        let tool = Arc::new(Aria2Tool::new(std::env::var(crate::aria2_tool::ENV_VAR).ok()));
+        let tool = Arc::new(Aria2Tool::new(
+            std::env::var(crate::aria2_tool::ENV_VAR).ok(),
+        ));
         assert!(
             tool.is_available(),
             "install aria2c or set WINGHARNESS_ARIA2 before running this test"
@@ -1144,7 +1168,10 @@ mod tests {
             .await;
         backend.shutdown().await;
 
-        assert!(matches!(outcome, Outcome::Completed), "outcome: {outcome:?}");
+        assert!(
+            matches!(outcome, Outcome::Completed),
+            "outcome: {outcome:?}"
+        );
         assert_eq!(std::fs::read(&dest).expect("the finished file"), payload);
         assert!(!workspace.path().join("payload.bin.part").exists());
     }
@@ -1154,7 +1181,9 @@ mod tests {
     /// green either way.
     #[tokio::test]
     async fn a_missing_binary_fails_without_spawning_anything() {
-        let tool = Arc::new(Aria2Tool::new(Some("definitely-not-here/aria2c.exe".to_string())));
+        let tool = Arc::new(Aria2Tool::new(Some(
+            "definitely-not-here/aria2c.exe".to_string(),
+        )));
         let backend = Aria2Backend::new(tool, std::env::temp_dir());
         if backend.available() {
             return;

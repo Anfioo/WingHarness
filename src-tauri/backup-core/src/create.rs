@@ -117,8 +117,11 @@ fn validate_input(input: &CreateInput) -> BackupResult<()> {
 /// selectable, required items must be included, and a secret item demands the
 /// full tier plus an explicit confirmation.
 fn validate_selection(plan: &BackupPlan, input: &CreateInput) -> BackupResult<BTreeSet<String>> {
-    let by_id: BTreeMap<&str, &PlanItem> =
-        plan.items.iter().map(|item| (item.id.as_str(), item)).collect();
+    let by_id: BTreeMap<&str, &PlanItem> = plan
+        .items
+        .iter()
+        .map(|item| (item.id.as_str(), item))
+        .collect();
     let mut selected = BTreeSet::new();
     for id in &input.selected_ids {
         let Some(item) = by_id.get(id.as_str()) else {
@@ -192,8 +195,7 @@ async fn run_pipeline(
             // manifest so the restore guide can list them.
             continue;
         }
-        let files =
-            collect_item(item, input, plan_input, hooks, cancel, tmp_root).await?;
+        let files = collect_item(item, input, plan_input, hooks, cancel, tmp_root).await?;
         collected.extend(files);
     }
 
@@ -365,7 +367,10 @@ fn generated_files(item: &PlanItem, input: &CreateInput) -> BackupResult<Vec<Sou
             let inventory = input.scoop_inventory.as_ref().ok_or_else(|| {
                 BackupError::new(BackupErrorCode::NotFound, "Scoop is not installed.")
             })?;
-            ("generated/scoop-inventory.json", serde_json::to_vec(inventory)?)
+            (
+                "generated/scoop-inventory.json",
+                serde_json::to_vec(inventory)?,
+            )
         }
         other => {
             return Err(BackupError::invalid_input(format!(
@@ -440,10 +445,7 @@ fn build_manifest(
             continue;
         }
         let files = if is_selected {
-            grouped
-                .get(item.id.as_str())
-                .cloned()
-                .unwrap_or_default()
+            grouped.get(item.id.as_str()).cloned().unwrap_or_default()
         } else {
             Vec::new()
         };
@@ -575,7 +577,9 @@ fn match_source_index(files: &[SourceFile], item: &PlanItem, relative: &str) -> 
 
 fn normalize_path(path: &str) -> String {
     let path = path.replace('\\', "/");
-    path.trim_start_matches("./").trim_start_matches('/').to_string()
+    path.trim_start_matches("./")
+        .trim_start_matches('/')
+        .to_string()
 }
 
 fn display(path: &Path) -> String {

@@ -94,8 +94,7 @@ mod tests {
         for index in 0..(MAX_RECORDS + 5) {
             append_to(&path, &record(index)).unwrap();
         }
-        let stored: Vec<Value> =
-            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        let stored: Vec<Value> = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
         assert_eq!(stored.len(), MAX_RECORDS);
         assert_eq!(stored.first(), Some(&record(5)));
         assert_eq!(stored.last(), Some(&record(MAX_RECORDS + 4)));
@@ -111,8 +110,7 @@ mod tests {
         let path = directory.path().join(HISTORY_FILE);
         std::fs::write(&path, b"not json").unwrap();
         append_to(&path, &record(1)).unwrap();
-        let stored: Vec<Value> =
-            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        let stored: Vec<Value> = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
         assert_eq!(stored, vec![record(1)]);
     }
 

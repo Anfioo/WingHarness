@@ -41,7 +41,9 @@ pub fn archive_settings_set(
 }
 
 #[tauri::command]
-pub fn archive_tasks_snapshot(state: State<'_, ArchiveState>) -> ArchiveResult<Vec<ArchiveTaskView>> {
+pub fn archive_tasks_snapshot(
+    state: State<'_, ArchiveState>,
+) -> ArchiveResult<Vec<ArchiveTaskView>> {
     Ok(state.queue.snapshot())
 }
 
@@ -102,18 +104,12 @@ pub fn archive_task_start(
 }
 
 #[tauri::command]
-pub fn archive_task_cancel(
-    state: State<'_, ArchiveState>,
-    task_id: String,
-) -> ArchiveResult<()> {
+pub fn archive_task_cancel(state: State<'_, ArchiveState>, task_id: String) -> ArchiveResult<()> {
     state.queue.cancel(&task_id)
 }
 
 #[tauri::command]
-pub fn archive_task_remove(
-    state: State<'_, ArchiveState>,
-    task_id: String,
-) -> ArchiveResult<()> {
+pub fn archive_task_remove(state: State<'_, ArchiveState>, task_id: String) -> ArchiveResult<()> {
     state.queue.remove(&task_id)
 }
 

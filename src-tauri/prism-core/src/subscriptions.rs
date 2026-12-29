@@ -185,8 +185,8 @@ async fn fetch(url: &str) -> Result<Fetched, String> {
     if bytes.len() as u64 > MAX_BYTES {
         return Err(format!("Response is too large ({} bytes)", bytes.len()));
     }
-    let body =
-        String::from_utf8(bytes.to_vec()).map_err(|_| "The response is not UTF-8 text".to_string())?;
+    let body = String::from_utf8(bytes.to_vec())
+        .map_err(|_| "The response is not UTF-8 text".to_string())?;
     check_config(&body)?;
 
     Ok(Fetched {

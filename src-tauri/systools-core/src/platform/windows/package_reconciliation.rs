@@ -11,8 +11,8 @@ use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
 
 use crate::applications::contracts::{
-    ApplicationInstallScope, ApplicationSourceIdentity, ApplicationUninstallRegistration,
-    ApplicationInventorySource, InstalledApplication, WindowsRegistryView,
+    ApplicationInstallScope, ApplicationInventorySource, ApplicationSourceIdentity,
+    ApplicationUninstallRegistration, InstalledApplication, WindowsRegistryView,
 };
 use crate::platform::contracts::{ApplicationUninstallDiagnostic, PlatformError};
 
@@ -192,7 +192,11 @@ fn build_application(mut records: Vec<RegistryRecord>) -> InstalledApplication {
     records.sort_by(|left, right| {
         scope_rank(left.scope)
             .cmp(&scope_rank(right.scope))
-            .then_with(|| left.key_name.to_ascii_lowercase().cmp(&right.key_name.to_ascii_lowercase()))
+            .then_with(|| {
+                left.key_name
+                    .to_ascii_lowercase()
+                    .cmp(&right.key_name.to_ascii_lowercase())
+            })
     });
     let primary = &records[0];
 
@@ -501,9 +505,11 @@ mod tests {
 
     #[test]
     fn winget_enrichment_requires_a_unique_name_match() {
-        let mut applications = merge_registry_records(vec![
-            record("Example App", ApplicationInstallScope::Machine, 1024),
-        ]);
+        let mut applications = merge_registry_records(vec![record(
+            "Example App",
+            ApplicationInstallScope::Machine,
+            1024,
+        )]);
         merge_winget_products(
             &mut applications,
             vec![WingetProduct {
@@ -535,12 +541,10 @@ mod tests {
                 version: None,
             }],
         );
-        assert!(applications
+        assert!(applications.iter().all(|application| application
+            .identifiers
             .iter()
-            .all(|application| application
-                .identifiers
-                .iter()
-                .all(|identifier| identifier != "Example.App")));
+            .all(|identifier| identifier != "Example.App")));
     }
 
     #[test]
@@ -587,9 +591,6 @@ mod tests {
             application.uninstall_registration,
             Some(ApplicationUninstallRegistration::WindowsAppx { .. })
         ));
-        assert_eq!(
-            application.catalog_identifier,
-            "windows-appx:example_abc"
-        );
+        assert_eq!(application.catalog_identifier, "windows-appx:example_abc");
     }
 }

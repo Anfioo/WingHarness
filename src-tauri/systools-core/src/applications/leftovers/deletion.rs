@@ -24,11 +24,11 @@ const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0000_0400;
 ///
 /// Returns the logical bytes removed for each successful path and the first
 /// error for each rejected or partially failed path.
-pub(crate) fn delete_paths(paths: &[PathBuf], dry_run: bool) -> Vec<Result<u64, (PathBuf, String)>> {
-    paths
-        .iter()
-        .map(|path| delete_one(path, dry_run))
-        .collect()
+pub(crate) fn delete_paths(
+    paths: &[PathBuf],
+    dry_run: bool,
+) -> Vec<Result<u64, (PathBuf, String)>> {
+    paths.iter().map(|path| delete_one(path, dry_run)).collect()
 }
 
 fn delete_one(path: &Path, dry_run: bool) -> Result<u64, (PathBuf, String)> {
@@ -72,17 +72,14 @@ fn validate_target(path: &Path) -> Result<(), String> {
 }
 
 fn is_protected(path: &Path) -> bool {
-    if path
-        .components()
-        .any(|component| match component {
-            Component::Normal(name) => {
-                let name = name.to_string_lossy();
-                name.eq_ignore_ascii_case("$Recycle.Bin")
-                    || name.eq_ignore_ascii_case("System Volume Information")
-            }
-            _ => false,
-        })
-    {
+    if path.components().any(|component| match component {
+        Component::Normal(name) => {
+            let name = name.to_string_lossy();
+            name.eq_ignore_ascii_case("$Recycle.Bin")
+                || name.eq_ignore_ascii_case("System Volume Information")
+        }
+        _ => false,
+    }) {
         return true;
     }
 
@@ -98,15 +95,9 @@ fn is_protected(path: &Path) -> bool {
         }
     }
     if let Some(value) = std::env::var_os("ProgramData") {
-        roots.push(
-            PathBuf::from(value)
-                .join("Microsoft")
-                .join("Windows"),
-        );
+        roots.push(PathBuf::from(value).join("Microsoft").join("Windows"));
     }
-    roots
-        .into_iter()
-        .any(|root| path_is_within(path, &root))
+    roots.into_iter().any(|root| path_is_within(path, &root))
 }
 
 /// True when `path` is equal to or below `root`, ignoring case and separator style.
@@ -180,7 +171,8 @@ fn logical_bytes(path: &Path) -> Result<u64, String> {
         let entries = fs::read_dir(&directory)
             .map_err(|error| format!("failed to read directory: {error}"))?;
         for entry in entries {
-            let entry = entry.map_err(|error| format!("failed to read directory entry: {error}"))?;
+            let entry =
+                entry.map_err(|error| format!("failed to read directory entry: {error}"))?;
             let child = entry.path();
             let metadata = fs::symlink_metadata(&child)
                 .map_err(|error| format!("failed to inspect entry: {error}"))?;
@@ -449,10 +441,14 @@ mod tests {
 
     #[test]
     fn registry_location_shapes_are_validated() {
-        assert!(parse_registry_location(r"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\App")
-            .is_ok());
-        assert!(parse_registry_location(r"HKLM\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\App")
-            .is_ok());
+        assert!(parse_registry_location(
+            r"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\App"
+        )
+        .is_ok());
+        assert!(parse_registry_location(
+            r"HKLM\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\App"
+        )
+        .is_ok());
         assert!(parse_registry_location(r"HKCU\Software\Publisher\Product").is_ok());
         assert!(parse_registry_location(r"HKU\Software\Publisher\Product").is_err());
         assert!(parse_registry_location(r"HKCU").is_err());
@@ -462,7 +458,9 @@ mod tests {
             Ok(RegistryScope::UninstallEntry { .. })
         ));
         assert!(matches!(
-            removable_registry_scope(r"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\App"),
+            removable_registry_scope(
+                r"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\App"
+            ),
             Ok(RegistryScope::UninstallEntry { .. })
         ));
         assert!(matches!(

@@ -953,11 +953,7 @@ mod tests {
         let mut rec = HistoryRecorder::new(dir.clone());
         // Frames every 5 s from base to base+20 s, then a gap, then one at +120 s.
         for i in 0..(4 * 6) {
-            rec.record(&snapshot(
-                base + i * 1000,
-                2.0 * (i / 5) as f32,
-                Vec::new(),
-            ));
+            rec.record(&snapshot(base + i * 1000, 2.0 * (i / 5) as f32, Vec::new()));
         }
         // The extra sample closes the +120 s frame; a frame is written only
         // once a sample of the next one arrives.

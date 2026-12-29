@@ -115,9 +115,7 @@ pub async fn export(
     tauri::async_runtime::spawn_blocking(move || {
         let report = AnalysisService::prepare_export(request)?;
         match destination {
-            Some(path) => report
-                .save(std::path::Path::new(&path))
-                .map(Some),
+            Some(path) => report.save(std::path::Path::new(&path)).map(Some),
             None => Ok(None),
         }
     })

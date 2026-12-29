@@ -111,7 +111,10 @@ fn matches_method_and_path_and_returns_first_example() {
             ]
         ))
     );
-    assert_eq!(mock::match_request(&incoming("POST", "/pets/42"), "", &routes), None);
+    assert_eq!(
+        mock::match_request(&incoming("POST", "/pets/42"), "", &routes),
+        None
+    );
 }
 
 #[test]
@@ -176,18 +179,9 @@ fn rejects_traversal_and_returns_404_for_unmatched_paths() {
         mock::match_request(&incoming("GET", "/unknown"), "", &routes),
         None
     );
-    assert_eq!(
-        mock::normalize_target("/../etc/passwd"),
-        None
-    );
-    assert_eq!(
-        mock::normalize_target("/%2e%2e/etc/passwd"),
-        None
-    );
-    assert_eq!(
-        mock::normalize_target("/pets/%2e%2e/secret"),
-        None
-    );
+    assert_eq!(mock::normalize_target("/../etc/passwd"), None);
+    assert_eq!(mock::normalize_target("/%2e%2e/etc/passwd"), None);
+    assert_eq!(mock::normalize_target("/pets/%2e%2e/secret"), None);
     assert_eq!(
         mock::normalize_target("/pets?next=../secret"),
         Some("/pets".to_string())
@@ -198,7 +192,8 @@ fn rejects_traversal_and_returns_404_for_unmatched_paths() {
 #[test]
 fn selects_first_named_example_for_lowest_success_status() {
     let mut ok = response("200", "{\"first\":true}", vec![]);
-    ok.examples.push(example("second", "200", "{\"first\":false}"));
+    ok.examples
+        .push(example("second", "200", "{\"first\":false}"));
     let responses = vec![
         response("500", "{\"error\":\"boom\"}", vec![]),
         response("404", "{\"error\":\"missing\"}", vec![]),
@@ -226,7 +221,11 @@ fn configure_refreshes_reply_after_snapshot_change() {
     let after = workspace(vec![request(
         "GET",
         "{{baseUrl}}/pets",
-        vec![response("200", "{\"version\":2}", vec![header("X-Version", "2")])],
+        vec![response(
+            "200",
+            "{\"version\":2}",
+            vec![header("X-Version", "2")],
+        )],
     )]);
     let routes_before = mock::build_routes(&before);
     let routes_after = mock::build_routes(&after);
@@ -235,11 +234,19 @@ fn configure_refreshes_reply_after_snapshot_change() {
         mock::match_request(&incoming("GET", "/pets"), "", &routes_after)
     );
     assert_eq!(
-        mock::reply_for_definition(&incoming("GET", "/pets"), "", &after.collections[0].requests[0]),
+        mock::reply_for_definition(
+            &incoming("GET", "/pets"),
+            "",
+            &after.collections[0].requests[0]
+        ),
         mock::match_request(&incoming("GET", "/pets"), "", &routes_after)
     );
     assert_eq!(
-        mock::reply_for_definition(&incoming("POST", "/pets"), "", &after.collections[0].requests[0]),
+        mock::reply_for_definition(
+            &incoming("POST", "/pets"),
+            "",
+            &after.collections[0].requests[0]
+        ),
         None
     );
 }
@@ -295,7 +302,9 @@ async fn start_serves_example_and_stop_releases_port() {
     )]));
     let expected_relative = mock::match_request(&incoming("GET", "/v1/pets/42"), "/v1", &routes);
     assert_eq!(
-        expected_relative.as_ref().map(|reply| (reply.status, reply.body.as_str())),
+        expected_relative
+            .as_ref()
+            .map(|reply| (reply.status, reply.body.as_str())),
         Some((200, "{\"id\":42}"))
     );
 
@@ -326,7 +335,9 @@ async fn start_serves_example_and_stop_releases_port() {
 #[ignore = "binds a real loopback TCP port; run with --ignored --test-threads=1"]
 async fn port_conflict_returns_structured_error() {
     let _ = commands::api_mock_stop().await;
-    let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+        .await
+        .unwrap();
     let port = listener.local_addr().unwrap().port();
     let error = commands::api_mock_start(core::MockConfig {
         enabled: true,

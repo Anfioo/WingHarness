@@ -122,11 +122,7 @@ fn directory_snapshot(
     number(&mut hasher, bytes);
     number(&mut hasher, file_count);
     number(&mut hasher, u64::try_from(modified).unwrap_or(u64::MAX));
-    Ok((
-        bytes,
-        file_count,
-        hasher.finalize().to_hex().to_string(),
-    ))
+    Ok((bytes, file_count, hasher.finalize().to_hex().to_string()))
 }
 
 fn registration_fingerprint(registration: &ApplicationUninstallRegistration) -> String {
@@ -210,7 +206,9 @@ fn view_code(view: WindowsRegistryView) -> &'static str {
     }
 }
 
-fn command_kind_code(kind: crate::applications::contracts::WindowsRegisteredUninstallKind) -> &'static str {
+fn command_kind_code(
+    kind: crate::applications::contracts::WindowsRegisteredUninstallKind,
+) -> &'static str {
     crate::platform::windows::package_sources::kind_code(kind)
 }
 
@@ -259,12 +257,13 @@ pub(crate) fn create_plan(
 
     let mut items = Vec::new();
     for component in &candidate.components {
-        let required = component.risk == crate::applications::models::ApplicationUninstallRisk::Required;
+        let required =
+            component.risk == crate::applications::models::ApplicationUninstallRisk::Required;
         if !required && !selected.iter().any(|id| id == &component.component_id) {
             continue;
         }
-        let snapshot = component_snapshot(application, component)
-            .map_err(ComponentSnapshotError::code)?;
+        let snapshot =
+            component_snapshot(application, component).map_err(ComponentSnapshotError::code)?;
         items.push(ApplicationUninstallPlanItem {
             component_id: snapshot.component_id,
             kind: snapshot.kind,
@@ -278,9 +277,9 @@ pub(crate) fn create_plan(
     }
     items.sort_by(|left, right| left.component_id.cmp(&right.component_id));
 
-    let expected_bytes = items
-        .iter()
-        .fold(0_u64, |total, item| total.saturating_add(item.expected_bytes));
+    let expected_bytes = items.iter().fold(0_u64, |total, item| {
+        total.saturating_add(item.expected_bytes)
+    });
     let mut plan = ApplicationUninstallPlan {
         schema_version: APPLICATION_UNINSTALL_PLAN_SCHEMA_VERSION,
         plan_id: format!("plan-{}", uuid::Uuid::new_v4().simple()),
@@ -305,9 +304,9 @@ pub(crate) fn create_reviewed_plan(
     created_at_ms: u64,
 ) -> ApplicationUninstallPlan {
     items.sort_by(|left, right| left.component_id.cmp(&right.component_id));
-    let expected_bytes = items
-        .iter()
-        .fold(0_u64, |total, item| total.saturating_add(item.expected_bytes));
+    let expected_bytes = items.iter().fold(0_u64, |total, item| {
+        total.saturating_add(item.expected_bytes)
+    });
     let mut plan = ApplicationUninstallPlan {
         schema_version: APPLICATION_UNINSTALL_PLAN_SCHEMA_VERSION,
         plan_id: format!("plan-{}", uuid::Uuid::new_v4().simple()),
@@ -362,10 +361,9 @@ pub(crate) fn validate_plan(plan: &ApplicationUninstallPlan) -> Result<(), &'sta
     if native_installers != 1 {
         return Err("plan_requires_one_native_installer");
     }
-    let expected_bytes = plan
-        .items
-        .iter()
-        .fold(0_u64, |total, item| total.saturating_add(item.expected_bytes));
+    let expected_bytes = plan.items.iter().fold(0_u64, |total, item| {
+        total.saturating_add(item.expected_bytes)
+    });
     if plan.expected_bytes != expected_bytes {
         return Err("invalid_expected_bytes");
     }
@@ -418,9 +416,9 @@ pub(crate) fn create_batch_plan(
     if plans.is_empty() || plans.len() > MAX_BATCH_APPLICATIONS {
         return Err("invalid_batch_size");
     }
-    let expected_bytes = plans
-        .iter()
-        .fold(0_u64, |total, plan| total.saturating_add(plan.expected_bytes));
+    let expected_bytes = plans.iter().fold(0_u64, |total, plan| {
+        total.saturating_add(plan.expected_bytes)
+    });
     let mut batch = ApplicationUninstallBatchPlan {
         schema_version: APPLICATION_UNINSTALL_BATCH_PLAN_SCHEMA_VERSION,
         batch_id: format!("batch-{}", uuid::Uuid::new_v4().simple()),
@@ -464,10 +462,9 @@ pub(crate) fn validate_batch_plan(
         }
         seen.push(plan.application_id.clone());
     }
-    let expected_bytes = batch
-        .plans
-        .iter()
-        .fold(0_u64, |total, plan| total.saturating_add(plan.expected_bytes));
+    let expected_bytes = batch.plans.iter().fold(0_u64, |total, plan| {
+        total.saturating_add(plan.expected_bytes)
+    });
     if batch.expected_bytes != expected_bytes {
         return Err("invalid_expected_bytes");
     }
@@ -508,7 +505,10 @@ pub(crate) fn validate_batch_selections(
         if !is_application_id(&selection.application_id) {
             return Err("invalid_application_id");
         }
-        if ids.iter().any(|id: &String| id == &selection.application_id) {
+        if ids
+            .iter()
+            .any(|id: &String| id == &selection.application_id)
+        {
             return Err("duplicate_application");
         }
         ids.push(selection.application_id.clone());
@@ -532,9 +532,11 @@ pub(crate) fn validate_batch_selections(
 
 /// Stable wire-shape check for an opaque application identifier.
 pub(crate) fn is_application_id(value: &str) -> bool {
-    value.strip_prefix(APPLICATION_ID_PREFIX).is_some_and(|suffix| {
-        suffix.len() == 24 && suffix.bytes().all(|byte| byte.is_ascii_hexdigit())
-    })
+    value
+        .strip_prefix(APPLICATION_ID_PREFIX)
+        .is_some_and(|suffix| {
+            suffix.len() == 24 && suffix.bytes().all(|byte| byte.is_ascii_hexdigit())
+        })
 }
 
 fn is_digest(value: &str) -> bool {
@@ -569,7 +571,7 @@ pub(crate) fn kind_code(kind: ApplicationUninstallComponentKind) -> &'static str
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::applications::contracts::{ApplicationSourceIdentity, ApplicationInventorySource};
+    use crate::applications::contracts::{ApplicationInventorySource, ApplicationSourceIdentity};
     use crate::applications::models::{
         ApplicationSystemKind, ApplicationUninstallCapability, ApplicationUninstallPlatform,
         ApplicationUninstallRecordState, ApplicationUninstallRisk,
@@ -660,7 +662,8 @@ mod tests {
             key_name: "Example.Key".into(),
             scope: ApplicationInstallScope::CurrentUser,
             registry_view: WindowsRegistryView::Registry64,
-            command_kind: crate::applications::contracts::WindowsRegisteredUninstallKind::Executable,
+            command_kind:
+                crate::applications::contracts::WindowsRegisteredUninstallKind::Executable,
             command_digest: "b".repeat(64),
             estimated_bytes: 4_096,
         }
@@ -745,7 +748,10 @@ mod tests {
             vec![item("component-a", 20, &digest)],
             1_700_000_000_000,
         );
-        assert_eq!(validate_plan(&plan), Err("plan_requires_one_native_installer"));
+        assert_eq!(
+            validate_plan(&plan),
+            Err("plan_requires_one_native_installer")
+        );
     }
 
     #[test]
@@ -788,10 +794,7 @@ mod tests {
         let before = component_snapshot(&application, support).unwrap();
         std::fs::write(bundle.path().join("new.bin"), b"new-bytes").unwrap();
         let after = component_snapshot(&application, support).unwrap();
-        assert_ne!(
-            before.snapshot_fingerprint,
-            after.snapshot_fingerprint
-        );
+        assert_ne!(before.snapshot_fingerprint, after.snapshot_fingerprint);
         assert_ne!(before.bytes, after.bytes);
     }
 
@@ -815,16 +818,15 @@ mod tests {
         let first = example_application_id();
         let second = format!("application-{}", "b".repeat(24));
         assert_eq!(
-            create_batch_plan(vec![native(&first, "r1"), native(&first, "r1")], "r1", 7)
-                .err(),
+            create_batch_plan(vec![native(&first, "r1"), native(&first, "r1")], "r1", 7).err(),
             Some("duplicate_application")
         );
         assert_eq!(
-            create_batch_plan(vec![native(&first, "r1"), native(&second, "r2")], "r1", 7)
-                .err(),
+            create_batch_plan(vec![native(&first, "r1"), native(&second, "r2")], "r1", 7).err(),
             Some("catalog_revision_mismatch")
         );
-        let mut batch = create_batch_plan(vec![native(&first, "r1"), native(&second, "r1")], "r1", 7).unwrap();
+        let mut batch =
+            create_batch_plan(vec![native(&first, "r1"), native(&second, "r1")], "r1", 7).unwrap();
         assert_eq!(validate_batch_plan(&batch), Ok(()));
         batch.expected_bytes += 1;
         assert_eq!(validate_batch_plan(&batch), Err("invalid_expected_bytes"));
@@ -864,9 +866,8 @@ mod tests {
         let first = registration();
         assert_eq!(registration_digest(&first), registration_digest(&first));
         let mut other = registration();
-        if let ApplicationUninstallRegistration::WindowsRegistered {
-            command_digest, ..
-        } = &mut other
+        if let ApplicationUninstallRegistration::WindowsRegistered { command_digest, .. } =
+            &mut other
         {
             *command_digest = "d".repeat(64);
         }

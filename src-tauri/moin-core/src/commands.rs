@@ -113,10 +113,7 @@ pub async fn moin_get_settings(state: State<'_, MoinState>) -> MoinResult<Settin
 }
 
 #[tauri::command]
-pub async fn moin_set_settings(
-    state: State<'_, MoinState>,
-    settings: Settings,
-) -> MoinResult<()> {
+pub async fn moin_set_settings(state: State<'_, MoinState>, settings: Settings) -> MoinResult<()> {
     let engine = state.engine().await?;
     engine.set_settings(settings.clone())?;
     state::apply_settings(&settings);
@@ -140,7 +137,10 @@ pub async fn moin_patch_settings(
         .ok_or_else(|| MoinError::internal("Settings could not be encoded."))?;
     for (key, incoming) in patch {
         if !object.contains_key(key) {
-            return Err(MoinError::invalid_input("patch", format!("Unknown setting '{key}'.")));
+            return Err(MoinError::invalid_input(
+                "patch",
+                format!("Unknown setting '{key}'."),
+            ));
         }
         object.insert(key.clone(), incoming.clone());
     }
@@ -208,7 +208,10 @@ pub async fn moin_suggest_category(
     url: String,
     filename: Option<String>,
 ) -> MoinResult<Option<String>> {
-    Ok(state.engine().await?.suggest_category(&url, filename.as_deref()))
+    Ok(state
+        .engine()
+        .await?
+        .suggest_category(&url, filename.as_deref()))
 }
 
 #[tauri::command]

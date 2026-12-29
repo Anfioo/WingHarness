@@ -185,7 +185,10 @@ mod tests {
             "custom".into(),
             "base_url".into()
         ]));
-        assert!(is_floor_path(&["agents".into(), "default_subagent_model".into()]));
+        assert!(is_floor_path(&[
+            "agents".into(),
+            "default_subagent_model".into()
+        ]));
         assert!(is_floor_path(&["memories".into(), "extract_model".into()]));
         assert!(!is_floor_path(&[
             "model_providers".into(),

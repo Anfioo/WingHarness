@@ -143,10 +143,12 @@ pub(super) fn scan(
     let mut entries = Vec::new();
     for ((root, validation), sink) in roots.iter().zip(validations).zip(sinks) {
         skipped_count = skipped_count.saturating_add(validation.aggregate.skipped_count);
-        entries.extend(super::large_file_projection::large_file_entries_from_snapshot(
-            root,
-            &sink.finish()?.files,
-        ));
+        entries.extend(
+            super::large_file_projection::large_file_entries_from_snapshot(
+                root,
+                &sink.finish()?.files,
+            ),
+        );
     }
     let result = LargeFilesResult::from_retained_entries(
         roots

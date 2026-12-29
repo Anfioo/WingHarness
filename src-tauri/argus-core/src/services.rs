@@ -465,7 +465,10 @@ mod tests {
         ] {
             let json = serde_json::to_string(&action).unwrap();
             assert_eq!(json, format!("\"{wire}\""));
-            assert_eq!(serde_json::from_str::<ServiceAction>(&json).unwrap(), action);
+            assert_eq!(
+                serde_json::from_str::<ServiceAction>(&json).unwrap(),
+                action
+            );
         }
     }
 

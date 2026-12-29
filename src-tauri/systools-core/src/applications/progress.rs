@@ -90,9 +90,5 @@ impl<'a> LeftoverScanProgressReporter<'a> {
 }
 
 fn elapsed_millis(started: Instant) -> u64 {
-    started
-        .elapsed()
-        .as_millis()
-        .try_into()
-        .unwrap_or(u64::MAX)
+    started.elapsed().as_millis().try_into().unwrap_or(u64::MAX)
 }

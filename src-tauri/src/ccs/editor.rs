@@ -278,7 +278,14 @@ sandbox = \"unelevated\"\n";
             json!({ "env": { "ANTHROPIC_BASE_URL": "https://new", "ANTHROPIC_AUTH_TOKEN": "new-tok" } }),
         );
 
-        let result = compute(AppType::Claude, &live, json!({}), Some(&provider), json!({})).unwrap();
+        let result = compute(
+            AppType::Claude,
+            &live,
+            json!({}),
+            Some(&provider),
+            json!({}),
+        )
+        .unwrap();
 
         // 视图：用户内容保留 + 新 env。
         assert_eq!(result.view["env"]["ANTHROPIC_BASE_URL"], "https://new");
@@ -288,7 +295,11 @@ sandbox = \"unelevated\"\n";
         assert!(result.view["permissions"].is_object());
 
         // 增量：只有 env，mcp/hooks/permissions 不落库。
-        let stored = delta(AppType::Claude, result.view.clone(), result.baseline.clone());
+        let stored = delta(
+            AppType::Claude,
+            result.view.clone(),
+            result.baseline.clone(),
+        );
         assert_eq!(stored["env"]["ANTHROPIC_BASE_URL"], "https://new");
         assert!(stored.get("mcpServers").is_none());
         assert!(stored.get("hooks").is_none());

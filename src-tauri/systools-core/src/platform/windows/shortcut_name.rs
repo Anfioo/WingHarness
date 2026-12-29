@@ -95,14 +95,7 @@ fn resolve_inner(path: &Path) -> Option<ResolvedShortcut> {
     let mut target_buffer = vec![0_u16; BUFFER_LENGTH];
     let mut find_data = WIN32_FIND_DATAW::default();
     // SAFETY: both buffers are writable for their reported capacity.
-    unsafe {
-        link.GetPath(
-            &mut target_buffer,
-            &mut find_data,
-            SLGP_RAWPATH.0 as u32,
-        )
-    }
-    .ok()?;
+    unsafe { link.GetPath(&mut target_buffer, &mut find_data, SLGP_RAWPATH.0 as u32) }.ok()?;
     let target = wide_buffer_string(&target_buffer)?;
 
     let mut argument_buffer = vec![0_u16; BUFFER_LENGTH];

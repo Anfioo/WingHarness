@@ -80,7 +80,9 @@ pub enum Operation {
     },
     /// Runs a read-only file-handle scan in the service's elevated helper.
     /// Added in protocol version 5.
-    FindHandles { paths: Vec<String> },
+    FindHandles {
+        paths: Vec<String>,
+    },
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -212,7 +214,9 @@ pub fn execute(operation: Operation, context: &Context, client_pid: u32) -> Repl
             remote_address,
             remote_port,
         } => connections::close_tcp(&local_address, local_port, &remote_address, remote_port),
-        Operation::FindHandles { paths } => return Reply::Handles(crate::handles::scan_local(paths)),
+        Operation::FindHandles { paths } => {
+            return Reply::Handles(crate::handles::scan_local(paths));
+        }
     };
     result.map_or_else(Reply::Error, |_| Reply::Done)
 }
@@ -275,35 +279,43 @@ mod tests {
 
     #[test]
     fn rejects_unchecked_processes() {
-        assert!(Operation::Terminate {
-            pid: 100,
-            create_time: 0,
-            force: false,
-        }
-        .validate()
-        .is_err());
-        assert!(Operation::Terminate {
-            pid: 4,
-            create_time: 1,
-            force: false,
-        }
-        .validate()
-        .is_err());
-        assert!(Operation::Terminate {
-            pid: 0,
-            create_time: 1,
-            force: false,
-        }
-        .validate()
-        .is_err());
+        assert!(
+            Operation::Terminate {
+                pid: 100,
+                create_time: 0,
+                force: false,
+            }
+            .validate()
+            .is_err()
+        );
+        assert!(
+            Operation::Terminate {
+                pid: 4,
+                create_time: 1,
+                force: false,
+            }
+            .validate()
+            .is_err()
+        );
+        assert!(
+            Operation::Terminate {
+                pid: 0,
+                create_time: 1,
+                force: false,
+            }
+            .validate()
+            .is_err()
+        );
         // The broker itself is never a target.
-        assert!(Operation::Efficiency {
-            pid: std::process::id(),
-            create_time: 1,
-            on: true,
-        }
-        .validate()
-        .is_err());
+        assert!(
+            Operation::Efficiency {
+                pid: std::process::id(),
+                create_time: 1,
+                on: true,
+            }
+            .validate()
+            .is_err()
+        );
     }
 
     #[test]
@@ -357,30 +369,36 @@ mod tests {
         ] {
             assert!(operation.validate().is_err());
         }
-        assert!(Operation::CloseConnection {
-            local_address: "127.0.0.1".into(),
-            local_port: 0,
-            remote_address: "127.0.0.1".into(),
-            remote_port: 443,
-        }
-        .validate()
-        .is_err());
-        assert!(Operation::CloseConnection {
-            local_address: "::1".into(),
-            local_port: 1,
-            remote_address: "127.0.0.1".into(),
-            remote_port: 443,
-        }
-        .validate()
-        .is_err());
-        assert!(Operation::CloseConnection {
-            local_address: "127.0.0.1".into(),
-            local_port: 1,
-            remote_address: "127.0.0.1".into(),
-            remote_port: 443,
-        }
-        .validate()
-        .is_ok());
+        assert!(
+            Operation::CloseConnection {
+                local_address: "127.0.0.1".into(),
+                local_port: 0,
+                remote_address: "127.0.0.1".into(),
+                remote_port: 443,
+            }
+            .validate()
+            .is_err()
+        );
+        assert!(
+            Operation::CloseConnection {
+                local_address: "::1".into(),
+                local_port: 1,
+                remote_address: "127.0.0.1".into(),
+                remote_port: 443,
+            }
+            .validate()
+            .is_err()
+        );
+        assert!(
+            Operation::CloseConnection {
+                local_address: "127.0.0.1".into(),
+                local_port: 1,
+                remote_address: "127.0.0.1".into(),
+                remote_port: 443,
+            }
+            .validate()
+            .is_ok()
+        );
     }
 
     #[test]
@@ -389,14 +407,20 @@ mod tests {
         let operation: Operation =
             serde_json::from_str(r#"{"op":"findHandles","paths":["C:\\a.txt"]}"#).unwrap();
         assert!(matches!(operation, Operation::FindHandles { .. }));
-        assert!(serde_json::from_str::<Operation>(r#"{"op":"findHandles","paths":[]}"#)
+        assert!(
+            serde_json::from_str::<Operation>(r#"{"op":"findHandles","paths":[]}"#)
+                .unwrap()
+                .validate()
+                .is_err()
+        );
+        assert!(
+            serde_json::from_str::<Operation>(
+                r#"{"op":"findHandles","paths":["C:\\a.txt","D:\\b"]}"#
+            )
             .unwrap()
             .validate()
-            .is_err());
-        assert!(serde_json::from_str::<Operation>(r#"{"op":"findHandles","paths":["C:\\a.txt","D:\\b"]}"#)
-            .unwrap()
-            .validate()
-            .is_ok());
+            .is_ok()
+        );
         let operation: Operation = serde_json::from_str(
             r#"{"op":"closeConnection","localAddress":"127.0.0.1","localPort":5000,"remoteAddress":"1.2.3.4","remotePort":443}"#,
         )
@@ -420,14 +444,18 @@ mod tests {
     fn rejects_unknown_operations_and_fields() {
         assert!(serde_json::from_str::<Operation>(r#"{"op":"reboot"}"#).is_err());
         assert!(serde_json::from_str::<Operation>(r#"{"op":"restoreTaskManager"}"#).is_err());
-        assert!(serde_json::from_str::<Operation>(
-            r#"{"op":"terminate","pid":5,"create_time":1,"reason":"x"}"#
-        )
-        .is_err());
-        assert!(serde_json::from_str::<Request>(
-            r#"{"protocol":1,"operation":{"op":"execute","command":"cmd"}}"#
-        )
-        .is_err());
+        assert!(
+            serde_json::from_str::<Operation>(
+                r#"{"op":"terminate","pid":5,"create_time":1,"reason":"x"}"#
+            )
+            .is_err()
+        );
+        assert!(
+            serde_json::from_str::<Request>(
+                r#"{"protocol":1,"operation":{"op":"execute","command":"cmd"}}"#
+            )
+            .is_err()
+        );
         // A missing force is a non-forced termination, never a bypass.
         assert!(matches!(
             serde_json::from_str::<Operation>(r#"{"op":"terminate","pid":5,"create_time":1}"#)
@@ -435,9 +463,11 @@ mod tests {
             Operation::Terminate { force: false, .. }
         ));
         // Version mismatches deserialize; the pipe rejects them before running.
-        assert!(serde_json::from_str::<Request>(
-            r#"{"protocol":99,"operation":{"op":"networkSnapshot"}}"#
-        )
-        .is_ok());
+        assert!(
+            serde_json::from_str::<Request>(
+                r#"{"protocol":99,"operation":{"op":"networkSnapshot"}}"#
+            )
+            .is_ok()
+        );
     }
 }

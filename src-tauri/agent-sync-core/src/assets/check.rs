@@ -16,7 +16,9 @@ use std::sync::OnceLock;
 
 use regex::Regex;
 
-use crate::assets::{AgentSyncError, AgentSyncErrorCode, AssetKind, CheckFinding, CheckReport, Result};
+use crate::assets::{
+    AgentSyncError, AgentSyncErrorCode, AssetKind, CheckFinding, CheckReport, Result,
+};
 use crate::security::secret_scan;
 use crate::store::git;
 
@@ -77,7 +79,10 @@ impl CheckRule for SensitiveFileRule {
             vec![finding(
                 file,
                 self.rule(),
-                format!("{} is a credential-bearing file and is never published", file.name),
+                format!(
+                    "{} is a credential-bearing file and is never published",
+                    file.name
+                ),
                 true,
             )]
         } else {
@@ -167,8 +172,7 @@ fn password_assignment() -> &'static Regex {
 fn random_token() -> &'static Regex {
     static CELL: OnceLock<Regex> = OnceLock::new();
     CELL.get_or_init(|| {
-        Regex::new(r"[A-Za-z0-9+/=_-]{40,}")
-            .expect("the long-token pattern must compile")
+        Regex::new(r"[A-Za-z0-9+/=_-]{40,}").expect("the long-token pattern must compile")
     })
 }
 
@@ -273,22 +277,26 @@ pub fn check_changed(root: &Path, kind: AssetKind, id: &str) -> Result<CheckRepo
 
     let prefix = tree::asset_prefix(kind, id);
     let meta = crate::assets::meta::kind_key(kind);
-    let rules_for_asset =
-        tree::rules_for_meta(kind, id, crate::assets::meta::read(root, kind, id)?.as_ref())?;
+    let rules_for_asset = tree::rules_for_meta(
+        kind,
+        id,
+        crate::assets::meta::read(root, kind, id)?.as_ref(),
+    )?;
 
     let mut changed: Vec<String> = if git::rev_parse(root, "HEAD").is_ok() {
-        git::diff_names(root, "HEAD", &prefix)
-            .map_err(|error| internal(format!("cannot list the changed files of {meta}/{id}: {error}")))?
+        git::diff_names(root, "HEAD", &prefix).map_err(|error| {
+            internal(format!(
+                "cannot list the changed files of {meta}/{id}: {error}"
+            ))
+        })?
     } else {
         Vec::new()
     };
-    changed.extend(
-        git::untracked_paths(root, &prefix).map_err(|error| {
-            internal(format!(
-                "cannot list the untracked files of {meta}/{id}: {error}"
-            ))
-        })?,
-    );
+    changed.extend(git::untracked_paths(root, &prefix).map_err(|error| {
+        internal(format!(
+            "cannot list the untracked files of {meta}/{id}: {error}"
+        ))
+    })?);
     changed.sort();
     changed.dedup();
 

@@ -38,9 +38,7 @@ fn lock_sessions() -> Result<MutexGuard<'static, VecDeque<AnalysisSession>>, Str
         .map_err(|_| "the disk-analysis result session is unavailable".to_string())
 }
 
-pub(super) fn export_result(
-    scan_id: u64,
-) -> CoreResult<super::export::AnalysisExportSnapshot> {
+pub(super) fn export_result(scan_id: u64) -> CoreResult<super::export::AnalysisExportSnapshot> {
     lock_sessions()?
         .iter()
         .find(|session| session.result.scan_id == scan_id)

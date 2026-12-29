@@ -32,11 +32,7 @@ pub(crate) async fn connect(
         .await
 }
 
-pub(crate) async fn write(
-    state: &ServerState,
-    session_id: &str,
-    data: &[u8],
-) -> ServerResult<()> {
+pub(crate) async fn write(state: &ServerState, session_id: &str, data: &[u8]) -> ServerResult<()> {
     if data.len() > MAX_WRITE_BYTES {
         return Err(ServerError::file_too_large(
             data.len() as u64,
@@ -54,11 +50,7 @@ pub(crate) async fn resize(
 ) -> ServerResult<()> {
     state
         .connections
-        .resize(
-            session_id,
-            cols.max(1),
-            rows.max(1),
-        )
+        .resize(session_id, cols.max(1), rows.max(1))
         .await
 }
 

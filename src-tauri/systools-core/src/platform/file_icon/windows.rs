@@ -103,7 +103,10 @@ pub(super) fn extract_icons_png(paths: &[PathBuf]) -> Vec<Option<Vec<u8>>> {
             }
         }
     } else {
-        log::debug!("systools_icon_extract_batch_failed count={}", accepted.len());
+        log::debug!(
+            "systools_icon_extract_batch_failed count={}",
+            accepted.len()
+        );
     }
     let _ = fs::remove_dir_all(&temporary_root);
     results

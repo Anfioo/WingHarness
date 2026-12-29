@@ -224,9 +224,8 @@ fn branch_result(
 /// diverged branch is reported as `skipped` with its reason and never reset,
 /// rebased or force-merged.
 fn pull_project_branch(project_id: &str, store_root: &Path) -> BranchPullOutcome {
-    let skipped = |message: String| {
-        branch_result(project_id, "project", "skipped", None, Some(message))
-    };
+    let skipped =
+        |message: String| branch_result(project_id, "project", "skipped", None, Some(message));
 
     if !store_root.join(".git").exists() {
         return skipped("the project store does not exist yet".to_string());
@@ -287,10 +286,7 @@ fn pull_project_branch(project_id: &str, store_root: &Path) -> BranchPullOutcome
 /// record, not a bound root, is what decides whether a store is examined. The
 /// store lives at `repo-<id>` next to the main store, the same path the command
 /// layer resolves.
-fn pull_project_branches(
-    state_root: &Path,
-    projects: &[ProjectRecord],
-) -> Vec<BranchPullOutcome> {
+fn pull_project_branches(state_root: &Path, projects: &[ProjectRecord]) -> Vec<BranchPullOutcome> {
     let data_dir = state_root.parent().unwrap_or(state_root);
     projects
         .iter()
@@ -361,7 +357,11 @@ pub fn pull_and_follow(
     let mut branches = vec![branch_result(
         &main_branch,
         "main",
-        if pulled.updated { "updated" } else { "up-to-date" },
+        if pulled.updated {
+            "updated"
+        } else {
+            "up-to-date"
+        },
         head.clone(),
         None,
     )];
@@ -701,7 +701,10 @@ mod tests {
         assert!(outcome.warnings.is_empty());
         // The tick is recorded so the schedule does not retry every minute.
         assert_eq!(
-            local.last_sync.as_ref().map(|record| record.result.as_str()),
+            local
+                .last_sync
+                .as_ref()
+                .map(|record| record.result.as_str()),
             Some("ok")
         );
     }
@@ -720,9 +723,17 @@ mod tests {
         let demo_before = git(&worktree, &["rev-parse", "HEAD"]);
 
         // Advance both branches on the origin.
-        commit_files(&origin, &[("notes/main.txt", "main\n")], "feat: main update");
+        commit_files(
+            &origin,
+            &[("notes/main.txt", "main\n")],
+            "feat: main update",
+        );
         git(&origin, &["checkout", "-q", "demo"]);
-        commit_files(&origin, &[("notes/demo.txt", "demo\n")], "feat: demo update");
+        commit_files(
+            &origin,
+            &[("notes/demo.txt", "demo\n")],
+            "feat: demo update",
+        );
         git(&origin, &["checkout", "-q", "main"]);
 
         let mut local = local::default_global();
@@ -740,7 +751,11 @@ mod tests {
         assert!(outcome.pulled, "{:?}", outcome.branches);
         let main = outcome.branches.iter().find(|b| b.scope == "main").unwrap();
         assert_eq!(main.status, "updated", "{main:?}");
-        let demo = outcome.branches.iter().find(|b| b.branch == "demo").unwrap();
+        let demo = outcome
+            .branches
+            .iter()
+            .find(|b| b.branch == "demo")
+            .unwrap();
         assert_eq!(demo.status, "updated", "{demo:?}");
 
         assert_ne!(git(&clone, &["rev-parse", "HEAD"]), main_before);
@@ -782,7 +797,11 @@ mod tests {
             &[],
         )
         .unwrap();
-        let demo = outcome.branches.iter().find(|b| b.branch == "demo").unwrap();
+        let demo = outcome
+            .branches
+            .iter()
+            .find(|b| b.branch == "demo")
+            .unwrap();
         assert_eq!(demo.status, "skipped", "{demo:?}");
         assert!(
             demo.message
@@ -812,7 +831,11 @@ mod tests {
             &[],
         )
         .unwrap();
-        let demo = outcome.branches.iter().find(|b| b.branch == "demo").unwrap();
+        let demo = outcome
+            .branches
+            .iter()
+            .find(|b| b.branch == "demo")
+            .unwrap();
         assert_eq!(demo.status, "skipped", "{demo:?}");
         assert!(
             demo.message

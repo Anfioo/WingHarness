@@ -221,7 +221,11 @@ fn resolve_project(
         .map(str::trim)
         .filter(|path| !path.is_empty())
         .map(PathBuf::from)
-        .or_else(|| config_candidate.as_ref().and_then(|path| path.parent().map(Path::to_path_buf)))?;
+        .or_else(|| {
+            config_candidate
+                .as_ref()
+                .and_then(|path| path.parent().map(Path::to_path_buf))
+        })?;
     let config_path = config_candidate.unwrap_or_else(|| root.join("mise.toml"));
     let name = project_name
         .map(str::trim)
@@ -353,10 +357,7 @@ fn load_config(path: &Path) -> MiseResult<LoadedConfig> {
     })
 }
 
-fn build_tools_section(
-    kind: MiseConfigDocumentKind,
-    content: &str,
-) -> MiseConfigToolsSection {
+fn build_tools_section(kind: MiseConfigDocumentKind, content: &str) -> MiseConfigToolsSection {
     let entries = extract_section(content, "tools")
         .map(|section| parse_assignments(&section))
         .unwrap_or_default()
@@ -601,15 +602,17 @@ fn strip_toml_quotes(value: &str) -> String {
         .replace("\\'", "'")
 }
 
-fn build_settings_content(
-    current: &str,
-    values: &BTreeMap<String, Option<String>>,
-) -> String {
+fn build_settings_content(current: &str, values: &BTreeMap<String, Option<String>>) -> String {
     let normalized = normalize_content(current);
     let mut lines = content_lines(&normalized);
 
     let Some(start) = section_start(&lines, "settings") else {
-        if !lines.is_empty() && !lines.last().map(|line| line.trim().is_empty()).unwrap_or(true) {
+        if !lines.is_empty()
+            && !lines
+                .last()
+                .map(|line| line.trim().is_empty())
+                .unwrap_or(true)
+        {
             lines.push(String::new());
         }
         lines.push("[settings]".to_string());
@@ -665,10 +668,7 @@ fn build_settings_content(
     normalize_content(&next_lines.join("\n"))
 }
 
-fn build_proxy_content(
-    current: &str,
-    values: &BTreeMap<String, Option<String>>,
-) -> String {
+fn build_proxy_content(current: &str, values: &BTreeMap<String, Option<String>>) -> String {
     let normalized = normalize_content(current);
     let mut lines = content_lines(&normalized);
     let has_any_value = PROXY_SETTINGS
@@ -679,7 +679,12 @@ fn build_proxy_content(
         if !has_any_value {
             return normalized;
         }
-        if !lines.is_empty() && !lines.last().map(|line| line.trim().is_empty()).unwrap_or(true) {
+        if !lines.is_empty()
+            && !lines
+                .last()
+                .map(|line| line.trim().is_empty())
+                .unwrap_or(true)
+        {
             lines.push(String::new());
         }
         lines.push("[env]".to_string());
@@ -720,10 +725,7 @@ fn append_proxy_lines(lines: &mut Vec<String>, values: &BTreeMap<String, Option<
     }
 }
 
-fn build_aliases_content(
-    current: &str,
-    values: &BTreeMap<String, Option<String>>,
-) -> String {
+fn build_aliases_content(current: &str, values: &BTreeMap<String, Option<String>>) -> String {
     let normalized = normalize_content(current);
     let lines = content_lines(&normalized);
 
@@ -837,9 +839,7 @@ fn content_lines(content: &str) -> Vec<String> {
 
 fn section_start<S: AsRef<str>>(lines: &[S], name: &str) -> Option<usize> {
     let header = format!("[{name}]");
-    lines
-        .iter()
-        .position(|line| line.as_ref().trim() == header)
+    lines.iter().position(|line| line.as_ref().trim() == header)
 }
 
 fn section_end<S: AsRef<str>>(lines: &[S], start: usize) -> Option<usize> {
@@ -866,14 +866,10 @@ fn assignment_key(line: &str) -> Option<String> {
         return None;
     }
     let rest = trimmed[end..].trim_start();
-    rest.starts_with('=')
-        .then(|| trimmed[..end].to_string())
+    rest.starts_with('=').then(|| trimmed[..end].to_string())
 }
 
-fn value_for<'a>(
-    values: &'a BTreeMap<String, Option<String>>,
-    key: &str,
-) -> Option<&'a str> {
+fn value_for<'a>(values: &'a BTreeMap<String, Option<String>>, key: &str) -> Option<&'a str> {
     values
         .get(key)
         .and_then(|value| value.as_deref())
@@ -928,10 +924,8 @@ mod tests {
     impl TempDir {
         fn new(tag: &str) -> Self {
             let unique = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
-            let path = std::env::temp_dir().join(format!(
-                "mise-config-{tag}-{}-{unique}",
-                std::process::id()
-            ));
+            let path = std::env::temp_dir()
+                .join(format!("mise-config-{tag}-{}-{unique}", std::process::id()));
             std::fs::create_dir_all(&path).unwrap();
             Self { path }
         }
@@ -1000,7 +994,10 @@ mod tests {
 
     #[test]
     fn normalize_content_unifies_newlines_and_trailing_space() {
-        assert_eq!(normalize_content("a = 1\r\nb = 2\r\n\r\n"), "a = 1\nb = 2\n");
+        assert_eq!(
+            normalize_content("a = 1\r\nb = 2\r\n\r\n"),
+            "a = 1\nb = 2\n"
+        );
         assert_eq!(normalize_content("   \n\n"), "");
         assert_eq!(normalize_content("a = 1"), "a = 1\n");
     }
@@ -1274,17 +1271,27 @@ mod tests {
         .unwrap();
 
         assert_eq!(project.root, PathBuf::from("/projects/demo"));
-        assert_eq!(project.config_path, PathBuf::from("/projects/demo/.mise.local.toml"));
+        assert_eq!(
+            project.config_path,
+            PathBuf::from("/projects/demo/.mise.local.toml")
+        );
         assert_eq!(project.name, "demo");
     }
 
     #[test]
     fn resolve_project_falls_back_to_mise_toml_and_the_directory_name() {
-        let project = resolve_project(Some("/projects/demo/"), Some("/projects/demo/.tool-versions"), None)
-            .unwrap();
+        let project = resolve_project(
+            Some("/projects/demo/"),
+            Some("/projects/demo/.tool-versions"),
+            None,
+        )
+        .unwrap();
 
         assert_eq!(project.root, PathBuf::from("/projects/demo/"));
-        assert_eq!(project.config_path, PathBuf::from("/projects/demo/mise.toml"));
+        assert_eq!(
+            project.config_path,
+            PathBuf::from("/projects/demo/mise.toml")
+        );
         assert_eq!(project.name, "demo");
     }
 
@@ -1429,19 +1436,11 @@ mod tests {
             values: values(&[("http_retries", Some("4"))]),
         };
 
-        let preview = build_preview(
-            &target.to_string_lossy(),
-            "",
-            false,
-            &edit,
-        );
+        let preview = build_preview(&target.to_string_lossy(), "", false, &edit);
 
         assert!(preview.creates_file);
         assert!(preview.has_changes);
-        assert_eq!(
-            preview.next_content,
-            "[settings]\nhttp_retries = 4\n"
-        );
+        assert_eq!(preview.next_content, "[settings]\nhttp_retries = 4\n");
         assert!(!preview.diff.contains("# Content is unchanged"));
         assert!(!target.exists());
 

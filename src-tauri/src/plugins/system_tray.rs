@@ -181,7 +181,13 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
                     "system-tray",
                     &[
                         &MenuItem::with_id(app, "show", "Show Window", true, None::<&str>)?,
-                        &MenuItem::with_id(app, "preview-toggle", "Space Preview", true, None::<&str>)?,
+                        &MenuItem::with_id(
+                            app,
+                            "preview-toggle",
+                            "Space Preview",
+                            true,
+                            None::<&str>,
+                        )?,
                         &MenuItem::with_id(app, "open-file", "Open File…", true, None::<&str>)?,
                         &PredefinedMenuItem::separator(app)?,
                         &MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?,

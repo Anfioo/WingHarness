@@ -106,7 +106,9 @@ pub fn validate_paths(paths: &[String]) -> Result<(), ActionError> {
         || paths.len() > 32
         || paths.iter().map(String::len).sum::<usize>() > MAX_PATH_BYTES
     {
-        return Err(ActionError::Os("Too many paths or path length exceeded.".into()));
+        return Err(ActionError::Os(
+            "Too many paths or path length exceeded.".into(),
+        ));
     }
     for path in paths {
         let path = path.strip_prefix(r"\\?\").unwrap_or(path);
@@ -119,7 +121,9 @@ pub fn validate_paths(paths: &[String]) -> Result<(), ActionError> {
             || path[3..].contains([':', '"', '<', '>', '|', '?', '*'])
             || path[3..].split(['\\', '/']).any(|p| p == "." || p == "..")
         {
-            return Err(ActionError::Os("Only local DOS file paths are supported.".into()));
+            return Err(ActionError::Os(
+                "Only local DOS file paths are supported.".into(),
+            ));
         }
     }
     Ok(())
@@ -151,7 +155,9 @@ fn open_target(path: &str) -> Result<OwnedHandle, ActionError> {
         .strip_prefix(r"\Device\HarddiskVolume")
         .is_some_and(|n| !n.is_empty() && n.bytes().all(|c| c.is_ascii_digit()))
     {
-        return Err(ActionError::Os("Only local fixed disks are supported.".into()));
+        return Err(ActionError::Os(
+            "Only local fixed disks are supported.".into(),
+        ));
     }
     let mut name = wide(&format!("{device}{}", &path[2..]));
     let mut unicode = UNICODE_STRING {

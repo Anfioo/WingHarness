@@ -8,8 +8,8 @@
 use crate::error::SvnError;
 use crate::executor;
 use crate::models::{
-    CommandResult, DiffResult, GitignoreData, OpenTarget, SvnAuthUser, SvnInfo, SvnLogEntry,
-    SvnStatus, StashUnversionedEntry,
+    CommandResult, DiffResult, GitignoreData, OpenTarget, StashUnversionedEntry, SvnAuthUser,
+    SvnInfo, SvnLogEntry, SvnStatus,
 };
 use crate::{gitignore, operations, status_cache, store, unversioned, workspace_open};
 

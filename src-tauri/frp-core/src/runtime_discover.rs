@@ -9,8 +9,8 @@ use std::collections::{HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 
 use crate::models::{DiscoveredRuntime, RuntimeRecord};
-use crate::runtimes;
 use crate::runtime_probe;
+use crate::runtimes;
 
 /// A deep scan never descends further than this many directories below the
 /// home directory.
@@ -186,11 +186,7 @@ pub fn should_skip_directory(path: &Path) -> bool {
         .any(|skipped| name.eq_ignore_ascii_case(skipped))
 }
 
-fn push_candidate(
-    candidates: &mut Vec<PathBuf>,
-    seen: &mut HashSet<String>,
-    path: PathBuf,
-) {
+fn push_candidate(candidates: &mut Vec<PathBuf>, seen: &mut HashSet<String>, path: PathBuf) {
     if !path.is_file() {
         return;
     }

@@ -9,14 +9,13 @@ use crate::container::Archive;
 use crate::error::{BackupError, BackupErrorCode, BackupResult};
 use crate::manifest::{self, Limits};
 use crate::models::{
-    AppInfo, BackupManifest, BackupPreflightItem, BackupPreflightReport, BackupScope, BackupWarning,
-    ManifestItem, RestoreAction, RestorePaths,
+    AppInfo, BackupManifest, BackupPreflightItem, BackupPreflightReport, BackupScope,
+    BackupWarning, ManifestItem, RestoreAction, RestorePaths,
 };
 
 use super::{
     check_under_root, external_actions, is_sqlite_file, is_written_item, join_relative,
-    relative_after_source, resolve_target, root_for_scope, sqlite_sidecars,
-    validate_restore_rules,
+    relative_after_source, resolve_target, root_for_scope, sqlite_sidecars, validate_restore_rules,
 };
 
 /// The vault file magic and the format version this build accepts.
@@ -159,7 +158,11 @@ fn check_vault(archive: &mut Archive, manifest: &BackupManifest) -> BackupResult
     let Some(item) = manifest.items.iter().find(|item| item.id == "vault.file") else {
         return Ok(());
     };
-    let Some(file) = item.files.iter().find(|file| file.path == "vault/vault.whv") else {
+    let Some(file) = item
+        .files
+        .iter()
+        .find(|file| file.path == "vault/vault.whv")
+    else {
         return Err(corrupt("The backup archive is missing the vault file."));
     };
 
@@ -202,7 +205,8 @@ impl Write for HeadSink {
     fn write(&mut self, buffer: &[u8]) -> io::Result<usize> {
         let room = self.limit.saturating_sub(self.head.len());
         if room > 0 {
-            self.head.extend_from_slice(&buffer[..buffer.len().min(room)]);
+            self.head
+                .extend_from_slice(&buffer[..buffer.len().min(room)]);
         }
         Ok(buffer.len())
     }

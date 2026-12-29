@@ -364,12 +364,10 @@ mod tests {
     fn flags_stripe_live_keys() {
         // Split so the fixtures don't trip push protection on this repo itself.
         assert!(
-            hit_names(concat!("sk_live_", "4eC39HqLyjWDarjtT1zdp7dc"))
-                .contains(&"Stripe live key")
+            hit_names(concat!("sk_live_", "4eC39HqLyjWDarjtT1zdp7dc")).contains(&"Stripe live key")
         );
         assert!(
-            hit_names(concat!("rk_live_", "4eC39HqLyjWDarjtT1zdp7dc"))
-                .contains(&"Stripe live key")
+            hit_names(concat!("rk_live_", "4eC39HqLyjWDarjtT1zdp7dc")).contains(&"Stripe live key")
         );
         assert!(
             hit_names(concat!("sk_test_", "4eC39HqLyjWDarjtT1zdp7dc")).is_empty(),

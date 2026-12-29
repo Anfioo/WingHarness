@@ -59,7 +59,11 @@ mod tests {
     fn every_preset_is_a_space_press_with_its_modifiers() {
         assert_eq!(packed_for("space"), 0x20);
         assert_eq!(packed_for("winSpace"), 0x20 | (4 << 16));
-        assert_eq!(packed_for("altSpace"), 0x20, "the retired preset falls back");
+        assert_eq!(
+            packed_for("altSpace"),
+            0x20,
+            "the retired preset falls back"
+        );
         assert_eq!(packed_for("unknown"), 0x20);
     }
 

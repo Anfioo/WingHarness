@@ -132,7 +132,10 @@ mod tests {
             "settings",
             &["security".into(), "auth".into(), "useExternal".into()]
         ));
-        assert!(!is_floor_path("settings", &["security".into(), "other".into()]));
+        assert!(!is_floor_path(
+            "settings",
+            &["security".into(), "other".into()]
+        ));
         assert!(!is_floor_path("settings", &["theme".into(), "dark".into()]));
     }
 

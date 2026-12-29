@@ -11,8 +11,8 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-use crate::config;
 use crate::commands::fs_guard::{relative_posix, safe_join};
+use crate::config;
 
 /// A note as the page loads it: its path relative to the root, POSIX-spelled,
 /// with a leading slash so codelet addresses it as `/foo/bar.md`.
@@ -124,4 +124,3 @@ pub fn notes_rename(from: String, to: String) -> Result<(), String> {
     }
     fs::rename(&source, &destination).map_err(|e| format!("could not move {source:?}: {e}"))
 }
-

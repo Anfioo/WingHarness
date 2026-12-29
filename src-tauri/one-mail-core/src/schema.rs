@@ -262,12 +262,8 @@ pub async fn migrate(pool: &SqlitePool) -> OneMailResult<()> {
                 .execute(&mut *transaction)
                 .await
                 .map_err(|error| {
-                    log::warn!(
-                        "one_mail_schema_statement_failed version={version} error={error}"
-                    );
-                    OneMailError::database(format!(
-                        "The mail schema could not be created: {error}"
-                    ))
+                    log::warn!("one_mail_schema_statement_failed version={version} error={error}");
+                    OneMailError::database(format!("The mail schema could not be created: {error}"))
                 })?;
         }
     }

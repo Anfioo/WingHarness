@@ -15,7 +15,11 @@ use super::{item_applied, record, RewritePlan};
 /// Add the flag cleanup the restored items need.
 pub(crate) fn plan(plan: &mut RewritePlan) {
     let vault_restored = plan.applied.contains("vault.file")
-        && plan.manifest.items.iter().any(|item| item.id == "vault.file");
+        && plan
+            .manifest
+            .items
+            .iter()
+            .any(|item| item.id == "vault.file");
     if !vault_restored {
         if item_applied(plan, "conn.servers") {
             clear_server_flags(plan);
@@ -102,11 +106,7 @@ fn clear_frp_flags(plan: &mut RewritePlan) {
 
 /// `.git-repo/accounts.json`: every saved account has to be authorized again.
 fn reset_git_accounts(plan: &mut RewritePlan) {
-    let path = plan
-        .paths
-        .data_dir
-        .join(".git-repo")
-        .join("accounts.json");
+    let path = plan.paths.data_dir.join(".git-repo").join("accounts.json");
     let Some(mut value) = load(plan, &path) else {
         return;
     };

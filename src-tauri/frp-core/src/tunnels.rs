@@ -98,15 +98,12 @@ pub fn update(workspace: &mut Workspace, id: &str, input: &TunnelInput) -> FrpRe
     if let Some(secret_key) = secret_update {
         let owner_profile = profile_name(workspace, &normalized.profile_id);
         crate::secrets::save_secret_key(id, &normalized.name, &owner_profile, secret_key)?;
-    } else if matches!(normalized.options, TunnelOptions::Secret { .. })
-        && !has_secret_key
-    {
+    } else if matches!(normalized.options, TunnelOptions::Secret { .. }) && !has_secret_key {
         return Err(FrpError::invalid_input(
             "secretKey",
             "STCP and XTCP tunnels require a secret key.",
         ));
-    } else if !matches!(normalized.options, TunnelOptions::Secret { .. })
-        && previous.has_secret_key
+    } else if !matches!(normalized.options, TunnelOptions::Secret { .. }) && previous.has_secret_key
     {
         // Only a tunnel that actually had a secret key needs the vault here;
         // changing an ordinary TCP/UDP/HTTP tunnel must not touch it.
@@ -417,67 +414,67 @@ mod tests {
         with_vault("frp-tunnels-six", || {
             let (mut workspace, profile_id) = workspace();
 
-        let tcp = create(&mut workspace, &port_input(&profile_id, "tcp", 6000)).expect("tcp");
-        assert_eq!(tcp.tunnel_type, TunnelType::Tcp);
+            let tcp = create(&mut workspace, &port_input(&profile_id, "tcp", 6000)).expect("tcp");
+            assert_eq!(tcp.tunnel_type, TunnelType::Tcp);
 
-        let mut udp = port_input(&profile_id, "udp", 6001);
-        udp.tunnel_type = TunnelType::Udp;
-        assert!(create(&mut workspace, &udp).is_ok());
+            let mut udp = port_input(&profile_id, "udp", 6001);
+            udp.tunnel_type = TunnelType::Udp;
+            assert!(create(&mut workspace, &udp).is_ok());
 
-        let http = domain_input(&profile_id, "web-http", TunnelType::Http);
-        assert!(create(&mut workspace, &http).is_ok());
-        let https = domain_input(&profile_id, "web-https", TunnelType::Https);
-        assert!(create(&mut workspace, &https).is_ok());
-        assert!(create(
-            &mut workspace,
-            &secret_input(&profile_id, TunnelType::Stcp, SecretRole::Server, None)
-        )
-        .is_ok());
-        let mut visitor =
-            secret_input(&profile_id, TunnelType::Xtcp, SecretRole::Visitor, None);
-        visitor.name = "visitor".to_string();
-        visitor.options = TunnelOptions::Secret {
-            secret_key: " shared-key ".to_string(),
-            role: SecretRole::Visitor,
-            server_name: Some("secret-ssh".to_string()),
-        };
-        assert!(create(&mut workspace, &visitor).is_ok());
+            let http = domain_input(&profile_id, "web-http", TunnelType::Http);
+            assert!(create(&mut workspace, &http).is_ok());
+            let https = domain_input(&profile_id, "web-https", TunnelType::Https);
+            assert!(create(&mut workspace, &https).is_ok());
+            assert!(create(
+                &mut workspace,
+                &secret_input(&profile_id, TunnelType::Stcp, SecretRole::Server, None)
+            )
+            .is_ok());
+            let mut visitor =
+                secret_input(&profile_id, TunnelType::Xtcp, SecretRole::Visitor, None);
+            visitor.name = "visitor".to_string();
+            visitor.options = TunnelOptions::Secret {
+                secret_key: " shared-key ".to_string(),
+                role: SecretRole::Visitor,
+                server_name: Some("secret-ssh".to_string()),
+            };
+            assert!(create(&mut workspace, &visitor).is_ok());
 
-        let stored = workspace
-            .tunnels
-            .iter()
-            .find(|tunnel| tunnel.name == "web-http")
-            .expect("http tunnel");
-        match &stored.options {
-            TunnelOptions::Domain {
-                custom_domains,
-                locations,
-                ..
-            } => {
-                assert_eq!(custom_domains, &vec!["app.example.com".to_string()]);
-                assert_eq!(locations, &vec!["/api".to_string()]);
+            let stored = workspace
+                .tunnels
+                .iter()
+                .find(|tunnel| tunnel.name == "web-http")
+                .expect("http tunnel");
+            match &stored.options {
+                TunnelOptions::Domain {
+                    custom_domains,
+                    locations,
+                    ..
+                } => {
+                    assert_eq!(custom_domains, &vec!["app.example.com".to_string()]);
+                    assert_eq!(locations, &vec!["/api".to_string()]);
+                }
+                other => panic!("unexpected options: {other:?}"),
             }
-            other => panic!("unexpected options: {other:?}"),
-        }
 
-        let secret = workspace
-            .tunnels
-            .iter()
-            .find(|tunnel| tunnel.name == "secret-ssh")
-            .expect("secret tunnel");
-        match &secret.options {
-            // The value moved to the vault; the stored shape keeps it empty.
-            TunnelOptions::Secret { secret_key, .. } => assert!(secret_key.is_empty()),
-            other => panic!("unexpected options: {other:?}"),
-        }
-        assert!(secret.has_secret_key);
-        assert_eq!(
-            crate::secrets::secret_key(&secret.id)
-                .expect("vault read")
-                .as_deref()
-                .map(String::as_str),
-            Some("shared-key")
-        );
+            let secret = workspace
+                .tunnels
+                .iter()
+                .find(|tunnel| tunnel.name == "secret-ssh")
+                .expect("secret tunnel");
+            match &secret.options {
+                // The value moved to the vault; the stored shape keeps it empty.
+                TunnelOptions::Secret { secret_key, .. } => assert!(secret_key.is_empty()),
+                other => panic!("unexpected options: {other:?}"),
+            }
+            assert!(secret.has_secret_key);
+            assert_eq!(
+                crate::secrets::secret_key(&secret.id)
+                    .expect("vault read")
+                    .as_deref()
+                    .map(String::as_str),
+                Some("shared-key")
+            );
         });
     }
 
@@ -527,26 +524,26 @@ mod tests {
     #[test]
     fn rejects_secret_tunnels_without_key_or_server_name() {
         with_vault("frp-tunnels-secret-rules", || {
-        let (mut workspace, profile_id) = workspace();
+            let (mut workspace, profile_id) = workspace();
 
-        let mut no_key = secret_input(&profile_id, TunnelType::Stcp, SecretRole::Server, None);
-        no_key.options = TunnelOptions::Secret {
-            secret_key: "  ".to_string(),
-            role: SecretRole::Server,
-            server_name: None,
-        };
-        assert!(create(&mut workspace, &no_key).is_err());
+            let mut no_key = secret_input(&profile_id, TunnelType::Stcp, SecretRole::Server, None);
+            no_key.options = TunnelOptions::Secret {
+                secret_key: "  ".to_string(),
+                role: SecretRole::Server,
+                server_name: None,
+            };
+            assert!(create(&mut workspace, &no_key).is_err());
 
-        let no_name = secret_input(&profile_id, TunnelType::Stcp, SecretRole::Visitor, None);
-        let error = create(&mut workspace, &no_name).expect_err("visitor needs serverName");
-        assert_eq!(error.code, crate::error::FrpErrorCode::InvalidInput);
+            let no_name = secret_input(&profile_id, TunnelType::Stcp, SecretRole::Visitor, None);
+            let error = create(&mut workspace, &no_name).expect_err("visitor needs serverName");
+            assert_eq!(error.code, crate::error::FrpErrorCode::InvalidInput);
 
-        // A server-role tunnel does not need one.
-        assert!(create(
-            &mut workspace,
-            &secret_input(&profile_id, TunnelType::Stcp, SecretRole::Server, None)
-        )
-        .is_ok());
+            // A server-role tunnel does not need one.
+            assert!(create(
+                &mut workspace,
+                &secret_input(&profile_id, TunnelType::Stcp, SecretRole::Server, None)
+            )
+            .is_ok());
         });
     }
 
@@ -566,62 +563,63 @@ mod tests {
     #[test]
     fn rejects_duplicate_names_within_a_profile() {
         with_vault("frp-tunnels-duplicate-names", || {
-        let (mut workspace, profile_id) = workspace();
-        create(&mut workspace, &port_input(&profile_id, "ssh", 6000)).expect("create");
+            let (mut workspace, profile_id) = workspace();
+            create(&mut workspace, &port_input(&profile_id, "ssh", 6000)).expect("create");
 
-        let error = create(&mut workspace, &port_input(&profile_id, " ssh ", 6001))
-            .expect_err("duplicate");
-        assert_eq!(error.code, crate::error::FrpErrorCode::Conflict);
+            let error = create(&mut workspace, &port_input(&profile_id, " ssh ", 6001))
+                .expect_err("duplicate");
+            assert_eq!(error.code, crate::error::FrpErrorCode::Conflict);
 
-        // The same name in another profile is fine.
-        let other = crate::profiles::create(
-            &mut workspace,
-            &FrpProfileInput {
-                name: "Office".to_string(),
-                server_addr: "frps.example.com".to_string(),
-                server_port: 7000,
-                token: None,
-                runtime_policy: RuntimePolicy::Recommended,
-                runtime_id: None,
-                reconnect_enabled: true,
-                note: String::new(),
-            },
-        )
-        .expect("second profile");
-        assert!(create(&mut workspace, &port_input(&other.id, "ssh", 6000)).is_ok());
+            // The same name in another profile is fine.
+            let other = crate::profiles::create(
+                &mut workspace,
+                &FrpProfileInput {
+                    name: "Office".to_string(),
+                    server_addr: "frps.example.com".to_string(),
+                    server_port: 7000,
+                    token: None,
+                    runtime_policy: RuntimePolicy::Recommended,
+                    runtime_id: None,
+                    reconnect_enabled: true,
+                    note: String::new(),
+                },
+            )
+            .expect("second profile");
+            assert!(create(&mut workspace, &port_input(&other.id, "ssh", 6000)).is_ok());
 
-        // Renaming a tunnel onto its own name is not a duplicate.
-        let tunnel_id = workspace
-            .tunnels
-            .iter()
-            .find(|tunnel| tunnel.profile_id == profile_id)
-            .expect("tunnel")
-            .id
-            .clone();
-        let edit = port_input(&profile_id, "ssh", 6002);
-        let updated = update(&mut workspace, &tunnel_id, &edit).expect("update");
-        assert_eq!(updated.options, TunnelOptions::Port { remote_port: 6002 });
+            // Renaming a tunnel onto its own name is not a duplicate.
+            let tunnel_id = workspace
+                .tunnels
+                .iter()
+                .find(|tunnel| tunnel.profile_id == profile_id)
+                .expect("tunnel")
+                .id
+                .clone();
+            let edit = port_input(&profile_id, "ssh", 6002);
+            let updated = update(&mut workspace, &tunnel_id, &edit).expect("update");
+            assert_eq!(updated.options, TunnelOptions::Port { remote_port: 6002 });
         });
     }
 
     #[test]
     fn changes_bump_the_profile_revision() {
         with_vault("frp-tunnels-revision", || {
-        let (mut workspace, profile_id) = workspace();
-        let created = create(&mut workspace, &port_input(&profile_id, "ssh", 6000)).expect("create");
-        assert_eq!(profile_revision(&workspace, &profile_id), 1);
+            let (mut workspace, profile_id) = workspace();
+            let created =
+                create(&mut workspace, &port_input(&profile_id, "ssh", 6000)).expect("create");
+            assert_eq!(profile_revision(&workspace, &profile_id), 1);
 
-        update(
-            &mut workspace,
-            &created.id,
-            &port_input(&profile_id, "ssh", 6001),
-        )
-        .expect("update");
-        assert_eq!(profile_revision(&workspace, &profile_id), 2);
+            update(
+                &mut workspace,
+                &created.id,
+                &port_input(&profile_id, "ssh", 6001),
+            )
+            .expect("update");
+            assert_eq!(profile_revision(&workspace, &profile_id), 2);
 
-        delete(&mut workspace, &created.id).expect("delete");
-        assert_eq!(profile_revision(&workspace, &profile_id), 3);
-        assert!(workspace.tunnels.is_empty());
+            delete(&mut workspace, &created.id).expect("delete");
+            assert_eq!(profile_revision(&workspace, &profile_id), 3);
+            assert!(workspace.tunnels.is_empty());
         });
     }
 
@@ -653,7 +651,8 @@ mod tests {
             );
 
             // A non-empty field replaces it.
-            let mut replaced = secret_input(&profile_id, TunnelType::Stcp, SecretRole::Server, None);
+            let mut replaced =
+                secret_input(&profile_id, TunnelType::Stcp, SecretRole::Server, None);
             replaced.options = TunnelOptions::Secret {
                 secret_key: "new-key".to_string(),
                 role: SecretRole::Server,
@@ -685,32 +684,33 @@ mod tests {
     #[test]
     fn moving_a_tunnel_bumps_both_profiles() {
         with_vault("frp-tunnels-move", || {
-        let (mut workspace, profile_id) = workspace();
-        let other = crate::profiles::create(
-            &mut workspace,
-            &FrpProfileInput {
-                name: "Office".to_string(),
-                server_addr: "frps.example.com".to_string(),
-                server_port: 7000,
-                token: None,
-                runtime_policy: RuntimePolicy::Recommended,
-                runtime_id: None,
-                reconnect_enabled: true,
-                note: String::new(),
-            },
-        )
-        .expect("second profile");
-        let created = create(&mut workspace, &port_input(&profile_id, "ssh", 6000)).expect("create");
-        let before = (
-            profile_revision(&workspace, &profile_id),
-            profile_revision(&workspace, &other.id),
-        );
+            let (mut workspace, profile_id) = workspace();
+            let other = crate::profiles::create(
+                &mut workspace,
+                &FrpProfileInput {
+                    name: "Office".to_string(),
+                    server_addr: "frps.example.com".to_string(),
+                    server_port: 7000,
+                    token: None,
+                    runtime_policy: RuntimePolicy::Recommended,
+                    runtime_id: None,
+                    reconnect_enabled: true,
+                    note: String::new(),
+                },
+            )
+            .expect("second profile");
+            let created =
+                create(&mut workspace, &port_input(&profile_id, "ssh", 6000)).expect("create");
+            let before = (
+                profile_revision(&workspace, &profile_id),
+                profile_revision(&workspace, &other.id),
+            );
 
-        let moved = port_input(&other.id, "ssh", 6000);
-        update(&mut workspace, &created.id, &moved).expect("update");
+            let moved = port_input(&other.id, "ssh", 6000);
+            update(&mut workspace, &created.id, &moved).expect("update");
 
-        assert_eq!(profile_revision(&workspace, &profile_id), before.0 + 1);
-        assert_eq!(profile_revision(&workspace, &other.id), before.1 + 1);
+            assert_eq!(profile_revision(&workspace, &profile_id), before.0 + 1);
+            assert_eq!(profile_revision(&workspace, &other.id), before.1 + 1);
         });
     }
 

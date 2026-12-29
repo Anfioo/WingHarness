@@ -80,18 +80,16 @@ pub fn execute(application_id: &str) -> Result<ApplicationForceQuitResult, Strin
         executable_names: Vec::new(),
         executable_paths: vec![path.clone()],
     };
-    let native = process_control::close_application_processes(
-        &target,
-        ApplicationProcessCloseMode::Force,
-    )
-    .inspect_err(|error| {
-        log::warn!(
+    let native =
+        process_control::close_application_processes(&target, ApplicationProcessCloseMode::Force)
+            .inspect_err(|error| {
+            log::warn!(
             "application_force_quit_failed operation_id={} path={} stage=platform_close error={}",
             result.operation_id,
             path.display(),
             error
         );
-    })?;
+        })?;
     result.status = status_for(&native);
     result.matched_process_count = native.matched_process_count;
     result.requested_process_count = native.requested_process_count;

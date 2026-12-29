@@ -69,12 +69,10 @@ pub async fn scan(
 
 pub async fn filter(scan_id: u64, minimum_bytes: u64) -> SystoolsResult<LargeFilesResult> {
     const OPERATION: &str = "systools_large_files_filter";
-    tauri::async_runtime::spawn_blocking(move || {
-        LargeFileService::filter(scan_id, minimum_bytes)
-    })
-    .await
-    .map_err(|_| join_failed(OPERATION))?
-    .map_err(|error| core_error(OPERATION, error))
+    tauri::async_runtime::spawn_blocking(move || LargeFileService::filter(scan_id, minimum_bytes))
+        .await
+        .map_err(|_| join_failed(OPERATION))?
+        .map_err(|error| core_error(OPERATION, error))
 }
 
 pub fn cancel() -> SystoolsResult<()> {

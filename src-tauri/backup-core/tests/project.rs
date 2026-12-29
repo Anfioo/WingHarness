@@ -101,10 +101,19 @@ fn seed_project(project: &Path) -> BTreeMap<String, Vec<u8>> {
         b"[[source]]\nid = \"local\"\n",
     );
     write(&project.join(".wh/db/query/a.sql"), b"SELECT 1;\n");
-    write(&project.join(".wh/db/history.json"), br#"{"version":1,"entries":[]}"#);
+    write(
+        &project.join(".wh/db/history.json"),
+        br#"{"version":1,"entries":[]}"#,
+    );
     write(&project.join(".wh/db/windows.json"), br#"{"windows":[]}"#);
-    write(&project.join(".wh/db/settings.json"), br#"{"pageSize":100}"#);
-    write(&project.join("src/main.rs"), b"fn main() { println!(\"hi\"); }\n");
+    write(
+        &project.join(".wh/db/settings.json"),
+        br#"{"pageSize":100}"#,
+    );
+    write(
+        &project.join("src/main.rs"),
+        b"fn main() { println!(\"hi\"); }\n",
+    );
     snapshot(&project.join(".wh/db"))
 }
 
@@ -163,7 +172,10 @@ async fn project_package_holds_only_the_workspace_and_restores_it_in_place() {
     let mut archive = Archive::open(&package, PASSWORD).expect("open the package");
     let manifest = archive.manifest().clone();
     assert_eq!(manifest.scope, ArchiveScope::Project);
-    assert_eq!(manifest.source.project_root.as_deref(), Some(project_root.as_str()));
+    assert_eq!(
+        manifest.source.project_root.as_deref(),
+        Some(project_root.as_str())
+    );
     assert_eq!(manifest.items.len(), 1);
     let item = &manifest.items[0];
     assert_eq!(item.id, "project.db");
@@ -199,9 +211,14 @@ async fn project_package_holds_only_the_workspace_and_restores_it_in_place() {
     fs::remove_file(project.join(".wh/db/query/a.sql")).unwrap();
     write(&project.join(".wh/db/junk.tmp"), b"scratch");
 
-    let dry_run = restore::preflight(&package, PASSWORD, &restore_paths(&paths, &project), &app_info())
-        .await
-        .expect("preflight");
+    let dry_run = restore::preflight(
+        &package,
+        PASSWORD,
+        &restore_paths(&paths, &project),
+        &app_info(),
+    )
+    .await
+    .expect("preflight");
     assert_eq!(dry_run.scope, ArchiveScope::Project);
     assert_eq!(dry_run.items.len(), 1);
     assert_eq!(dry_run.items[0].id, "project.db");
@@ -222,7 +239,10 @@ async fn project_package_holds_only_the_workspace_and_restores_it_in_place() {
     assert_eq!(report.applied[0].id, "project.db");
 
     assert_eq!(snapshot(&project.join(".wh/db")), original);
-    assert_eq!(fs::read(project.join("src/main.rs")).unwrap(), source_before);
+    assert_eq!(
+        fs::read(project.join("src/main.rs")).unwrap(),
+        source_before
+    );
 
     // The replaced directory is kept as a `.whbak` next to it.
     assert_eq!(report.backups.len(), 1);

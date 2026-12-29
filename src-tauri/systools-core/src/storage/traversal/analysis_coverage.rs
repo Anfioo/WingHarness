@@ -6,10 +6,7 @@
 
 use crate::storage::analysis::models::ANALYSIS_SCAN_POLICY_VERSION;
 
-pub(crate) fn configuration_fingerprint(
-    exclusions: [u8; 32],
-    elevation: Option<bool>,
-) -> [u8; 32] {
+pub(crate) fn configuration_fingerprint(exclusions: [u8; 32], elevation: Option<bool>) -> [u8; 32] {
     let mut hash = blake3::Hasher::new();
     hash.update(b"analysis-scan-policy");
     hash.update(&ANALYSIS_SCAN_POLICY_VERSION.to_le_bytes());

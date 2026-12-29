@@ -154,9 +154,27 @@ pub fn categorize(candidate: &Candidate, categories: &[Category]) -> Option<Stri
 /// so nothing is guessed before the download begins.
 pub fn defaults() -> Vec<Category> {
     [
-        ("documents", "Documents", "#378ADD", 10, ["doc", "pdf", "epub", "txt", "md"]),
-        ("videos", "Videos", "#D4537E", 20, ["mp4", "mkv", "avi", "mov", "webm"]),
-        ("archives", "Archives", "#BA7517", 30, ["zip", "7z", "rar", "tar", "gz"]),
+        (
+            "documents",
+            "Documents",
+            "#378ADD",
+            10,
+            ["doc", "pdf", "epub", "txt", "md"],
+        ),
+        (
+            "videos",
+            "Videos",
+            "#D4537E",
+            20,
+            ["mp4", "mkv", "avi", "mov", "webm"],
+        ),
+        (
+            "archives",
+            "Archives",
+            "#BA7517",
+            30,
+            ["zip", "7z", "rar", "tar", "gz"],
+        ),
     ]
     .into_iter()
     .map(|(id, name, color, order, exts)| Category {
@@ -210,7 +228,10 @@ fn read_document(path: &Path) -> Option<Vec<Category>> {
         Ok(bytes) => bytes,
         Err(error) => {
             if error.kind() != std::io::ErrorKind::NotFound {
-                log::warn!("Could not read the moin categories at {}: {error}", path.display());
+                log::warn!(
+                    "Could not read the moin categories at {}: {error}",
+                    path.display()
+                );
             }
             return None;
         }
@@ -391,7 +412,9 @@ impl CategoryStore {
         if self.categories.iter().any(|existing| {
             existing.id != category.id && existing.name.eq_ignore_ascii_case(&category.name)
         }) {
-            return Err(MoinError::conflict("A category with that name already exists."));
+            return Err(MoinError::conflict(
+                "A category with that name already exists.",
+            ));
         }
         if let Some(current) = self
             .categories
@@ -444,8 +467,7 @@ impl CategoryStore {
         }
         let mut seen = HashSet::new();
         if ids.iter().any(|id| {
-            !seen.insert(id.as_str())
-                || !self.categories.iter().any(|category| &category.id == id)
+            !seen.insert(id.as_str()) || !self.categories.iter().any(|category| &category.id == id)
         }) {
             return Err(MoinError::invalid_input(
                 "category.order",
@@ -504,7 +526,10 @@ mod tests {
     #[test]
     fn extracts_lowercase_extensions() {
         assert_eq!(extension_of("a/B.ZIP").as_deref(), Some("zip"));
-        assert_eq!(extension_of("https://example.test/a.tar.gz?x=1").as_deref(), Some("gz"));
+        assert_eq!(
+            extension_of("https://example.test/a.tar.gz?x=1").as_deref(),
+            Some("gz")
+        );
         assert_eq!(extension_of("https://example.test/folder"), None);
         assert_eq!(extension_of("archive."), None);
         assert_eq!(extension_of(".bashrc"), None);
@@ -543,7 +568,10 @@ mod tests {
 
         let candidate =
             Candidate::from_url("https://example.test/data.zip", AddMethodKind::ManualLink);
-        assert_eq!(categorize(&candidate, &categories).as_deref(), Some("early"));
+        assert_eq!(
+            categorize(&candidate, &categories).as_deref(),
+            Some("early")
+        );
     }
 
     #[test]
@@ -563,10 +591,13 @@ mod tests {
         let mut categories = defaults();
         categories[0].sources = vec![AddMethodKind::BrowserCapture];
 
-        let manual = Candidate::from_url("https://example.test/guide.pdf", AddMethodKind::ManualLink);
+        let manual =
+            Candidate::from_url("https://example.test/guide.pdf", AddMethodKind::ManualLink);
         assert_eq!(categorize(&manual, &categories), None);
-        let capture =
-            Candidate::from_url("https://example.test/guide.pdf", AddMethodKind::BrowserCapture);
+        let capture = Candidate::from_url(
+            "https://example.test/guide.pdf",
+            AddMethodKind::BrowserCapture,
+        );
         assert_eq!(
             categorize(&capture, &categories).as_deref(),
             Some("documents")
@@ -598,7 +629,8 @@ mod tests {
             patterns: vec!["example.org".to_string()],
         });
         let categories = vec![category];
-        let candidate = Candidate::from_url("https://example.test/guide.pdf", AddMethodKind::ManualLink);
+        let candidate =
+            Candidate::from_url("https://example.test/guide.pdf", AddMethodKind::ManualLink);
         assert_eq!(categorize(&candidate, &categories), None);
     }
 
@@ -610,11 +642,17 @@ mod tests {
 
         let seeded = load_or_seed(dir.path());
         assert_eq!(
-            seeded.iter().map(|category| category.id.as_str()).collect::<Vec<_>>(),
+            seeded
+                .iter()
+                .map(|category| category.id.as_str())
+                .collect::<Vec<_>>(),
             ["documents", "videos", "archives"]
         );
         assert_eq!(
-            seeded.iter().map(|category| category.order).collect::<Vec<_>>(),
+            seeded
+                .iter()
+                .map(|category| category.order)
+                .collect::<Vec<_>>(),
             [10, 20, 30]
         );
         assert!(file(dir.path()).exists());
@@ -684,9 +722,15 @@ mod tests {
             "torrent_file_done_dir",
             "fallback_download",
         ] {
-            assert!(category.get(key).is_some(), "{key} must survive a round trip");
+            assert!(
+                category.get(key).is_some(),
+                "{key} must survive a round trip"
+            );
         }
-        assert_eq!(category["automation"], serde_json::json!({ "rename": true }));
+        assert_eq!(
+            category["automation"],
+            serde_json::json!({ "rename": true })
+        );
         assert_eq!(category["seed_ratio_limit"], serde_json::json!(2.0));
         assert_eq!(category["effects_color"], serde_json::Value::Null);
     }
@@ -714,7 +758,10 @@ mod tests {
                 AddMethodKind::ManualLink,
             ]
         );
-        assert!(!backed_up(dir.path()), "a legacy value is not a corrupt file");
+        assert!(
+            !backed_up(dir.path()),
+            "a legacy value is not a corrupt file"
+        );
     }
 
     #[test]
@@ -723,13 +770,19 @@ mod tests {
         let path = file(dir.path());
         let mut store = CategoryStore::default();
         let mut category = defaults().remove(0);
-        category
-            .legacy
-            .insert("automation".to_string(), serde_json::json!({ "future": true }));
+        category.legacy.insert(
+            "automation".to_string(),
+            serde_json::json!({ "future": true }),
+        );
         store.upsert(&path, category).unwrap();
         assert_eq!(
             store
-                .suggest("https://example.test/guide.pdf", None, AddMethodKind::ManualLink, None)
+                .suggest(
+                    "https://example.test/guide.pdf",
+                    None,
+                    AddMethodKind::ManualLink,
+                    None
+                )
                 .as_deref(),
             Some("documents")
         );

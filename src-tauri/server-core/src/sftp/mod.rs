@@ -45,11 +45,15 @@ impl SftpHandle {
         channel
             .request_subsystem(true, "sftp")
             .await
-            .map_err(|error| ServerError::internal(format!("Failed to open the SFTP subsystem: {error}")))?;
+            .map_err(|error| {
+                ServerError::internal(format!("Failed to open the SFTP subsystem: {error}"))
+            })?;
 
         let session = SftpSession::new(channel.into_stream())
             .await
-            .map_err(|error| ServerError::internal(format!("Failed to initialise SFTP: {error}")))?;
+            .map_err(|error| {
+                ServerError::internal(format!("Failed to initialise SFTP: {error}"))
+            })?;
 
         Ok(Self {
             profile_id: profile_id.into(),

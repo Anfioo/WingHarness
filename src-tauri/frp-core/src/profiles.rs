@@ -86,10 +86,8 @@ pub fn update(
             token_changed = has_token;
             has_token = false;
         } else {
-            token_changed = crate::secrets::token(id)?
-                .as_deref()
-                .map(String::as_str)
-                != Some(value);
+            token_changed =
+                crate::secrets::token(id)?.as_deref().map(String::as_str) != Some(value);
             has_token = true;
         }
     }
@@ -262,11 +260,7 @@ fn normalize(input: &FrpProfileInput) -> FrpResult<NormalizedProfile> {
         name: name.to_string(),
         server_addr: server_addr.to_string(),
         server_port: input.server_port,
-        token: input
-            .token
-            .as_deref()
-            .map(str::trim)
-            .map(str::to_string),
+        token: input.token.as_deref().map(str::trim).map(str::to_string),
         runtime_policy: input.runtime_policy,
         runtime_id,
         reconnect_enabled: input.reconnect_enabled,
@@ -381,7 +375,10 @@ mod tests {
             cosmetic.note = "another note".to_string();
             cosmetic.reconnect_enabled = false;
             let updated = update(&mut workspace, &created.id, &cosmetic).expect("update");
-            assert_eq!(updated.config_revision, 0, "name/note/reconnect are not config");
+            assert_eq!(
+                updated.config_revision, 0,
+                "name/note/reconnect are not config"
+            );
 
             let mut network = input("Home renamed");
             network.token = Some("new-token".to_string());
@@ -392,7 +389,10 @@ mod tests {
             let mut again = input("Home renamed");
             again.token = None;
             let updated = update(&mut workspace, &created.id, &again).expect("unchanged update");
-            assert_eq!(updated.config_revision, 1, "an identical update must not bump");
+            assert_eq!(
+                updated.config_revision, 1,
+                "an identical update must not bump"
+            );
 
             // An empty string clears it, which is a config change.
             let mut cleared = input("Home renamed");
@@ -460,15 +460,17 @@ mod tests {
                 .into_iter()
                 .map(|profile| profile.id)
                 .collect();
-            assert_eq!(ids, vec![third.id.clone(), first.id.clone(), second.id.clone()]);
+            assert_eq!(
+                ids,
+                vec![third.id.clone(), first.id.clone(), second.id.clone()]
+            );
             assert!(list(&workspace)
                 .iter()
                 .enumerate()
                 .all(|(index, profile)| profile.sort_order == index as i64));
 
             // Unknown ids are ignored; missing ones keep their order at the end.
-            reorder(&mut workspace, &["missing".to_string(), third.id.clone()])
-                .expect("partial");
+            reorder(&mut workspace, &["missing".to_string(), third.id.clone()]).expect("partial");
             let ids: Vec<String> = list(&workspace)
                 .into_iter()
                 .map(|profile| profile.id)
@@ -501,7 +503,9 @@ mod tests {
             assert!(!config_dir.exists());
             assert!(!log_dir.exists());
             assert!(crate::secrets::token(&created.id).expect("read").is_none());
-            assert!(crate::secrets::secret_key(&tunnel_id).expect("read").is_none());
+            assert!(crate::secrets::secret_key(&tunnel_id)
+                .expect("read")
+                .is_none());
         });
     }
 

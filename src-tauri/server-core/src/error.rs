@@ -133,10 +133,7 @@ impl ServerError {
     }
 
     pub fn connect_timeout() -> Self {
-        Self::new(
-            ServerErrorCode::ConnectTimeout,
-            "The connection timed out.",
-        )
+        Self::new(ServerErrorCode::ConnectTimeout, "The connection timed out.")
     }
 
     pub fn file_too_large(size: u64, limit: u64) -> Self {
@@ -242,7 +239,10 @@ impl From<vault_core::VaultError> for ServerError {
             code => {
                 // The vault messages never carry a secret value, only the shape
                 // of the failure, so the code and message are safe to log.
-                log::warn!("server_vault_failed code={code:?} message={}", error.message);
+                log::warn!(
+                    "server_vault_failed code={code:?} message={}",
+                    error.message
+                );
                 ServerError::internal("The credential vault operation failed.")
             }
         }

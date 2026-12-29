@@ -27,7 +27,7 @@ static RECORDING: Mutex<Option<Recording>> = Mutex::new(None);
 
 struct Recording {
     started: u64,
-    samples: Vec<Value>
+    samples: Vec<Value>,
 }
 
 pub fn set_page_report(report: Value) {
@@ -40,14 +40,18 @@ pub fn samples_json() -> Vec<u8> {
 }
 
 fn now() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |time| time.as_millis() as u64)
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |time| time.as_millis() as u64)
 }
 
 pub fn recording_json() -> Vec<u8> {
     let recording = RECORDING.lock().unwrap();
     let status = match &*recording {
-        Some(recording) => json!({ "isRecording": true, "started": recording.started, "samples": recording.samples.len() }),
-        None => json!({ "isRecording": false })
+        Some(recording) => {
+            json!({ "isRecording": true, "started": recording.started, "samples": recording.samples.len() })
+        }
+        None => json!({ "isRecording": false }),
     };
     status.to_string().into_bytes()
 }
@@ -57,7 +61,10 @@ pub const RECORDING_EVENT: &str = "devdeck:recording";
 pub fn start_recording<R: Runtime>(app: &AppHandle<R>) {
     let mut recording = RECORDING.lock().unwrap();
     if recording.is_none() {
-        *recording = Some(Recording { started: now(), samples: Vec::new() });
+        *recording = Some(Recording {
+            started: now(),
+            samples: Vec::new(),
+        });
         let _ = app.emit(RECORDING_EVENT, true);
     }
 }
@@ -79,7 +86,10 @@ pub fn stop_recording<R: Runtime>(app: &AppHandle<R>) -> Result<Value, String> {
 
     let dir = recordings_dir(app)?;
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let path = dir.join(format!("{}{RECORDING_EXTENSION}", file_stamp(recording.started)));
+    let path = dir.join(format!(
+        "{}{RECORDING_EXTENSION}",
+        file_stamp(recording.started)
+    ));
     std::fs::write(&path, file.to_string()).map_err(|e| e.to_string())?;
 
     Ok(json!({
@@ -91,11 +101,16 @@ pub fn stop_recording<R: Runtime>(app: &AppHandle<R>) -> Result<Value, String> {
 }
 
 fn recordings_dir<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
-    Ok(app.path().app_log_dir().map_err(|e| e.to_string())?.join(RECORDINGS_DIR))
+    Ok(app
+        .path()
+        .app_log_dir()
+        .map_err(|e| e.to_string())?
+        .join(RECORDINGS_DIR))
 }
 
 fn recording_path<R: Runtime>(app: &AppHandle<R>, name: &str) -> Result<PathBuf, String> {
-    let is_plain_name = !name.is_empty() && !name.contains(['/', '\\', ':']) && !name.starts_with('.');
+    let is_plain_name =
+        !name.is_empty() && !name.contains(['/', '\\', ':']) && !name.starts_with('.');
     if !is_plain_name || !name.ends_with(RECORDING_EXTENSION) {
         return Err("bad recording name".to_string());
     }
@@ -119,12 +134,25 @@ pub fn recordings_list<R: Runtime>(app: &AppHandle<R>) -> Result<Value, String> 
             if !name.ends_with(RECORDING_EXTENSION) || !metadata.is_file() {
                 return None;
             }
-            let modified = metadata.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_millis() as u64;
-            Some((modified, json!({ "name": name, "size": metadata.len(), "modified": modified })))
+            let modified = metadata
+                .modified()
+                .ok()?
+                .duration_since(UNIX_EPOCH)
+                .ok()?
+                .as_millis() as u64;
+            Some((
+                modified,
+                json!({ "name": name, "size": metadata.len(), "modified": modified }),
+            ))
         })
         .collect();
     recordings.sort_by(|a, b| b.0.cmp(&a.0));
-    Ok(Value::Array(recordings.into_iter().map(|(_, recording)| recording).collect()))
+    Ok(Value::Array(
+        recordings
+            .into_iter()
+            .map(|(_, recording)| recording)
+            .collect(),
+    ))
 }
 
 pub fn read_recording<R: Runtime>(app: &AppHandle<R>, name: &str) -> Result<Vec<u8>, String> {
@@ -135,11 +163,18 @@ pub fn reveal<R: Runtime>(app: &AppHandle<R>, name: &str) -> Result<(), String> 
     let path = recording_path(app, name)?;
 
     #[cfg(not(any(windows, target_os = "macos")))]
-    let result = std::process::Command::new("xdg-open").arg(path.parent().unwrap_or(&path)).spawn();
+    let result = std::process::Command::new("xdg-open")
+        .arg(path.parent().unwrap_or(&path))
+        .spawn();
     #[cfg(windows)]
-    let result = std::process::Command::new("explorer").arg(format!("/select,{}", path.display())).spawn();
+    let result = std::process::Command::new("explorer")
+        .arg(format!("/select,{}", path.display()))
+        .spawn();
     #[cfg(target_os = "macos")]
-    let result = std::process::Command::new("open").arg("-R").arg(&path).spawn();
+    let result = std::process::Command::new("open")
+        .arg("-R")
+        .arg(&path)
+        .spawn();
 
     let mut child = result.map_err(|e| e.to_string())?;
     std::thread::spawn(move || child.wait());
@@ -164,7 +199,12 @@ pub fn start<R: Runtime>(app: AppHandle<R>) {
         let mut cpu_since_live: HashMap<u32, (f32, u32)> = HashMap::new();
         loop {
             let is_recording = RECORDING.lock().unwrap().is_some();
-            tokio::time::sleep(if is_recording { RECORD_INTERVAL } else { SAMPLE_INTERVAL }).await;
+            tokio::time::sleep(if is_recording {
+                RECORD_INTERVAL
+            } else {
+                SAMPLE_INTERVAL
+            })
+            .await;
             if app.get_webview_window(WINDOW_LABEL).is_none() {
                 IS_SAMPLING.store(false, Ordering::SeqCst);
                 if RECORDING.lock().unwrap().take().is_some() {
@@ -176,14 +216,23 @@ pub fn start<R: Runtime>(app: AppHandle<R>) {
             system.refresh_processes_specifics(
                 ProcessesToUpdate::All,
                 true,
-                ProcessRefreshKind::nothing().with_memory().with_cpu().with_cmd(UpdateKind::OnlyIfNotSet).without_tasks()
+                ProcessRefreshKind::nothing()
+                    .with_memory()
+                    .with_cpu()
+                    .with_cmd(UpdateKind::OnlyIfNotSet)
+                    .without_tasks(),
             );
-            let processes: Vec<Value> = family(&system, own).into_iter().map(|process| json!({
-                "pid": process.pid().as_u32(),
-                "kind": kind_of(process, own),
-                "memory": process.memory(),
-                "cpu": process.cpu_usage()
-            })).collect();
+            let processes: Vec<Value> = family(&system, own)
+                .into_iter()
+                .map(|process| {
+                    json!({
+                        "pid": process.pid().as_u32(),
+                        "kind": kind_of(process, own),
+                        "memory": process.memory(),
+                        "cpu": process.cpu_usage()
+                    })
+                })
+                .collect();
             for process in &processes {
                 let pid = process["pid"].as_u64().unwrap_or(0) as u32;
                 let (sum, count) = cpu_since_live.entry(pid).or_default();
@@ -216,7 +265,9 @@ pub fn start<R: Runtime>(app: AppHandle<R>) {
             if let Some(processes) = sample["processes"].as_array_mut() {
                 for process in processes {
                     let pid = process["pid"].as_u64().unwrap_or(0) as u32;
-                    if let Some((sum, count)) = cpu_since_live.get(&pid).filter(|(_, count)| *count > 0) {
+                    if let Some((sum, count)) =
+                        cpu_since_live.get(&pid).filter(|(_, count)| *count > 0)
+                    {
                         process["cpu"] = json!(sum / *count as f32);
                     }
                 }
@@ -243,11 +294,16 @@ fn file_stamp(millis: u64) -> String {
     let shifted = days + 719_468;
     let era = shifted.div_euclid(146_097);
     let day_of_era = shifted.rem_euclid(146_097);
-    let year_of_era = (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+    let year_of_era =
+        (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
     let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
     let month_index = (5 * day_of_year + 2) / 153;
     let day = day_of_year - (153 * month_index + 2) / 5 + 1;
-    let month = if month_index < 10 { month_index + 3 } else { month_index - 9 };
+    let month = if month_index < 10 {
+        month_index + 3
+    } else {
+        month_index - 9
+    };
     let year = year_of_era + era * 400 + i64::from(month <= 2);
 
     format!("recording-{year:04}-{month:02}-{day:02}-{hour:02}{minute:02}{second:02}")
@@ -284,13 +340,24 @@ fn kind_of(process: &Process, own: Pid) -> String {
         return "app".to_string();
     }
 
-    let args: Vec<String> = process.cmd().iter().map(|arg| arg.to_string_lossy().into_owned()).collect();
-    let value_of = |key: &str| args.iter().find_map(|arg| arg.strip_prefix(key).map(str::to_string));
-    let name = args.first()
+    let args: Vec<String> = process
+        .cmd()
+        .iter()
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect();
+    let value_of = |key: &str| {
+        args.iter()
+            .find_map(|arg| arg.strip_prefix(key).map(str::to_string))
+    };
+    let name = args
+        .first()
         .and_then(|program| Path::new(program).file_name())
         .map(|file| file.to_string_lossy().to_lowercase())
         .unwrap_or_else(|| process.name().to_string_lossy().to_lowercase());
-    if let Some(webkit) = name.strip_prefix("webkit").and_then(|rest| rest.strip_suffix("process")) {
+    if let Some(webkit) = name
+        .strip_prefix("webkit")
+        .and_then(|rest| rest.strip_suffix("process"))
+    {
         return format!("webkit:{webkit}");
     }
     if !name.contains("webview") {
@@ -305,9 +372,9 @@ fn kind_of(process: &Process, own: Pid) -> String {
             Some(sub) if sub.contains("network") => "webview:network".to_string(),
             Some(sub) if sub.contains("storage") => "webview:storage".to_string(),
             Some(sub) if sub.contains("audio") => "webview:audio".to_string(),
-            _ => "webview:utility".to_string()
+            _ => "webview:utility".to_string(),
         },
-        Some(other) => format!("webview:{other}")
+        Some(other) => format!("webview:{other}"),
     }
 }
 
@@ -318,7 +385,11 @@ fn append_log(path: &Path, sample: &Value) {
     if let Some(dir) = path.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
-    if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+    if let Ok(mut file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+    {
         let _ = writeln!(file, "{sample}");
     }
 }

@@ -50,7 +50,9 @@ pub mod test_api {
         amend, commit, drop_paths, extract_paths, is_ancestor as commit_is_ancestor, merge_message,
         revert, reword,
     };
-    pub use crate::conflict::{list as conflict_list, read as conflict_read, resolve as conflict_resolve};
+    pub use crate::conflict::{
+        list as conflict_list, read as conflict_read, resolve as conflict_resolve,
+    };
     pub use crate::diff::{
         commit_diff_with, commit_file_diff, commit_file_diff_with, commit_files, file_diff,
         file_diff_with,
@@ -60,11 +62,11 @@ pub mod test_api {
         file_history, list as history, position as history_position, search as history_search,
         unpushed,
     };
+    pub use crate::icon::detect as project_icon;
     pub use crate::misc::{
         stash_create, stash_files, stash_list, stash_pop, stash_restore_files, tag_create,
         tag_delete, tag_list,
     };
-    pub use crate::icon::detect as project_icon;
     pub use crate::remote::{
         add as remote_add, checkout_remote_ref, fetch, list as remote_list, pull, push,
     };
@@ -74,8 +76,8 @@ pub mod test_api {
     pub use crate::scan::{scan as scan_repositories, SCAN_MAX_DEPTH};
     pub use crate::stage::{
         discard_all, discard_file, discard_line, discard_staged_all, discard_staged_file,
-        restore_from_rev, stage_all, stage_file, stage_hunk, stage_line, unstage_all,
-        unstage_file, unstage_hunk, unstage_line,
+        restore_from_rev, stage_all, stage_file, stage_hunk, stage_line, unstage_all, unstage_file,
+        unstage_hunk, unstage_line,
     };
     pub use crate::types::HistoryQuery;
     pub use crate::types::HistorySearchQuery;

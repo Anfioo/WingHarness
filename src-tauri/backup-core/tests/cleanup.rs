@@ -6,9 +6,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use backup_core::models::{
-    ArchiveScope, BackupHistoryEntry, BackupTier, CleanupWhat,
-};
+use backup_core::models::{ArchiveScope, BackupHistoryEntry, BackupTier, CleanupWhat};
 use backup_core::{cleanup, history};
 use tempfile::TempDir;
 
@@ -63,7 +61,15 @@ fn pre_restore_removes_only_the_reported_whbak_copies() {
     let unrelated = data.join("important.txt");
     write(&unrelated, b"keep me");
 
-    let report = write_report(&backup, &[file_copy.clone(), directory_copy.clone(), missing, unrelated.clone()]);
+    let report = write_report(
+        &backup,
+        &[
+            file_copy.clone(),
+            directory_copy.clone(),
+            missing,
+            unrelated.clone(),
+        ],
+    );
 
     let result = cleanup::cleanup(CleanupWhat::PreRestore, &backup, &report).expect("pre-restore");
 
@@ -144,10 +150,7 @@ fn history_removes_every_entry_and_keeps_the_store() {
     .expect("history");
     assert_eq!(
         result.deleted,
-        vec![
-            "history:second".to_string(),
-            "history:first".to_string()
-        ]
+        vec!["history:second".to_string(), "history:first".to_string()]
     );
     assert!(result.failed.is_empty());
     assert!(history::list(&backup).unwrap().is_empty());
@@ -170,8 +173,7 @@ fn all_sweeps_copies_scratch_and_history_together() {
     history::append(&backup, &history_entry("one")).unwrap();
     let report = write_report(&backup, &[copy.clone()]);
 
-    let result =
-        cleanup::cleanup(CleanupWhat::All, &backup, &report).expect("cleanup all");
+    let result = cleanup::cleanup(CleanupWhat::All, &backup, &report).expect("cleanup all");
 
     assert!(result.deleted.contains(&as_text(&copy)));
     assert!(result.deleted.contains(&as_text(&scratch)));

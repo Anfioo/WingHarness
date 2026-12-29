@@ -15,13 +15,8 @@ use crate::error::BackupResult;
 use crate::models::BackupTier;
 
 /// The JSON keys an API client's `auth` object may hold a credential in.
-const API_AUTH_SECRET_KEYS: [&str; 5] = [
-    "token",
-    "username",
-    "password",
-    "apiKeyName",
-    "apiKeyValue",
-];
+const API_AUTH_SECRET_KEYS: [&str; 5] =
+    ["token", "username", "password", "apiKeyName", "apiKeyValue"];
 
 /// Substrings that mark a key or query parameter as credential-bearing.
 const API_SENSITIVE_NAMES: [&str; 15] = [
@@ -331,22 +326,19 @@ mod tests {
             strip_url_userinfo("socks5://user:secret@host:1080/path?x=1"),
             "socks5://host:1080/path?x=1"
         );
-        assert_eq!(
-            strip_url_userinfo("http://user@host"),
-            "http://host"
-        );
+        assert_eq!(strip_url_userinfo("http://user@host"), "http://host");
     }
 
     #[test]
     fn leaves_urls_without_credentials_alone() {
-        assert_eq!(strip_url_userinfo("http://host:8080/path"), "http://host:8080/path");
+        assert_eq!(
+            strip_url_userinfo("http://host:8080/path"),
+            "http://host:8080/path"
+        );
         assert_eq!(strip_url_userinfo("host:8080"), "host:8080");
         assert_eq!(strip_url_userinfo(""), "");
         // An `@` in the path is not userinfo.
-        assert_eq!(
-            strip_url_userinfo("http://host/a@b"),
-            "http://host/a@b"
-        );
+        assert_eq!(strip_url_userinfo("http://host/a@b"), "http://host/a@b");
         // An `@` in the query is not userinfo either.
         assert_eq!(
             strip_url_userinfo("http://host/?mail=a@b"),
@@ -442,13 +434,23 @@ mod tests {
         let api = br#"{"auth":{"kind":"bearer","token":"t"}}"#.to_vec();
         let moin = br#"{"rpc_token":"secret"}"#.to_vec();
         assert_eq!(
-            sanitize_file("core.config", "config.json", config.clone(), BackupTier::Full)
-                .unwrap(),
+            sanitize_file(
+                "core.config",
+                "config.json",
+                config.clone(),
+                BackupTier::Full
+            )
+            .unwrap(),
             config
         );
         assert_eq!(
-            sanitize_file("workspace.api", ".api-client/a.json", api.clone(), BackupTier::Full)
-                .unwrap(),
+            sanitize_file(
+                "workspace.api",
+                ".api-client/a.json",
+                api.clone(),
+                BackupTier::Full
+            )
+            .unwrap(),
             api
         );
         assert_eq!(
@@ -507,12 +509,8 @@ mod tests {
         assert_eq!(request["params"][1]["value"], "2");
         assert_eq!(request["body"]["rows"][0]["value"], "");
         assert_eq!(request["body"]["rows"][1]["value"], "u");
-        assert_eq!(
-            request["url"],
-            "http://example.test/a?token=&page=2#frag"
-        );
-        let body: Value =
-            serde_json::from_str(request["body"]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(request["url"], "http://example.test/a?token=&page=2#frag");
+        let body: Value = serde_json::from_str(request["body"]["text"].as_str().unwrap()).unwrap();
         assert_eq!(body["token"], "");
         assert_eq!(body["nested"]["password"]["inner"], "");
         assert_eq!(body["nested"]["ok"], "keep");
@@ -520,7 +518,9 @@ mod tests {
         assert_eq!(request["responses"][0]["headers"][0]["value"], "");
         assert_eq!(request["responses"][0]["headers"][1]["value"], "keep");
         let example: Value = serde_json::from_str(
-            request["responses"][0]["examples"][0]["body"].as_str().unwrap(),
+            request["responses"][0]["examples"][0]["body"]
+                .as_str()
+                .unwrap(),
         )
         .unwrap();
         assert_eq!(example["access_token"], "");

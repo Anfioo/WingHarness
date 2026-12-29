@@ -58,11 +58,7 @@ pub async fn scan(
             exclusions,
             minimum_bytes,
             move |progress| {
-                crate::events::emit(
-                    &progress_app,
-                    crate::events::DUPLICATE_PROGRESS,
-                    progress,
-                );
+                crate::events::emit(&progress_app, crate::events::DUPLICATE_PROGRESS, progress);
             },
             move |batch| {
                 crate::events::emit(&group_app, crate::events::DUPLICATE_GROUPS, batch);

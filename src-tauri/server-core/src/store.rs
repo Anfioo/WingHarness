@@ -152,9 +152,15 @@ impl Store {
         let copied = self.copy_from_source(input, &writes)?;
         writes.extend(copied);
 
-        profile.has_private_key = writes.iter().any(|(field, _)| *field == vault_secrets::PRIVATE_KEY);
-        profile.has_password = writes.iter().any(|(field, _)| *field == vault_secrets::PASSWORD);
-        profile.has_passphrase = writes.iter().any(|(field, _)| *field == vault_secrets::PASSPHRASE);
+        profile.has_private_key = writes
+            .iter()
+            .any(|(field, _)| *field == vault_secrets::PRIVATE_KEY);
+        profile.has_password = writes
+            .iter()
+            .any(|(field, _)| *field == vault_secrets::PASSWORD);
+        profile.has_passphrase = writes
+            .iter()
+            .any(|(field, _)| *field == vault_secrets::PASSPHRASE);
         require_private_key(profile.auth_kind, profile.has_private_key)?;
 
         for (field, value) in &writes {
@@ -181,8 +187,14 @@ impl Store {
     ///
     /// `None` keeps a credential, an empty string clears it and a value replaces
     /// it. The new state is validated before anything is written.
-    pub(crate) fn update(&self, id: &str, input: &ServerProfileInput) -> ServerResult<ServerProfile> {
-        let existing = self.profile(id)?.ok_or_else(|| ServerError::not_found(id))?;
+    pub(crate) fn update(
+        &self,
+        id: &str,
+        input: &ServerProfileInput,
+    ) -> ServerResult<ServerProfile> {
+        let existing = self
+            .profile(id)?
+            .ok_or_else(|| ServerError::not_found(id))?;
         let owner = Owner {
             id,
             label: input.name.trim(),
@@ -353,7 +365,9 @@ impl Store {
     /// Write one credential into the vault and record its flag. An empty value
     /// clears the entry instead of storing a blank credential.
     pub(crate) fn set_secret(&self, id: &str, kind: SecretKind, value: &str) -> ServerResult<()> {
-        let profile = self.profile(id)?.ok_or_else(|| ServerError::not_found(id))?;
+        let profile = self
+            .profile(id)?
+            .ok_or_else(|| ServerError::not_found(id))?;
         let owner = Owner {
             id,
             label: &profile.name,
@@ -370,7 +384,9 @@ impl Store {
     }
 
     pub(crate) fn clear_secret(&self, id: &str, kind: SecretKind) -> ServerResult<()> {
-        let profile = self.profile(id)?.ok_or_else(|| ServerError::not_found(id))?;
+        let profile = self
+            .profile(id)?
+            .ok_or_else(|| ServerError::not_found(id))?;
         let owner = Owner {
             id,
             label: &profile.name,
@@ -569,7 +585,9 @@ impl ServersFile {
                         // and moves them into the vault.
                         file.profiles.push(normalize_profile(profile))
                     }
-                    Ok(_) => log::warn!("server_store_profile_invalid index={index} reason=empty-id"),
+                    Ok(_) => {
+                        log::warn!("server_store_profile_invalid index={index} reason=empty-id")
+                    }
                     Err(error) => {
                         log::warn!("server_store_profile_invalid index={index} error={error}")
                     }
@@ -607,10 +625,10 @@ fn normalize_profile(mut profile: ServerProfile) -> ServerProfile {
 /// the input, a copied profile or an earlier save.
 fn require_private_key(auth_kind: AuthKind, has_private_key: bool) -> ServerResult<()> {
     if auth_kind == AuthKind::PrivateKey && !has_private_key {
-        return Err(ServerError::internal(
-            "A private key is required for key authentication.",
-        )
-        .with_detail(serde_json::json!({ "code": "invalid-input" })));
+        return Err(
+            ServerError::internal("A private key is required for key authentication.")
+                .with_detail(serde_json::json!({ "code": "invalid-input" })),
+        );
     }
     Ok(())
 }
@@ -645,7 +663,10 @@ pub(crate) fn backup(path: &std::path::Path, file_name: &str) {
 /// Write any serialisable value to `path` through `<path>.tmp` + rename.
 ///
 /// Shared with `host_keys` so both files follow the same atomic-write rule.
-pub(crate) fn write_json_atomic<T: Serialize>(path: &std::path::Path, value: &T) -> std::io::Result<()> {
+pub(crate) fn write_json_atomic<T: Serialize>(
+    path: &std::path::Path,
+    value: &T,
+) -> std::io::Result<()> {
     let bytes = serde_json::to_vec_pretty(value)
         .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error))?;
     if let Some(parent) = path.parent() {
@@ -751,7 +772,10 @@ mod tests {
         assert!(snapshot.profiles.is_empty());
         assert_eq!(snapshot.prefs.max_concurrent_transfers, 3);
         assert!(!snapshot.prefs.show_hidden_local);
-        assert_eq!(snapshot.prefs.conflict_policy, crate::models::ConflictPolicy::Ask);
+        assert_eq!(
+            snapshot.prefs.conflict_policy,
+            crate::models::ConflictPolicy::Ask
+        );
         assert_eq!(snapshot.prefs.local_pane_path, None);
     }
 
@@ -819,7 +843,9 @@ mod tests {
             assert!(!updated.has_private_key);
             for field in vault_secrets::FIELDS {
                 assert!(
-                    vault_secrets::read(&created.id, field).expect("read").is_none(),
+                    vault_secrets::read(&created.id, field)
+                        .expect("read")
+                        .is_none(),
                     "{field} must be gone"
                 );
             }
@@ -982,7 +1008,9 @@ mod tests {
         );
 
         // Unknown ids are ignored, missing ones keep their order at the end.
-        store.reorder(&["missing".to_string(), second.id.clone()]).expect("reorder partial");
+        store
+            .reorder(&["missing".to_string(), second.id.clone()])
+            .expect("reorder partial");
         let ids: Vec<String> = store
             .profiles()
             .expect("list")
@@ -1042,7 +1070,10 @@ mod tests {
         assert_eq!(snapshot.profiles.len(), 1);
         assert_eq!(snapshot.profiles[0].id, "keep");
         assert!(snapshot.prefs.show_hidden_local);
-        assert_eq!(snapshot.prefs.max_concurrent_transfers, MAX_CONCURRENT_TRANSFERS);
+        assert_eq!(
+            snapshot.prefs.max_concurrent_transfers,
+            MAX_CONCURRENT_TRANSFERS
+        );
     }
 
     #[test]
@@ -1078,7 +1109,10 @@ mod tests {
         assert_eq!(saved.max_concurrent_transfers, 1);
 
         let loaded = store.prefs().expect("get prefs");
-        assert_eq!(loaded.conflict_policy, crate::models::ConflictPolicy::Overwrite);
+        assert_eq!(
+            loaded.conflict_policy,
+            crate::models::ConflictPolicy::Overwrite
+        );
         assert!(loaded.show_hidden_local);
     }
 }

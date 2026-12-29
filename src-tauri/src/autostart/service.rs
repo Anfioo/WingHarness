@@ -9,9 +9,7 @@ use std::collections::HashSet;
 use tauri::AppHandle;
 
 use crate::autostart::orchestrator::{self, RunTrigger};
-use crate::autostart::{
-    availability, dev_build, mail, models, registration, store, windows,
-};
+use crate::autostart::{availability, dev_build, mail, models, registration, store, windows};
 use crate::config::{self, autostart::AutostartConfig};
 
 /// The saved startup configuration.
@@ -82,9 +80,7 @@ pub async fn set(
 }
 
 /// Re-applies the saved intent to the system entries unconditionally.
-pub async fn repair(
-    app: &AppHandle,
-) -> Result<models::AutostartView, models::AutostartError> {
+pub async fn repair(app: &AppHandle) -> Result<models::AutostartView, models::AutostartError> {
     let config = get();
     registration::reconcile(app, &config).map_err(|error| models::AutostartError {
         code: models::AutostartErrorCode::Internal,
@@ -98,9 +94,7 @@ pub async fn repair(
 }
 
 /// Runs the module startup once, for the settings section's test button.
-pub async fn run_now(
-    app: &AppHandle,
-) -> Result<models::AutostartView, models::AutostartError> {
+pub async fn run_now(app: &AppHandle) -> Result<models::AutostartView, models::AutostartError> {
     let config = get();
     if !any_module_enabled(&config) {
         return Err(models::AutostartError {

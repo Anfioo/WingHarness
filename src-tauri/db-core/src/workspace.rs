@@ -41,7 +41,10 @@ struct WindowsFile {
 
 impl WindowsFile {
     fn empty() -> Self {
-        Self { version: VERSION, windows: Vec::new() }
+        Self {
+            version: VERSION,
+            windows: Vec::new(),
+        }
     }
 }
 
@@ -66,28 +69,34 @@ impl Workspace {
     pub fn queries(&self) -> DbResult<Vec<QueryFile>> {
         let directory = self.query_dir();
         std::fs::create_dir_all(&directory)?;
-        let entries = std::fs::read_dir(&directory)
-            .map_err(|error| DbError::internal(format!("cannot read the query directory: {error}")))?;
+        let entries = std::fs::read_dir(&directory).map_err(|error| {
+            DbError::internal(format!("cannot read the query directory: {error}"))
+        })?;
         let mut files = Vec::new();
         for entry in entries {
-            let entry = entry
-                .map_err(|error| DbError::internal(format!("cannot read the query directory: {error}")))?;
+            let entry = entry.map_err(|error| {
+                DbError::internal(format!("cannot read the query directory: {error}"))
+            })?;
             let path = entry.path();
             if path.extension().and_then(|extension| extension.to_str()) != Some("sql") {
                 continue;
             }
             let is_file = entry
                 .file_type()
-                .map_err(|error| DbError::internal(format!("cannot read the query directory: {error}")))?
+                .map_err(|error| {
+                    DbError::internal(format!("cannot read the query directory: {error}"))
+                })?
                 .is_file();
             if !is_file {
                 continue;
             }
             // A name the frontend cannot represent is not a file it can ask for.
-            let Ok(name) = entry.file_name().into_string() else { continue };
-            let metadata = entry
-                .metadata()
-                .map_err(|error| DbError::internal(format!("cannot read query file {name}: {error}")))?;
+            let Ok(name) = entry.file_name().into_string() else {
+                continue;
+            };
+            let metadata = entry.metadata().map_err(|error| {
+                DbError::internal(format!("cannot read query file {name}: {error}"))
+            })?;
             files.push(QueryFile {
                 name,
                 size: metadata.len(),
@@ -105,10 +114,12 @@ impl Workspace {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
                 Err(DbError::not_found(format!("query file not found: {name}")))
             }
-            Err(error) if error.kind() == std::io::ErrorKind::InvalidData => {
-                Err(DbError::not_found(format!("query file is not UTF-8 text: {name}")))
-            }
-            Err(error) => Err(DbError::internal(format!("cannot read query file {name}: {error}"))),
+            Err(error) if error.kind() == std::io::ErrorKind::InvalidData => Err(
+                DbError::not_found(format!("query file is not UTF-8 text: {name}")),
+            ),
+            Err(error) => Err(DbError::internal(format!(
+                "cannot read query file {name}: {error}"
+            ))),
         }
     }
 
@@ -127,14 +138,20 @@ impl Workspace {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
                 Err(DbError::not_found(format!("query file not found: {name}")))
             }
-            Err(error) => Err(DbError::internal(format!("cannot delete query file {name}: {error}"))),
+            Err(error) => Err(DbError::internal(format!(
+                "cannot delete query file {name}: {error}"
+            ))),
         }
     }
 
     /// The stored tabs of `source`, or `None` when the window never saved any.
     pub fn window_tabs(&self, source: &str) -> DbResult<Option<WindowTabs>> {
         let file = self.read_windows()?;
-        Ok(file.windows.into_iter().find(|window| window.source == source).map(sanitize_active))
+        Ok(file
+            .windows
+            .into_iter()
+            .find(|window| window.source == source)
+            .map(sanitize_active))
     }
 
     /// Replaces this source's entry and leaves every other source's entry as it
@@ -147,12 +164,17 @@ impl Workspace {
         let state = sanitize_active(state);
         let _guard = lock();
         let mut file = self.read_windows()?;
-        match file.windows.iter_mut().find(|window| window.source == source) {
+        match file
+            .windows
+            .iter_mut()
+            .find(|window| window.source == source)
+        {
             Some(window) => *window = state,
             None => file.windows.push(state),
         }
         file.version = VERSION;
-        let bytes = serde_json::to_vec(&file).map_err(|error| DbError::internal(error.to_string()))?;
+        let bytes =
+            serde_json::to_vec(&file).map_err(|error| DbError::internal(error.to_string()))?;
         write_atomic(&self.windows_path(), &bytes)
     }
 
@@ -171,13 +193,21 @@ impl Workspace {
                     DbSettings::default()
                 }
                 Err(_) => {
-                    log::warn!("db workspace: {} is not valid JSON; resetting", label(&path));
+                    log::warn!(
+                        "db workspace: {} is not valid JSON; resetting",
+                        label(&path)
+                    );
                     backup(&path);
                     DbSettings::default()
                 }
             },
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => DbSettings::default(),
-            Err(error) => return Err(DbError::internal(format!("cannot read {}: {error}", label(&path)))),
+            Err(error) => {
+                return Err(DbError::internal(format!(
+                    "cannot read {}: {error}",
+                    label(&path)
+                )))
+            }
         };
         Ok(clamp(settings))
     }
@@ -195,8 +225,12 @@ impl Workspace {
                 settings.table_page_size
             )));
         }
-        let stored = DbSettings { version: VERSION, ..settings };
-        let bytes = serde_json::to_vec(&stored).map_err(|error| DbError::internal(error.to_string()))?;
+        let stored = DbSettings {
+            version: VERSION,
+            ..settings
+        };
+        let bytes =
+            serde_json::to_vec(&stored).map_err(|error| DbError::internal(error.to_string()))?;
         write_atomic(&self.settings_path(), &bytes)
     }
 
@@ -217,8 +251,15 @@ impl Workspace {
         let path = self.windows_path();
         let bytes = match std::fs::read(&path) {
             Ok(bytes) => bytes,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(WindowsFile::empty()),
-            Err(error) => return Err(DbError::internal(format!("cannot read {}: {error}", label(&path)))),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                return Ok(WindowsFile::empty())
+            }
+            Err(error) => {
+                return Err(DbError::internal(format!(
+                    "cannot read {}: {error}",
+                    label(&path)
+                )))
+            }
         };
         match serde_json::from_slice::<WindowsFile>(&bytes) {
             Ok(file) if file.version == VERSION => Ok(file),
@@ -232,7 +273,10 @@ impl Workspace {
                 Ok(WindowsFile::empty())
             }
             Err(_) => {
-                log::warn!("db workspace: {} is not valid JSON; resetting", label(&path));
+                log::warn!(
+                    "db workspace: {} is not valid JSON; resetting",
+                    label(&path)
+                );
                 backup(&path);
                 Ok(WindowsFile::empty())
             }
@@ -249,7 +293,10 @@ fn validate_name(name: &str) -> DbResult<()> {
     if !name.ends_with(".sql") || name == "." || name == ".." {
         return Err(bad());
     }
-    if name.chars().any(|c| c == '/' || c == '\\' || c.is_control()) {
+    if name
+        .chars()
+        .any(|c| c == '/' || c == '\\' || c.is_control())
+    {
         return Err(bad());
     }
     Ok(())
@@ -275,7 +322,11 @@ fn normalize(path: &Path) -> PathBuf {
 fn tab_key(tab: &TabRecord) -> String {
     match tab {
         TabRecord::Query { file } => format!("query:{file}"),
-        TabRecord::Table { target, schema, table } => format!("table:{target}\u{0}{schema}\u{0}{table}"),
+        TabRecord::Table {
+            target,
+            schema,
+            table,
+        } => format!("table:{target}\u{0}{schema}\u{0}{table}"),
     }
 }
 
@@ -340,7 +391,10 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> DbResult<()> {
 }
 
 fn temporary_path(path: &Path) -> PathBuf {
-    let mut name = path.file_name().map(|name| name.to_os_string()).unwrap_or_default();
+    let mut name = path
+        .file_name()
+        .map(|name| name.to_os_string())
+        .unwrap_or_default();
     name.push(".tmp");
     path.with_file_name(name)
 }
@@ -352,7 +406,10 @@ fn backup(path: &Path) {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|elapsed| elapsed.as_secs())
         .unwrap_or(0);
-    let mut name = path.file_name().map(|name| name.to_os_string()).unwrap_or_default();
+    let mut name = path
+        .file_name()
+        .map(|name| name.to_os_string())
+        .unwrap_or_default();
     name.push(format!(".bak-{seconds}"));
     if let Err(error) = std::fs::rename(path, path.with_file_name(name)) {
         log::warn!("db workspace: cannot back up {}: {error}", label(path));
@@ -361,7 +418,9 @@ fn backup(path: &Path) {
 
 /// Errors carry the file name only, never file contents.
 fn label(path: &Path) -> String {
-    path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default()
+    path.file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default()
 }
 
 fn lock() -> std::sync::MutexGuard<'static, ()> {
@@ -385,7 +444,10 @@ mod tests {
                 .duration_since(std::time::UNIX_EPOCH)
                 .map(|elapsed| elapsed.as_nanos())
                 .unwrap_or(0);
-            let root = std::env::temp_dir().join(format!("wingharness-workspace-{test}-{}-{nanos}", std::process::id()));
+            let root = std::env::temp_dir().join(format!(
+                "wingharness-workspace-{test}-{}-{nanos}",
+                std::process::id()
+            ));
             std::fs::create_dir_all(&root).unwrap();
             Self { root }
         }
@@ -421,11 +483,17 @@ mod tests {
     }
 
     fn query(name: &str) -> TabRecord {
-        TabRecord::Query { file: name.to_owned() }
+        TabRecord::Query {
+            file: name.to_owned(),
+        }
     }
 
     fn table(target: &str, schema: &str, table: &str) -> TabRecord {
-        TabRecord::Table { target: target.into(), schema: schema.into(), table: table.into() }
+        TabRecord::Table {
+            target: target.into(),
+            schema: schema.into(),
+            table: table.into(),
+        }
     }
 
     #[test]
@@ -445,14 +513,26 @@ mod tests {
         workspace.write_query("local 2.sql", "SELECT 2").unwrap();
 
         let files = workspace.queries().unwrap();
-        assert_eq!(files.iter().map(|file| file.name.as_str()).collect::<Vec<_>>(), ["local 1.sql", "local 2.sql"]);
+        assert_eq!(
+            files
+                .iter()
+                .map(|file| file.name.as_str())
+                .collect::<Vec<_>>(),
+            ["local 1.sql", "local 2.sql"]
+        );
         assert_eq!(files[0].size, "SELECT 1".len() as u64);
         assert_eq!(workspace.read_query("local 1.sql").unwrap(), "SELECT 1");
 
         workspace.delete_query("local 1.sql").unwrap();
         assert_eq!(workspace.queries().unwrap().len(), 1);
-        assert_eq!(workspace.read_query("local 1.sql").unwrap_err().code, crate::error::DbErrorCode::NotFound);
-        assert_eq!(workspace.delete_query("local 1.sql").unwrap_err().code, crate::error::DbErrorCode::NotFound);
+        assert_eq!(
+            workspace.read_query("local 1.sql").unwrap_err().code,
+            crate::error::DbErrorCode::NotFound
+        );
+        assert_eq!(
+            workspace.delete_query("local 1.sql").unwrap_err().code,
+            crate::error::DbErrorCode::NotFound
+        );
     }
 
     #[test]
@@ -465,7 +545,13 @@ mod tests {
         std::fs::create_dir(directory.join("nested.sql")).unwrap();
 
         let files = workspace.queries().unwrap();
-        assert_eq!(files.iter().map(|file| file.name.as_str()).collect::<Vec<_>>(), ["keep.sql"]);
+        assert_eq!(
+            files
+                .iter()
+                .map(|file| file.name.as_str())
+                .collect::<Vec<_>>(),
+            ["keep.sql"]
+        );
         let leftovers: Vec<_> = std::fs::read_dir(&directory)
             .unwrap()
             .flatten()
@@ -483,21 +569,33 @@ mod tests {
         assert_eq!(workspace.window_tabs("s").unwrap(), None);
         assert_eq!(sandbox.backups().len(), 1);
         // The next save replaces the damaged content instead of appending to it.
-        workspace.save_window_tabs(WindowTabs { source: "s".into(), tabs: vec![query("a.sql")], active: None }).unwrap();
+        workspace
+            .save_window_tabs(WindowTabs {
+                source: "s".into(),
+                tabs: vec![query("a.sql")],
+                active: None,
+            })
+            .unwrap();
         assert_eq!(workspace.window_tabs("s").unwrap().unwrap().tabs.len(), 1);
     }
 
     #[test]
     fn an_unknown_version_is_backed_up_and_reset() {
         let sandbox = Sandbox::new("version");
-        sandbox.write_windows(r#"{"version":99,"windows":[{"source":"s","tabs":[{"kind":"query","file":"a.sql"}]}]}"#);
+        sandbox.write_windows(
+            r#"{"version":99,"windows":[{"source":"s","tabs":[{"kind":"query","file":"a.sql"}]}]}"#,
+        );
         let workspace = sandbox.workspace();
         assert_eq!(workspace.window_tabs("s").unwrap(), None);
         assert_eq!(sandbox.backups().len(), 1);
 
         let path = workspace.settings_path();
         std::fs::create_dir_all(&workspace.data_dir).unwrap();
-        std::fs::write(&path, r#"{"version":99,"consoleRows":200,"tablePageSize":200}"#).unwrap();
+        std::fs::write(
+            &path,
+            r#"{"version":99,"consoleRows":200,"tablePageSize":200}"#,
+        )
+        .unwrap();
         assert_eq!(workspace.settings().unwrap(), DbSettings::default());
         let mut names: Vec<_> = std::fs::read_dir(&workspace.data_dir)
             .unwrap()
@@ -530,12 +628,26 @@ mod tests {
         for name in rejected {
             let error = workspace.write_query(name, "SELECT 1").unwrap_err();
             assert_eq!(error.code, crate::error::DbErrorCode::Invalid, "{name:?}");
-            assert_eq!(workspace.read_query(name).unwrap_err().code, crate::error::DbErrorCode::Invalid, "{name:?}");
-            assert_eq!(workspace.delete_query(name).unwrap_err().code, crate::error::DbErrorCode::Invalid, "{name:?}");
+            assert_eq!(
+                workspace.read_query(name).unwrap_err().code,
+                crate::error::DbErrorCode::Invalid,
+                "{name:?}"
+            );
+            assert_eq!(
+                workspace.delete_query(name).unwrap_err().code,
+                crate::error::DbErrorCode::Invalid,
+                "{name:?}"
+            );
         }
         let too_long = "a".repeat(117) + ".sql";
         assert_eq!(too_long.chars().count(), 121);
-        assert_eq!(workspace.write_query(&too_long, "SELECT 1").unwrap_err().code, crate::error::DbErrorCode::Invalid);
+        assert_eq!(
+            workspace
+                .write_query(&too_long, "SELECT 1")
+                .unwrap_err()
+                .code,
+            crate::error::DbErrorCode::Invalid
+        );
         // Exactly 120 characters still names a file.
         workspace.write_query(&longest, "SELECT 1").unwrap();
         assert_eq!(workspace.queries().unwrap().len(), 1);
@@ -546,7 +658,11 @@ mod tests {
         let sandbox = Sandbox::new("merge");
         let workspace = sandbox.workspace();
         workspace
-            .save_window_tabs(WindowTabs { source: "a".into(), tabs: vec![query("a.sql")], active: Some("query:a.sql".into()) })
+            .save_window_tabs(WindowTabs {
+                source: "a".into(),
+                tabs: vec![query("a.sql")],
+                active: Some("query:a.sql".into()),
+            })
             .unwrap();
         workspace
             .save_window_tabs(WindowTabs {
@@ -560,14 +676,27 @@ mod tests {
         assert_eq!(first.tabs, vec![query("a.sql")]);
         assert_eq!(first.active.as_deref(), Some("query:a.sql"));
         let second = workspace.window_tabs("b").unwrap().unwrap();
-        assert_eq!(second.active.as_deref(), Some(format!("table:b\u{0}main\u{0}t")).as_deref());
+        assert_eq!(
+            second.active.as_deref(),
+            Some(format!("table:b\u{0}main\u{0}t")).as_deref()
+        );
 
         // Saving again replaces the same entry rather than adding a second one.
         workspace
-            .save_window_tabs(WindowTabs { source: "a".into(), tabs: vec![query("new.sql")], active: None })
+            .save_window_tabs(WindowTabs {
+                source: "a".into(),
+                tabs: vec![query("new.sql")],
+                active: None,
+            })
             .unwrap();
-        assert_eq!(workspace.window_tabs("a").unwrap().unwrap().tabs, vec![query("new.sql")]);
-        assert_eq!(workspace.window_tabs("b").unwrap().unwrap().tabs, vec![table("b", "main", "t")]);
+        assert_eq!(
+            workspace.window_tabs("a").unwrap().unwrap().tabs,
+            vec![query("new.sql")]
+        );
+        assert_eq!(
+            workspace.window_tabs("b").unwrap().unwrap().tabs,
+            vec![table("b", "main", "t")]
+        );
         assert_eq!(workspace.window_tabs("c").unwrap(), None);
     }
 
@@ -585,12 +714,23 @@ mod tests {
 
         // A key of the wrong shape is dropped as well, on read and on write.
         workspace
-            .save_window_tabs(WindowTabs { source: "b".into(), tabs: vec![query("b.sql")], active: Some("b.sql".into()) })
+            .save_window_tabs(WindowTabs {
+                source: "b".into(),
+                tabs: vec![query("b.sql")],
+                active: Some("b.sql".into()),
+            })
             .unwrap();
         assert_eq!(workspace.window_tabs("b").unwrap().unwrap().active, None);
         assert!(state.active.is_some(), "the caller's value is not mutated");
-        let sourceless = WindowTabs { source: String::new(), tabs: Vec::new(), active: None };
-        assert_eq!(workspace.save_window_tabs(sourceless).unwrap_err().code, crate::error::DbErrorCode::Invalid);
+        let sourceless = WindowTabs {
+            source: String::new(),
+            tabs: Vec::new(),
+            active: None,
+        };
+        assert_eq!(
+            workspace.save_window_tabs(sourceless).unwrap_err().code,
+            crate::error::DbErrorCode::Invalid
+        );
     }
 
     #[test]
@@ -598,31 +738,77 @@ mod tests {
         let sandbox = Sandbox::new("settings");
         let workspace = sandbox.workspace();
         let out_of_range = [
-            DbSettings { console_rows: 99, ..Default::default() },
-            DbSettings { console_rows: 50_001, ..Default::default() },
-            DbSettings { table_page_size: 5001, ..Default::default() },
-            DbSettings { table_page_size: 99, ..Default::default() },
+            DbSettings {
+                console_rows: 99,
+                ..Default::default()
+            },
+            DbSettings {
+                console_rows: 50_001,
+                ..Default::default()
+            },
+            DbSettings {
+                table_page_size: 5001,
+                ..Default::default()
+            },
+            DbSettings {
+                table_page_size: 99,
+                ..Default::default()
+            },
         ];
         for settings in out_of_range {
-            assert_eq!(workspace.save_settings(settings).unwrap_err().code, crate::error::DbErrorCode::Invalid);
+            assert_eq!(
+                workspace.save_settings(settings).unwrap_err().code,
+                crate::error::DbErrorCode::Invalid
+            );
         }
         // The failing writes left nothing behind.
         assert_eq!(workspace.settings().unwrap(), DbSettings::default());
 
-        let versionless = DbSettings { version: 7, console_rows: 100, table_page_size: 100 };
+        let versionless = DbSettings {
+            version: 7,
+            console_rows: 100,
+            table_page_size: 100,
+        };
         workspace.save_settings(versionless).unwrap();
         let text = std::fs::read_to_string(workspace.settings_path()).unwrap();
         assert!(text.contains("\"version\":1"), "{text}");
-        assert_eq!(workspace.settings().unwrap(), DbSettings { version: 1, console_rows: 100, table_page_size: 100 });
+        assert_eq!(
+            workspace.settings().unwrap(),
+            DbSettings {
+                version: 1,
+                console_rows: 100,
+                table_page_size: 100
+            }
+        );
 
         // A hand-edited file out of range falls back rather than failing.
-        std::fs::write(workspace.settings_path(), r#"{"version":1,"consoleRows":999999,"tablePageSize":100}"#).unwrap();
-        assert_eq!(workspace.settings().unwrap(), DbSettings { version: 1, console_rows: 500, table_page_size: 100 });
+        std::fs::write(
+            workspace.settings_path(),
+            r#"{"version":1,"consoleRows":999999,"tablePageSize":100}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            workspace.settings().unwrap(),
+            DbSettings {
+                version: 1,
+                console_rows: 500,
+                table_page_size: 100
+            }
+        );
 
         // The upper bounds are accepted and read back unchanged.
-        workspace.save_settings(DbSettings { version: 1, console_rows: 50_000, table_page_size: 5_000 }).unwrap();
+        workspace
+            .save_settings(DbSettings {
+                version: 1,
+                console_rows: 50_000,
+                table_page_size: 5_000,
+            })
+            .unwrap();
         let stored = workspace.settings().unwrap();
-        assert_eq!((stored.console_rows, stored.table_page_size), (50_000, 5_000));
+        assert_eq!(
+            (stored.console_rows, stored.table_page_size),
+            (50_000, 5_000)
+        );
     }
 
     #[test]
@@ -635,7 +821,10 @@ mod tests {
         std::fs::write(workspace.query_dir(), "occupied").unwrap();
 
         assert_eq!(workspace.queries().unwrap_err().code, DbErrorCode::Internal);
-        assert_eq!(workspace.write_query("a.sql", "SELECT 1").unwrap_err().code, DbErrorCode::Internal);
+        assert_eq!(
+            workspace.write_query("a.sql", "SELECT 1").unwrap_err().code,
+            DbErrorCode::Internal
+        );
     }
 
     /// Windows cannot make a directory read-only in the POSIX sense (the
@@ -649,7 +838,9 @@ mod tests {
         let sandbox = Sandbox::new("read-only");
         let workspace = sandbox.workspace();
         std::fs::create_dir_all(workspace.query_dir()).unwrap();
-        let mut permissions = std::fs::metadata(workspace.query_dir()).unwrap().permissions();
+        let mut permissions = std::fs::metadata(workspace.query_dir())
+            .unwrap()
+            .permissions();
         permissions.set_mode(0o555);
         std::fs::set_permissions(workspace.query_dir(), permissions).unwrap();
 
@@ -657,7 +848,9 @@ mod tests {
         assert_eq!(error.code, DbErrorCode::Internal);
 
         // Restore the write bit so the sandbox can remove its tree on drop.
-        let mut permissions = std::fs::metadata(workspace.query_dir()).unwrap().permissions();
+        let mut permissions = std::fs::metadata(workspace.query_dir())
+            .unwrap()
+            .permissions();
         permissions.set_mode(0o755);
         std::fs::set_permissions(workspace.query_dir(), permissions).unwrap();
     }

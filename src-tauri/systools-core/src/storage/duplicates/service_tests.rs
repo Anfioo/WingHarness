@@ -4,9 +4,9 @@ use super::super::candidates::{
 };
 use super::super::hash_cache;
 use super::*;
+use crate::platform::contracts::PlatformCancellation;
 use crate::shared::operation::OPERATION_CANCELLED_ERROR;
 use crate::storage::duplicates::session::DUPLICATE_RESULT_PAGE_SIZE;
-use crate::platform::contracts::PlatformCancellation;
 use std::{
     collections::{HashMap, HashSet},
     fs::{self, File},
@@ -1785,7 +1785,9 @@ fn duplicate_hash_scheduling_uses_one_worker_for_non_solid_state_media() {
     };
     let solid_state = duplicate_hash_worker_config_from_volumes(
         std::slice::from_ref(&root),
-        &[volume(crate::platform::contracts::ScanConcurrency::solid_state())],
+        &[volume(
+            crate::platform::contracts::ScanConcurrency::solid_state(),
+        )],
         8,
     );
     assert_eq!(solid_state.worker_count, 4);

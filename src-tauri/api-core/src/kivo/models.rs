@@ -101,13 +101,26 @@ pub struct MockServerConfig {
 }
 
 impl Default for MockServerConfig {
-    fn default() -> Self { Self { port: 0, routes: Vec::new() } }
+    fn default() -> Self {
+        Self {
+            port: 0,
+            routes: Vec::new(),
+        }
+    }
 }
 
-fn default_mock_method() -> String { "GET".to_string() }
-fn default_mock_path() -> String { "/".to_string() }
-fn default_mock_status() -> u16 { 200 }
-fn default_history_limit() -> u32 { 500 }
+fn default_mock_method() -> String {
+    "GET".to_string()
+}
+fn default_mock_path() -> String {
+    "/".to_string()
+}
+fn default_mock_status() -> u16 {
+    200
+}
+fn default_history_limit() -> u32 {
+    500
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -293,13 +306,25 @@ pub struct RequestHistoryEntry {
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct RequestRuntimeState {
-    #[serde(default = "default_active_editor_tab", skip_serializing_if = "is_default_active_editor_tab")]
+    #[serde(
+        default = "default_active_editor_tab",
+        skip_serializing_if = "is_default_active_editor_tab"
+    )]
     pub active_editor_tab: String,
-    #[serde(default = "default_active_response_tab", skip_serializing_if = "is_default_active_response_tab")]
+    #[serde(
+        default = "default_active_response_tab",
+        skip_serializing_if = "is_default_active_response_tab"
+    )]
     pub active_response_tab: String,
-    #[serde(default = "default_response_body_view", skip_serializing_if = "is_default_response_body_view")]
+    #[serde(
+        default = "default_response_body_view",
+        skip_serializing_if = "is_default_response_body_view"
+    )]
     pub response_body_view: String,
-    #[serde(default = "default_script_active_phase", skip_serializing_if = "is_default_script_active_phase")]
+    #[serde(
+        default = "default_script_active_phase",
+        skip_serializing_if = "is_default_script_active_phase"
+    )]
     pub script_active_phase: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub script_last_run_at: String,
@@ -483,7 +508,10 @@ pub struct RequestRecord {
     pub script_pre_request: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub script_after_response: String,
-    #[serde(default = "default_script_active_phase", skip_serializing_if = "is_default_script_active_phase")]
+    #[serde(
+        default = "default_script_active_phase",
+        skip_serializing_if = "is_default_script_active_phase"
+    )]
     pub script_active_phase: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub script_last_run_at: String,
@@ -499,11 +527,20 @@ pub struct RequestRecord {
     pub script_last_tests: Vec<ScriptTestRecord>,
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     pub script_last_vars: HashMap<String, Value>,
-    #[serde(default = "default_active_editor_tab", skip_serializing_if = "is_default_active_editor_tab")]
+    #[serde(
+        default = "default_active_editor_tab",
+        skip_serializing_if = "is_default_active_editor_tab"
+    )]
     pub active_editor_tab: String,
-    #[serde(default = "default_active_response_tab", skip_serializing_if = "is_default_active_response_tab")]
+    #[serde(
+        default = "default_active_response_tab",
+        skip_serializing_if = "is_default_active_response_tab"
+    )]
     pub active_response_tab: String,
-    #[serde(default = "default_response_body_view", skip_serializing_if = "is_default_response_body_view")]
+    #[serde(
+        default = "default_response_body_view",
+        skip_serializing_if = "is_default_response_body_view"
+    )]
     pub response_body_view: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_response: Option<SavedResponse>,
@@ -518,7 +555,11 @@ pub struct KeyValueRow {
     pub value: String,
     #[serde(default)]
     pub enabled: bool,
-    #[serde(default, rename = "fieldType", skip_serializing_if = "String::is_empty")]
+    #[serde(
+        default,
+        rename = "fieldType",
+        skip_serializing_if = "String::is_empty"
+    )]
     pub field_type: String,
     #[serde(default, rename = "filePath", skip_serializing_if = "String::is_empty")]
     pub file_path: String,
@@ -643,11 +684,23 @@ pub struct AuthRecord {
     pub password: String,
     #[serde(default, rename = "jwtToken", skip_serializing_if = "String::is_empty")]
     pub jwt_token: String,
-    #[serde(default, rename = "digestRealm", skip_serializing_if = "String::is_empty")]
+    #[serde(
+        default,
+        rename = "digestRealm",
+        skip_serializing_if = "String::is_empty"
+    )]
     pub digest_realm: String,
-    #[serde(default, rename = "digestNonce", skip_serializing_if = "String::is_empty")]
+    #[serde(
+        default,
+        rename = "digestNonce",
+        skip_serializing_if = "String::is_empty"
+    )]
     pub digest_nonce: String,
-    #[serde(default, rename = "digestQop", skip_serializing_if = "String::is_empty")]
+    #[serde(
+        default,
+        rename = "digestQop",
+        skip_serializing_if = "String::is_empty"
+    )]
     pub digest_qop: String,
     #[serde(
         default,
@@ -655,9 +708,17 @@ pub struct AuthRecord {
         skip_serializing_if = "String::is_empty"
     )]
     pub digest_algorithm: String,
-    #[serde(default, rename = "customScheme", skip_serializing_if = "String::is_empty")]
+    #[serde(
+        default,
+        rename = "customScheme",
+        skip_serializing_if = "String::is_empty"
+    )]
     pub custom_scheme: String,
-    #[serde(default, rename = "customValue", skip_serializing_if = "String::is_empty")]
+    #[serde(
+        default,
+        rename = "customValue",
+        skip_serializing_if = "String::is_empty"
+    )]
     pub custom_value: String,
     #[serde(
         default,
@@ -879,13 +940,18 @@ mod history_tests {
             "requestSnapshot": "enc:v1:encrypted-request",
             "responseSnapshot": {"status": 201, "body": "legacy snapshot"},
             "environment": {"id": "staging", "name": "Staging"}
-        })).unwrap();
+        }))
+        .unwrap();
         let mut state = default_state();
         state.request_history.push(entry);
-        let restored: PersistedAppState = serde_json::from_slice(&serde_json::to_vec(&state).unwrap()).unwrap();
+        let restored: PersistedAppState =
+            serde_json::from_slice(&serde_json::to_vec(&state).unwrap()).unwrap();
         let saved = &restored.request_history[0];
         assert!(saved.pinned);
-        assert_eq!(saved.request_snapshot.as_ref().unwrap(), "enc:v1:encrypted-request");
+        assert_eq!(
+            saved.request_snapshot.as_ref().unwrap(),
+            "enc:v1:encrypted-request"
+        );
         assert_eq!(saved.response_snapshot.as_ref().unwrap()["status"], 201);
         assert_eq!(saved.environment.as_ref().unwrap()["id"], "staging");
         let legacy: RequestHistoryEntry = serde_json::from_str(r#"{"id":"old"}"#).unwrap();

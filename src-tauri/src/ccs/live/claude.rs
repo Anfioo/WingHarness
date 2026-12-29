@@ -33,10 +33,7 @@ fn read_default_at(file: &Path) -> Result<Option<Provider>, String> {
     let value: Value = serde_json::from_str(&text)
         .map_err(|e| format!("Invalid JSON in {}: {e}", file.display()))?;
     if !value.is_object() {
-        return Err(format!(
-            "{} must contain a JSON object",
-            file.display()
-        ));
+        return Err(format!("{} must contain a JSON object", file.display()));
     }
     Ok(Some(provider(value)))
 }

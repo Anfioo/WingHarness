@@ -75,11 +75,7 @@ pub fn join(parent: &str, name: &str) -> ServerResult<String> {
 
 /// Whether `name` is one path segment: no separators, not empty, not `.`/`..`.
 pub fn is_segment(name: &str) -> bool {
-    !name.is_empty()
-        && name != "."
-        && name != ".."
-        && !name.contains('/')
-        && !name.contains('\0')
+    !name.is_empty() && name != "." && name != ".." && !name.contains('/') && !name.contains('\0')
 }
 
 /// `name (1).ext` — the name used when the conflict policy is `rename`.
@@ -103,8 +99,10 @@ pub fn collision_name(name: &str, index: u32) -> ServerResult<String> {
 pub fn sanitize_local_name(name: &str) -> String {
     let mut cleaned = String::with_capacity(name.len());
     for character in name.chars() {
-        let invalid = matches!(character, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*')
-            || (character as u32) < 0x20;
+        let invalid = matches!(
+            character,
+            '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*'
+        ) || (character as u32) < 0x20;
         cleaned.push(if invalid { '_' } else { character });
     }
 
@@ -199,19 +197,37 @@ mod tests {
 
     #[test]
     fn rejects_multi_segment_names() {
-        assert_eq!(join("/tmp", "").unwrap_err().code, ServerErrorCode::PathInvalid);
-        assert_eq!(join("/tmp", "a/b").unwrap_err().code, ServerErrorCode::PathInvalid);
-        assert_eq!(join("/tmp", "..").unwrap_err().code, ServerErrorCode::PathInvalid);
-        assert_eq!(join("/tmp", ".").unwrap_err().code, ServerErrorCode::PathInvalid);
+        assert_eq!(
+            join("/tmp", "").unwrap_err().code,
+            ServerErrorCode::PathInvalid
+        );
+        assert_eq!(
+            join("/tmp", "a/b").unwrap_err().code,
+            ServerErrorCode::PathInvalid
+        );
+        assert_eq!(
+            join("/tmp", "..").unwrap_err().code,
+            ServerErrorCode::PathInvalid
+        );
+        assert_eq!(
+            join("/tmp", ".").unwrap_err().code,
+            ServerErrorCode::PathInvalid
+        );
     }
 
     #[test]
     fn collision_names() {
         assert_eq!(collision_name("a.txt", 1).unwrap(), "a (1).txt");
-        assert_eq!(collision_name("archive.tar.gz", 2).unwrap(), "archive.tar (2).gz");
+        assert_eq!(
+            collision_name("archive.tar.gz", 2).unwrap(),
+            "archive.tar (2).gz"
+        );
         assert_eq!(collision_name("a", 1).unwrap(), "a (1)");
         assert_eq!(collision_name(".bashrc", 3).unwrap(), ".bashrc (3)");
-        assert_eq!(collision_name("", 1).unwrap_err().code, ServerErrorCode::PathInvalid);
+        assert_eq!(
+            collision_name("", 1).unwrap_err().code,
+            ServerErrorCode::PathInvalid
+        );
     }
 
     #[test]

@@ -22,7 +22,10 @@ fn snapshot_files(directory: &Path) -> Vec<PathBuf> {
         .unwrap()
         .filter_map(Result::ok)
         .map(|entry| entry.path())
-        .filter(|path| path.file_name().is_some_and(|name| name.to_string_lossy().starts_with("status-")))
+        .filter(|path| {
+            path.file_name()
+                .is_some_and(|name| name.to_string_lossy().starts_with("status-"))
+        })
         .collect();
     files.sort();
     files
@@ -43,7 +46,10 @@ fn snapshot_round_trips_and_rejects_a_version_bump() {
     assert_eq!(files.len(), 1);
     let raw = std::fs::read_to_string(&files[0]).unwrap();
     let mut value: serde_json::Value = serde_json::from_str(&raw).unwrap();
-    assert!(value.get("version").is_some(), "snapshot has no version field: {raw}");
+    assert!(
+        value.get("version").is_some(),
+        "snapshot has no version field: {raw}"
+    );
     value["version"] = serde_json::json!(999);
     std::fs::write(&files[0], serde_json::to_vec(&value).unwrap()).unwrap();
     assert!(!snapshot_read(cache.path(), &root));

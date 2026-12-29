@@ -302,15 +302,19 @@ pub fn save(input: BrowserCredentialInput) -> Result<BrowserCredentialView, Stri
                 None => engine::secret(VaultModule::Browser, &previous.owner_id, &previous.field)
                     .map_err(vault_failure)?
                     .map(|stored| stored.as_str().to_string())
-                    .ok_or_else(|| {
-                        error("not-found", "The saved password could not be read.")
-                    })?,
+                    .ok_or_else(|| error("not-found", "The saved password could not be read."))?,
             };
             (value, Some(previous))
         }
     };
 
-    let entry = set_input(&origin, &field, &label, stored_username.as_deref(), password);
+    let entry = set_input(
+        &origin,
+        &field,
+        &label,
+        stored_username.as_deref(),
+        password,
+    );
     engine::set_secret(entry).map_err(vault_failure)?;
 
     if let Some(previous) = previous {
@@ -633,8 +637,7 @@ struct ImportPlan {
 /// inside the file (first one wins), then an account the vault already has
 /// (which is never overwritten).
 fn plan_import(parsed: &ParsedCsv, existing: &HashSet<(String, String)>) -> ImportPlan {
-    let (columns, skip) =
-        header_of(&parsed.rows).unwrap_or_else(|| (Columns::positional(), 0));
+    let (columns, skip) = header_of(&parsed.rows).unwrap_or_else(|| (Columns::positional(), 0));
     let mut report = CsvImportReport {
         truncated: parsed.truncated,
         ..Default::default()
@@ -713,8 +716,7 @@ fn read_csv(path: &Path) -> Result<String, String> {
 
     let bytes = std::fs::read(path)
         .map_err(|_| error("invalid-input", "The CSV file could not be read."))?;
-    String::from_utf8(bytes)
-        .map_err(|_| error("invalid-input", "The CSV file is not valid UTF-8."))
+    String::from_utf8(bytes).map_err(|_| error("invalid-input", "The CSV file is not valid UTF-8."))
 }
 
 /// Imports accounts from a CSV export, without overwriting existing entries.
@@ -726,9 +728,7 @@ pub fn import_csv(path: &Path) -> Result<CsvImportReport, String> {
 ///
 /// The whole batch is one `set_many` call, so a failure leaves the vault as it
 /// was. The origins are deduplicated and sorted for the change event.
-pub fn import_csv_with_origins(
-    path: &Path,
-) -> Result<(CsvImportReport, Vec<String>), String> {
+pub fn import_csv_with_origins(path: &Path) -> Result<(CsvImportReport, Vec<String>), String> {
     let text = read_csv(path)?;
     let parsed = parse_csv(&text);
 
@@ -834,7 +834,11 @@ mod tests {
     #[test]
     fn entry_id_matches_the_module_owner_and_field() {
         assert_eq!(
-            entry_id(VaultModule::Browser, "https://example.com", &field_for("alice")),
+            entry_id(
+                VaultModule::Browser,
+                "https://example.com",
+                &field_for("alice")
+            ),
             "browser:https://example.com:password:alice"
         );
     }
@@ -886,11 +890,9 @@ mod tests {
 
     #[test]
     fn same_origin_is_accepted() {
-        assert!(ensure_same_origin(
-            "https://example.com/login?next=1",
-            "https://example.com"
-        )
-        .is_ok());
+        assert!(
+            ensure_same_origin("https://example.com/login?next=1", "https://example.com").is_ok()
+        );
         assert!(ensure_same_origin("http://localhost:3000/a", "http://localhost:3000").is_ok());
     }
 
@@ -963,7 +965,10 @@ mod tests {
 
     #[test]
     fn csv_keeps_commas_inside_quotes() {
-        let plan = plan_for("url,username,password\nhttps://a.com,\"alice,smith\",\"p,w\"\n", &[]);
+        let plan = plan_for(
+            "url,username,password\nhttps://a.com,\"alice,smith\",\"p,w\"\n",
+            &[],
+        );
         assert_eq!(plan.rows[0].field, "password:alice,smith");
         assert_eq!(plan.rows[0].password, "p,w");
     }

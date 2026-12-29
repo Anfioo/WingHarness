@@ -57,12 +57,10 @@ where
     F: FnOnce() -> ServerResult<T> + Send + 'static,
     T: Send + 'static,
 {
-    tokio::task::spawn_blocking(work)
-        .await
-        .map_err(|error| {
-            log::warn!("server_secret_task_failed error={error}");
-            ServerError::internal("The credential store is unavailable.")
-        })?
+    tokio::task::spawn_blocking(work).await.map_err(|error| {
+        log::warn!("server_secret_task_failed error={error}");
+        ServerError::internal("The credential store is unavailable.")
+    })?
 }
 
 /// Keychain failures carry the operation and the platform message only — the

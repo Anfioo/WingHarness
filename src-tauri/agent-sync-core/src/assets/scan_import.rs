@@ -17,8 +17,7 @@ use walkdir::WalkDir;
 
 use crate::assets::{
     AgentSyncError, AgentSyncErrorCode, AssetFile, AssetKind, AssetMeta, GlobalSourceRef, Result,
-    ScanImportOutcome, ScanIndexAsset, ScanIndexStatus, meta, repo, scan, scan_index,
-    tree,
+    ScanImportOutcome, ScanIndexAsset, ScanIndexStatus, meta, repo, scan, scan_index, tree,
 };
 
 /// Deep enough for the discovery tree; mirrors the scan's bound.

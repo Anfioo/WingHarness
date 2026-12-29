@@ -286,7 +286,10 @@ pub async fn start(app: AppHandle, mode: Mode) -> Result<Status, String> {
         }
     };
     if switching {
-        end(&app, "codeg-server stopped: the page now runs the other mode");
+        end(
+            &app,
+            "codeg-server stopped: the page now runs the other mode",
+        );
     }
 
     let generation = {

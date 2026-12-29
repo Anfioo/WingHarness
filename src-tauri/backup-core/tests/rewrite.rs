@@ -147,11 +147,7 @@ impl Fixture {
         }
     }
 
-    fn plan(
-        &self,
-        ids: &[&str],
-        old_projects: Option<&Projects>,
-    ) -> rewrite::RewritePlan {
+    fn plan(&self, ids: &[&str], old_projects: Option<&Projects>) -> rewrite::RewritePlan {
         let manifest = self.manifest(ids);
         let applied: Vec<String> = ids.iter().map(|id| (*id).to_string()).collect();
         rewrite::plan(&manifest, &self.paths, &applied, old_projects)
@@ -210,7 +206,10 @@ fn config_resets_codeg_clears_ccs_and_handles_the_proxy() {
         "D:\\codeg\\src-tauri\\target\\debug\\codeg-server.exe"
     );
     assert_eq!(text(&value, "/codeg/dataDir"), "");
-    assert_eq!(value.pointer("/codeg/port").and_then(Value::as_u64), Some(9999));
+    assert_eq!(
+        value.pointer("/codeg/port").and_then(Value::as_u64),
+        Some(9999)
+    );
     assert_eq!(value.pointer("/ccs/configDirs"), Some(&json!({})));
     assert_eq!(
         value.pointer("/ccs/visibleApps"),
@@ -266,7 +265,10 @@ fn projects_drop_missing_roots_dedupe_and_fall_back() {
     assert_eq!(recent.len(), 2);
     assert_eq!(text(&recent[0], "/path"), fixture.new_path("proj-a"));
     assert_eq!(text(&recent[0], "/name"), "A");
-    assert_eq!(recent[0].pointer("/openedAt").and_then(Value::as_u64), Some(10));
+    assert_eq!(
+        recent[0].pointer("/openedAt").and_then(Value::as_u64),
+        Some(10)
+    );
     assert_eq!(text(&recent[1], "/path"), fixture.new_path("proj-b"));
     assert_eq!(text(&value, "/active"), fixture.new_path("proj-a"));
 }
@@ -311,8 +313,7 @@ fn database_project_folders_are_recomputed() {
     assert!(!projects_dir.join(&old_folder).exists());
     // The folder of a project whose root did not come along is left in place.
     assert!(projects_dir.join(&gone_folder).is_dir());
-    let gone_new_folder =
-        rewrite::json::project_folder(&fixture.new_path("gone/app"));
+    let gone_new_folder = rewrite::json::project_folder(&fixture.new_path("gone/app"));
     assert!(!projects_dir.join(gone_new_folder).exists());
     assert!(plan
         .notes
@@ -400,7 +401,10 @@ fn git_stores_keep_their_zustand_envelope_and_filter_paths() {
     fixture.run(&["workspace.git"], None);
 
     let settings = fixture.read(".git-repo/git-settings.json");
-    assert_eq!(settings.pointer("/version").and_then(Value::as_u64), Some(0));
+    assert_eq!(
+        settings.pointer("/version").and_then(Value::as_u64),
+        Some(0)
+    );
     assert!(settings.pointer("/state").is_some());
     assert_eq!(
         text(&settings, "/state/worktreeRoot"),
@@ -447,15 +451,24 @@ fn git_stores_keep_their_zustand_envelope_and_filter_paths() {
     assert_eq!(text(&prefs, "/state/cloneRoot"), fixture.new_path("repo-a"));
 
     let identity = fixture.read(".git-repo/git-identity.json");
-    assert_eq!(text(&identity, "/state/sshKeyPath"), fixture.new_path("key"));
+    assert_eq!(
+        text(&identity, "/state/sshKeyPath"),
+        fixture.new_path("key")
+    );
 
     let drafts = fixture.read(".git-repo/git-commit-drafts.json");
     let drafts = drafts
         .pointer("/state/drafts")
         .and_then(Value::as_object)
         .expect("drafts");
-    assert_eq!(drafts.get(&fixture.new_path("repo-a")), Some(&json!("message")));
-    assert_eq!(drafts.get(&fixture.new_path("missing")), Some(&json!("orphan")));
+    assert_eq!(
+        drafts.get(&fixture.new_path("repo-a")),
+        Some(&json!("message"))
+    );
+    assert_eq!(
+        drafts.get(&fixture.new_path("missing")),
+        Some(&json!("orphan"))
+    );
 
     let recent = fixture.read(".git-repo/recent-repositories.json");
     let recent = recent.as_array().expect("recent list");
@@ -527,7 +540,10 @@ fn svn_paths_are_cleared_or_rewritten_and_orphans_survive() {
 
     let recent = fixture.read(".svn-workspace/recent-workspaces.json");
     assert_eq!(text(&recent[0], "/path"), fixture.new_path("wc"));
-    assert_eq!(recent[0].pointer("/revision").and_then(Value::as_u64), Some(5));
+    assert_eq!(
+        recent[0].pointer("/revision").and_then(Value::as_u64),
+        Some(5)
+    );
 
     let stashes = fixture.read(".svn-workspace/svn-stashes.json");
     let entries = stashes
@@ -603,7 +619,10 @@ fn markdown_and_mise_drop_missing_entries() {
         .expect("tabs");
     assert_eq!(tabs.len(), 1);
     assert_eq!(text(&tabs[0], "/path"), fixture.new_path("docs/doc.md"));
-    assert_eq!(text(&session, "/activePath"), fixture.new_path("docs/doc.md"));
+    assert_eq!(
+        text(&session, "/activePath"),
+        fixture.new_path("docs/doc.md")
+    );
 
     let scan = fixture.read("mise/scan_dirs.json");
     let directories = scan
@@ -858,7 +877,6 @@ fn a_missing_file_is_left_out_instead_of_failing_the_plan() {
     assert!(!fixture.data.join("projects.json").exists());
 }
 
-
 #[test]
 fn archive_settings_rewrite_tool_and_extract_directory() {
     let fixture = Fixture::new(BackupTier::Standard);
@@ -879,12 +897,18 @@ fn archive_settings_rewrite_tool_and_extract_directory() {
 
     let plan = fixture.run(&["core.archive"], None);
     let value = fixture.read("archive/settings.json");
-    assert_eq!(text(&value, "/toolPath"), fixture.new_data_path("bin/7z.exe"));
+    assert_eq!(
+        text(&value, "/toolPath"),
+        fixture.new_data_path("bin/7z.exe")
+    );
     assert_eq!(text(&value, "/extractToDirectory"), fixture.new_path("out"));
     assert_eq!(value.pointer("/integrationEnabled"), Some(&json!(true)));
     assert_eq!(text(&value, "/custom"), "keep");
     assert_eq!(text(&value, "/doubleClickMode"), "extract-sibling");
-    assert!(plan.actions.iter().any(|action| action.kind == "archive-settings"));
+    assert!(plan
+        .actions
+        .iter()
+        .any(|action| action.kind == "archive-settings"));
 
     let missing = Fixture::new(BackupTier::Standard);
     missing.write_json(
@@ -931,7 +955,10 @@ fn browser_apps_rewrite_paths_and_clear_missing_workdirs() {
             ]
         }),
     );
-    fixture.write_raw("browser/links.json", b"{\"links\":[{\"url\":\"https://example.com\"}]}");
+    fixture.write_raw(
+        "browser/links.json",
+        b"{\"links\":[{\"url\":\"https://example.com\"}]}",
+    );
 
     let plan = fixture.run(&["core.browser"], None);
     let value = fixture.read("browser/apps.json");
@@ -945,8 +972,14 @@ fn browser_apps_rewrite_paths_and_clear_missing_workdirs() {
         fixture.new_path("apps/gone.exe")
     );
     assert_eq!(value.pointer("/apps/1/workdir"), Some(&Value::Null));
-    assert_eq!(fixture.read_text("browser/links.json"), "{\"links\":[{\"url\":\"https://example.com\"}]}");
-    assert!(plan.actions.iter().any(|action| action.kind == "browser-apps"));
+    assert_eq!(
+        fixture.read_text("browser/links.json"),
+        "{\"links\":[{\"url\":\"https://example.com\"}]}"
+    );
+    assert!(plan
+        .actions
+        .iter()
+        .any(|action| action.kind == "browser-apps"));
 }
 
 #[test]
@@ -987,7 +1020,10 @@ fn git_ai_rewrites_cli_paths_and_drops_missing_agents() {
         .and_then(Value::as_array)
         .expect("cliAgents");
     assert_eq!(agents.len(), 1);
-    assert_eq!(text(&agents[0], "/path"), fixture.new_path("bin/claude.exe"));
+    assert_eq!(
+        text(&agents[0], "/path"),
+        fixture.new_path("bin/claude.exe")
+    );
     assert!(plan.actions.iter().any(|action| action.kind == "git-ai"));
 
     let missing = Fixture::new(BackupTier::Standard);
@@ -1034,7 +1070,10 @@ fn database_sources_toml_rewrites_files_and_follows_folder_renames() {
         &format!("db/projects/{old_folder}/data-sources.toml"),
         project_toml.as_bytes(),
     );
-    fixture.write_raw("db/projects/broken/data-sources.toml", b"[[data-source]\nbroken");
+    fixture.write_raw(
+        "db/projects/broken/data-sources.toml",
+        b"[[data-source]\nbroken",
+    );
 
     let projects = Projects {
         active: old_root.clone(),
@@ -1056,13 +1095,22 @@ fn database_sources_toml_rewrites_files_and_follows_folder_renames() {
         .expect("first data source");
     let expected_file = fixture.new_data_path("sqlite/app.db");
     let expected_ca = fixture.new_path("certs/ca.pem");
-    assert_eq!(table.get("file").and_then(toml::Value::as_str), Some(expected_file.as_str()));
+    assert_eq!(
+        table.get("file").and_then(toml::Value::as_str),
+        Some(expected_file.as_str())
+    );
     assert_eq!(
         table.get("sslCaFile").and_then(toml::Value::as_str),
         Some(expected_ca.as_str())
     );
-    assert_eq!(table.get("sslCertFile").and_then(toml::Value::as_str), Some(""));
-    assert_eq!(table.get("sslKeyFile").and_then(toml::Value::as_str), Some(""));
+    assert_eq!(
+        table.get("sslCertFile").and_then(toml::Value::as_str),
+        Some("")
+    );
+    assert_eq!(
+        table.get("sslKeyFile").and_then(toml::Value::as_str),
+        Some("")
+    );
     assert_eq!(
         table.get("url").and_then(toml::Value::as_str),
         Some("postgres://example.test/db")
@@ -1078,7 +1126,10 @@ fn database_sources_toml_rewrites_files_and_follows_folder_renames() {
         .join("projects")
         .join(&new_folder)
         .join("data-sources.toml");
-    assert!(project_path.is_file(), "the project sources file moved with its folder");
+    assert!(
+        project_path.is_file(),
+        "the project sources file moved with its folder"
+    );
     let parsed: toml::Value =
         toml::from_str(&fs::read_to_string(&project_path).expect("project toml")).expect("valid");
     let file = parsed
@@ -1090,7 +1141,10 @@ fn database_sources_toml_rewrites_files_and_follows_folder_renames() {
     let expected_project_file = fixture.new_data_path("sqlite/project.db");
     assert_eq!(file, Some(expected_project_file.as_str()));
 
-    assert!(plan.notes.iter().any(|note| note.contains("not valid TOML")));
+    assert!(plan
+        .notes
+        .iter()
+        .any(|note| note.contains("not valid TOML")));
     assert!(plan
         .actions
         .iter()
@@ -1211,9 +1265,12 @@ fn api_files_scrub_credentials_and_rewrite_local_file_paths() {
     assert_eq!(request["auth"]["kind"], "none");
     assert_eq!(request["auth"]["token"], "");
     assert_eq!(request["auth"]["apiKeyValue"], "");
-    let json_body: Value =
-        serde_json::from_str(request["responses"][0]["examples"][0]["body"].as_str().unwrap())
-            .expect("example json");
+    let json_body: Value = serde_json::from_str(
+        request["responses"][0]["examples"][0]["body"]
+            .as_str()
+            .unwrap(),
+    )
+    .expect("example json");
     assert_eq!(json_body["access_token"], "");
     assert_eq!(json_body["ok"], "yes");
     assert_eq!(request["responses"][0]["headers"][0]["value"], "");
@@ -1230,7 +1287,10 @@ fn api_files_scrub_credentials_and_rewrite_local_file_paths() {
     assert_eq!(parsed_body["nested"]["ok"], "keep");
     assert_eq!(parsed_body["list"][0]["secret"], "");
     assert_eq!(fixture.read_text(".api-client/bad.json"), "{ not json");
-    assert!(plan.notes.iter().any(|note| note.contains("not valid JSON")));
+    assert!(plan
+        .notes
+        .iter()
+        .any(|note| note.contains("not valid JSON")));
     let api_actions: Vec<_> = plan
         .actions
         .iter()
@@ -1255,8 +1315,14 @@ fn api_files_scrub_credentials_and_rewrite_local_file_paths() {
     let request = &value["collections"][0]["requests"][0];
     assert_eq!(request["auth"]["token"], "secret-auth");
     assert_eq!(request["headers"][0]["value"], "Bearer secret");
-    assert_eq!(request["url"], "http://user:pass@example.test/items?token=secret&page=2#frag");
-    assert_eq!(value["environments"][0]["variables"][0]["value"], "secret-env");
+    assert_eq!(
+        request["url"],
+        "http://user:pass@example.test/items?token=secret&page=2#frag"
+    );
+    assert_eq!(
+        value["environments"][0]["variables"][0]["value"],
+        "secret-env"
+    );
     assert_eq!(
         request["body"]["filePaths"]["upload"],
         full.new_path("files/up.txt")
@@ -1306,9 +1372,18 @@ fn server_prefs_and_frp_runtimes_are_rewritten() {
         text(&servers, "/prefs/localPanePath"),
         fixture.new_path("sftp")
     );
-    assert_eq!(servers.pointer("/prefs/showHiddenLocal"), Some(&json!(true)));
-    assert_eq!(servers.pointer("/profiles/0/hasPassword"), Some(&json!(false)));
-    assert!(plan.actions.iter().any(|action| action.kind == "server-prefs"));
+    assert_eq!(
+        servers.pointer("/prefs/showHiddenLocal"),
+        Some(&json!(true))
+    );
+    assert_eq!(
+        servers.pointer("/profiles/0/hasPassword"),
+        Some(&json!(false))
+    );
+    assert!(plan
+        .actions
+        .iter()
+        .any(|action| action.kind == "server-prefs"));
     let frp = fixture.read("frp/frp.json");
     assert_eq!(
         text(&frp, "/runtimes/0/path"),
@@ -1319,7 +1394,10 @@ fn server_prefs_and_frp_runtimes_are_rewritten() {
         fixture.new_data_path("runtimes/frpc.exe")
     );
     assert_eq!(frp.pointer("/profiles/0/hasToken"), Some(&json!(false)));
-    assert!(plan.actions.iter().any(|action| action.kind == "frp-runtimes"));
+    assert!(plan
+        .actions
+        .iter()
+        .any(|action| action.kind == "frp-runtimes"));
 
     let missing = Fixture::new(BackupTier::Standard);
     missing.write_json(
@@ -1476,26 +1554,26 @@ fn agent_sync_local_json_and_git_pointers_are_rewritten() {
         text(&global, "/trust/0/remote"),
         fixture.new_path("remotes/ai-sync")
     );
-    assert_eq!(
-        global.pointer("/schedule/enabled"),
-        Some(&json!(false))
-    );
+    assert_eq!(global.pointer("/schedule/enabled"), Some(&json!(false)));
 
     let project = fixture.read("agent-sync/projects/demo.local.json");
-    assert_eq!(
-        text(&project, "/projectRoot"),
-        fixture.new_path("work/app")
-    );
+    assert_eq!(text(&project, "/projectRoot"), fixture.new_path("work/app"));
     assert_eq!(
         text(&project, "/worktreePath"),
         fixture.new_data_path("agent-sync/repo-demo")
     );
-    assert_eq!(text(&project, "/remote"), fixture.new_path("remotes/ai-sync"));
+    assert_eq!(
+        text(&project, "/remote"),
+        fixture.new_path("remotes/ai-sync")
+    );
     assert_eq!(
         text(&project, "/sourceMap/0/sources/0/path"),
         fixture.new_path("agents/skills/one")
     );
-    assert_eq!(fixture.read_text("agent-sync/projects/bad.local.json"), "{ broken");
+    assert_eq!(
+        fixture.read_text("agent-sync/projects/bad.local.json"),
+        "{ broken"
+    );
 
     let expected_gitdir = format!(
         "{}\n",
@@ -1523,9 +1601,18 @@ fn agent_sync_local_json_and_git_pointers_are_rewritten() {
         fixture.new_data_path("mirrors/upstream.git").replace('\\', "/"),
         fixture.old_path("keep-me"),
     );
-    assert_eq!(fixture.read_text("agent-sync/repo/.git/config"), expected_config);
-    assert!(plan.notes.iter().any(|note| note.contains("not valid JSON")));
-    assert!(plan.actions.iter().any(|action| action.kind == "agent-sync"));
+    assert_eq!(
+        fixture.read_text("agent-sync/repo/.git/config"),
+        expected_config
+    );
+    assert!(plan
+        .notes
+        .iter()
+        .any(|note| note.contains("not valid JSON")));
+    assert!(plan
+        .actions
+        .iter()
+        .any(|action| action.kind == "agent-sync"));
     assert!(plan
         .actions
         .iter()

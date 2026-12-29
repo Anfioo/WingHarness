@@ -19,11 +19,12 @@ use crate::conn::{self, Held, Pool, QueryResult, ResultColumn};
 use crate::error::{DbError, DbResult};
 use crate::history::{HistoryEntry, HistoryStore};
 use crate::models::{
-    CompletionColumn, CompletionModel, CompletionTable, DbRowEdit, PlanNode, SortKey, StatementOutcome, TablePage,
+    CompletionColumn, CompletionModel, CompletionTable, DbRowEdit, PlanNode, SortKey,
+    StatementOutcome, TablePage,
 };
 use crate::objects::{
-    self, ColumnInfo, Databases, DbObjectKind, DbTableKind, ForeignKey, IndexInfo, RoutineInfo, SchemaObjects,
-    SequenceInfo, TableDetails, TableInfo, TriggerInfo,
+    self, ColumnInfo, Databases, DbObjectKind, DbTableKind, ForeignKey, IndexInfo, RoutineInfo,
+    SchemaObjects, SequenceInfo, TableDetails, TableInfo, TriggerInfo,
 };
 use crate::paths;
 use crate::plan;
@@ -87,7 +88,9 @@ fn keep_alive(pool: &Arc<Pool>, every: Duration) {
         tick.tick().await;
         loop {
             tick.tick().await;
-            let Some(pool) = pool.upgrade().filter(|pool| !pool.is_closed()) else { break };
+            let Some(pool) = pool.upgrade().filter(|pool| !pool.is_closed()) else {
+                break;
+            };
             if let Err(error) = pool.rows(pool.ping_sql(), 1).await {
                 log::debug!("keep-alive: {}", error.message);
             }
@@ -128,11 +131,17 @@ impl DbManager {
 
     /// Sets the open project (`None` when no project is open).
     pub fn set_root(&self, root: Option<String>) {
-        *self.root.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = root;
+        *self
+            .root
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = root;
     }
 
     fn root(&self) -> Option<String> {
-        self.root.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone()
+        self.root
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clone()
     }
 
     /// The project's data sources, then the global ones (a project one wins on
@@ -155,10 +164,11 @@ impl DbManager {
     }
 
     fn global_sources(&self) -> Vec<DataSource> {
-        let mut sources = source::load(&paths::global_sources(&self.data_dir)).unwrap_or_else(|error| {
-            log::warn!("global data sources: {}", error.message);
-            Vec::new()
-        });
+        let mut sources =
+            source::load(&paths::global_sources(&self.data_dir)).unwrap_or_else(|error| {
+                log::warn!("global data sources: {}", error.message);
+                Vec::new()
+            });
         for source in &mut sources {
             source.global = true;
         }
@@ -203,12 +213,19 @@ impl DbManager {
         if self.standalone {
             source::save(&paths::global_sources(&self.data_dir), &sources)?;
         } else {
-            let (global, project): (Vec<_>, Vec<_>) = sources.iter().cloned().partition(|source| source.global);
+            let (global, project): (Vec<_>, Vec<_>) =
+                sources.iter().cloned().partition(|source| source.global);
             source::save(&paths::global_sources(&self.data_dir), &global)?;
             match self.root() {
-                Some(root) => source::save(&paths::project_sources(&self.data_dir, &root), &project)?,
+                Some(root) => {
+                    source::save(&paths::project_sources(&self.data_dir, &root), &project)?
+                }
                 None if project.is_empty() => {}
-                None => return Err(DbError::invalid("Project data sources need an open project")),
+                None => {
+                    return Err(DbError::invalid(
+                        "Project data sources need an open project",
+                    ))
+                }
             }
         }
         for previous in old {
@@ -246,7 +263,10 @@ impl DbManager {
     /// connect.
     pub fn set_password(&self, id: &str, password: Option<String>, save: bool) -> DbResult<()> {
         {
-            let mut passwords = self.session_passwords.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+            let mut passwords = self
+                .session_passwords
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
             match &password {
                 Some(password) => passwords.insert(id.to_owned(), Zeroizing::new(password.clone())),
                 None => passwords.remove(id),
@@ -302,7 +322,12 @@ impl DbManager {
             Some(password) => Some(Zeroizing::new(password)),
             None => self.password(source)?,
         };
-        let pool = Pool::connect(source, password.as_ref().map(|value| value.as_str()), self.root_path().as_deref()).await?;
+        let pool = Pool::connect(
+            source,
+            password.as_ref().map(|value| value.as_str()),
+            self.root_path().as_deref(),
+        )
+        .await?;
         let result = pool.rows(version_query(source.driver), 1).await;
         pool.close().await;
         let version = result?
@@ -317,7 +342,10 @@ impl DbManager {
     }
 
     pub fn is_connected(&self, id: &str) -> bool {
-        self.pools.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).contains_key(id)
+        self.pools
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .contains_key(id)
     }
 
     /// Connected targets (data source ids, `<id>:<database>`).
@@ -332,12 +360,24 @@ impl DbManager {
 
     /// The pool of target `id`, connecting first if needed.
     pub async fn pool(&self, id: &str) -> DbResult<Arc<Pool>> {
-        if let Some(pool) = self.pools.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).get(id) {
+        if let Some(pool) = self
+            .pools
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .get(id)
+        {
             return Ok(pool.clone());
         }
         let source = self.source(id)?;
         let password = self.password(&source)?;
-        let pool = Arc::new(Pool::connect(&source, password.as_ref().map(|value| value.as_str()), self.root_path().as_deref()).await?);
+        let pool = Arc::new(
+            Pool::connect(
+                &source,
+                password.as_ref().map(|value| value.as_str()),
+                self.root_path().as_deref(),
+            )
+            .await?,
+        );
         // Another caller may have connected meanwhile; keep theirs.
         let kept = self
             .pools
@@ -357,11 +397,20 @@ impl DbManager {
     /// Disconnects target `id` (one database of a data source).
     pub async fn disconnect(&self, id: &str) {
         // A held connection would keep the pool from closing; manual mode stays on.
-        let session = self.sessions.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).get(id).cloned();
+        let session = self
+            .sessions
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .get(id)
+            .cloned();
         if let Some(session) = session {
             end_session(&session).await;
         }
-        let pool = self.pools.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).remove(id);
+        let pool = self
+            .pools
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .remove(id);
         if let Some(pool) = pool {
             pool.close().await;
         }
@@ -369,8 +418,11 @@ impl DbManager {
 
     /// Disconnects every database of data source `id`.
     pub async fn disconnect_source(&self, id: &str) {
-        let targets: Vec<String> =
-            self.connected().into_iter().filter(|target| split_target(target).0 == id).collect();
+        let targets: Vec<String> = self
+            .connected()
+            .into_iter()
+            .filter(|target| split_target(target).0 == id)
+            .collect();
         for target in targets {
             self.disconnect(&target).await;
         }
@@ -383,13 +435,22 @@ impl DbManager {
         let introspection = self.source(id)?.introspection;
         let pool = self.pool(id).await?;
         if pool.driver() != DbDriver::Postgres {
-            return Err(DbError::invalid("only PostgreSQL data sources list databases"));
+            return Err(DbError::invalid(
+                "only PostgreSQL data sources list databases",
+            ));
         }
         let first = |rows: Vec<Vec<Option<String>>>| -> Vec<String> {
-            rows.into_iter().filter_map(|row| row.into_iter().next().flatten()).collect()
+            rows.into_iter()
+                .filter_map(|row| row.into_iter().next().flatten())
+                .collect()
         };
-        let current = first(pool.rows("SELECT current_database()", 1).await?).into_iter().next().unwrap_or_default();
-        let rows = pool.rows(sql::databases(introspection.show_templates), MAX_META_ROWS).await?;
+        let current = first(pool.rows("SELECT current_database()", 1).await?)
+            .into_iter()
+            .next()
+            .unwrap_or_default();
+        let rows = pool
+            .rows(sql::databases(introspection.show_templates), MAX_META_ROWS)
+            .await?;
         let mut names: Vec<String> = first(rows)
             .into_iter()
             .filter(|name| {
@@ -409,26 +470,41 @@ impl DbManager {
     pub async fn schemas(&self, id: &str) -> DbResult<Vec<String>> {
         let system = self.source(id)?.introspection.show_system;
         let pool = self.pool(id).await?;
-        let rows = pool.rows(sql::schemas(pool.driver(), system), MAX_META_ROWS).await?;
-        Ok(rows.into_iter().filter_map(|row| row.into_iter().next().flatten()).collect())
+        let rows = pool
+            .rows(sql::schemas(pool.driver(), system), MAX_META_ROWS)
+            .await?;
+        Ok(rows
+            .into_iter()
+            .filter_map(|row| row.into_iter().next().flatten())
+            .collect())
     }
 
     /// The tables and views of `schema`.
     pub async fn tables(&self, id: &str, schema: &str) -> DbResult<Vec<TableInfo>> {
         let pool = self.pool(id).await?;
-        let rows = pool.rows(&sql::tables(pool.driver(), schema), MAX_META_ROWS).await?;
+        let rows = pool
+            .rows(&sql::tables(pool.driver(), schema), MAX_META_ROWS)
+            .await?;
         Ok(rows
             .into_iter()
             .filter_map(|row| {
                 let mut cells = row.into_iter();
                 let name = cells.next().flatten()?;
-                Some(TableInfo { name, kind: DbTableKind::from_catalog(cells.next().flatten().as_deref()) })
+                Some(TableInfo {
+                    name,
+                    kind: DbTableKind::from_catalog(cells.next().flatten().as_deref()),
+                })
             })
             .collect())
     }
 
     /// Columns, indexes, foreign keys and triggers of `table`.
-    pub async fn table_details(&self, id: &str, schema: &str, table: &str) -> DbResult<TableDetails> {
+    pub async fn table_details(
+        &self,
+        id: &str,
+        schema: &str,
+        table: &str,
+    ) -> DbResult<TableDetails> {
         let pool = self.pool(id).await?;
         let driver = pool.driver();
         let columns = pool
@@ -442,32 +518,56 @@ impl DbManager {
                 let nullable = objects::flag(&cells.next().flatten());
                 let default = cells.next().flatten();
                 let primary_key = objects::flag(&cells.next().flatten());
-                Some(ColumnInfo { name, data_type, nullable, default, primary_key })
+                Some(ColumnInfo {
+                    name,
+                    data_type,
+                    nullable,
+                    default,
+                    primary_key,
+                })
             })
             .collect();
         let mut indexes: Vec<IndexInfo> = Vec::new();
-        for row in pool.rows(&sql::indexes(driver, schema, table), MAX_META_ROWS).await? {
+        for row in pool
+            .rows(&sql::indexes(driver, schema, table), MAX_META_ROWS)
+            .await?
+        {
             let mut cells = row.into_iter();
-            let (Some(name), unique, Some(column)) =
-                (cells.next().flatten(), cells.next().flatten(), cells.next().flatten())
-            else {
+            let (Some(name), unique, Some(column)) = (
+                cells.next().flatten(),
+                cells.next().flatten(),
+                cells.next().flatten(),
+            ) else {
                 continue;
             };
             match indexes.last_mut() {
                 Some(last) if last.name == name => last.columns.push(column),
-                _ => indexes.push(IndexInfo { name, unique: objects::flag(&unique), columns: vec![column] }),
+                _ => indexes.push(IndexInfo {
+                    name,
+                    unique: objects::flag(&unique),
+                    columns: vec![column],
+                }),
             }
         }
         // A bad foreign-key catalog must not hide the columns.
         let fk_rows = pool
-            .rows(&sql::table_foreign_keys(driver, schema, table), MAX_META_ROWS)
+            .rows(
+                &sql::table_foreign_keys(driver, schema, table),
+                MAX_META_ROWS,
+            )
             .await
             .unwrap_or_default();
         let mut foreign_keys = objects::group_foreign_keys(fk_rows);
         // SQLite keys that reference the primary key implicitly: look it up.
-        for key in foreign_keys.iter_mut().filter(|key| key.ref_columns.is_empty()) {
+        for key in foreign_keys
+            .iter_mut()
+            .filter(|key| key.ref_columns.is_empty())
+        {
             key.ref_columns = pool
-                .rows(&sql::columns(driver, &key.ref_schema, &key.ref_table), MAX_META_ROWS)
+                .rows(
+                    &sql::columns(driver, &key.ref_schema, &key.ref_table),
+                    MAX_META_ROWS,
+                )
                 .await?
                 .into_iter()
                 .filter(|row| objects::flag(&row.get(4).cloned().flatten()))
@@ -475,10 +575,13 @@ impl DbManager {
                 .collect();
         }
         foreign_keys.retain(|key| key.columns.len() == key.ref_columns.len());
-        let trigger_rows = pool.rows(&sql::triggers(driver, schema, table), MAX_META_ROWS).await.unwrap_or_else(|error| {
-            log::warn!("triggers: {}", error.message);
-            Vec::new()
-        });
+        let trigger_rows = pool
+            .rows(&sql::triggers(driver, schema, table), MAX_META_ROWS)
+            .await
+            .unwrap_or_else(|error| {
+                log::warn!("triggers: {}", error.message);
+                Vec::new()
+            });
         let triggers = trigger_rows
             .into_iter()
             .filter_map(|row| {
@@ -487,12 +590,24 @@ impl DbManager {
                 let (timing, events) = if driver == DbDriver::Sqlite {
                     sql::sqlite_trigger_event(&cells.next().flatten().unwrap_or_default())
                 } else {
-                    (cells.next().flatten().unwrap_or_default(), cells.next().flatten().unwrap_or_default())
+                    (
+                        cells.next().flatten().unwrap_or_default(),
+                        cells.next().flatten().unwrap_or_default(),
+                    )
                 };
-                Some(TriggerInfo { name, timing, events })
+                Some(TriggerInfo {
+                    name,
+                    timing,
+                    events,
+                })
             })
             .collect();
-        Ok(TableDetails { columns, indexes, foreign_keys, triggers })
+        Ok(TableDetails {
+            columns,
+            indexes,
+            foreign_keys,
+            triggers,
+        })
     }
 
     /// The routines and sequences of `schema` (empty where the driver has none).
@@ -518,7 +633,12 @@ impl DbManager {
                         .next()
                         .flatten()
                         .filter(|result| !result.is_empty() && kind == DbObjectKind::Function);
-                    Some(RoutineInfo { name, kind, arguments, returns })
+                    Some(RoutineInfo {
+                        name,
+                        kind,
+                        arguments,
+                        returns,
+                    })
                 })
                 .collect();
         }
@@ -600,18 +720,27 @@ impl DbManager {
         cancel: &CancellationToken,
     ) -> DbResult<QueryResult> {
         let pool = self.pool(id).await?;
-        let session = self.sessions.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).get(id).cloned();
+        let session = self
+            .sessions
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .get(id)
+            .cloned();
         let Some(session) = session else {
             return pool.execute_from(statement, skip, max_rows, cancel).await;
         };
         let mut held = session.lock().await;
         if held.is_none() {
             let mut connection = Held::acquire(&pool).await?;
-            connection.command(conn::begin_statement(pool.driver())).await?;
+            connection
+                .command(conn::begin_statement(pool.driver()))
+                .await?;
             *held = Some(connection);
         }
         let connection = held.as_mut().expect("opened above");
-        let result = connection.execute_from(&pool, statement, skip, max_rows, cancel).await;
+        let result = connection
+            .execute_from(&pool, statement, skip, max_rows, cancel)
+            .await;
         if cancel.is_cancelled() {
             // The server rolls the transaction back with the connection.
             held.take().expect("opened above").discard().await;
@@ -631,7 +760,11 @@ impl DbManager {
                 .entry(id.to_owned())
                 .or_default();
         } else {
-            let session = self.sessions.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).remove(id);
+            let session = self
+                .sessions
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .remove(id);
             if let Some(session) = session {
                 end_session(&session).await;
             }
@@ -641,11 +774,23 @@ impl DbManager {
 
     /// Commits (or rolls back) the open transaction of a manual-commit target.
     pub async fn finish_transaction(&self, id: &str, commit: bool) -> DbResult<()> {
-        let session = self.sessions.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).get(id).cloned();
-        let Some(session) = session else { return Ok(()) };
+        let session = self
+            .sessions
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .get(id)
+            .cloned();
+        let Some(session) = session else {
+            return Ok(());
+        };
         let mut held = session.lock().await;
-        let Some(mut connection) = held.take() else { return Ok(()) };
-        match connection.command(if commit { "COMMIT" } else { "ROLLBACK" }).await {
+        let Some(mut connection) = held.take() else {
+            return Ok(());
+        };
+        match connection
+            .command(if commit { "COMMIT" } else { "ROLLBACK" })
+            .await
+        {
             Ok(()) => Ok(()),
             Err(error) => {
                 connection.discard().await;
@@ -678,10 +823,17 @@ impl DbManager {
             result.columns = details
                 .columns
                 .iter()
-                .map(|column| ResultColumn { name: column.name.clone(), type_name: column.data_type.clone() })
+                .map(|column| ResultColumn {
+                    name: column.name.clone(),
+                    type_name: column.data_type.clone(),
+                })
                 .collect();
         }
-        Ok(TablePage { result, details, offset: offset as f64 })
+        Ok(TablePage {
+            result,
+            details,
+            offset: offset as f64,
+        })
     }
 
     /// Applies the edits in one transaction and returns the number of rows
@@ -699,7 +851,10 @@ impl DbManager {
         // Update and delete locate one row by its primary key. A table without a
         // key is read only, the same rule the table editor shows, and the check
         // has to happen here too: the command is reachable without that editor.
-        if edits.iter().any(|edit| !matches!(edit, DbRowEdit::Insert { .. })) {
+        if edits
+            .iter()
+            .any(|edit| !matches!(edit, DbRowEdit::Insert { .. }))
+        {
             let details = self.table_details(id, schema, table).await?;
             if !details.columns.iter().any(|column| column.primary_key) {
                 return Err(DbError::invalid(format!(
@@ -710,7 +865,8 @@ impl DbManager {
         let statements = edits
             .iter()
             .map(|edit| {
-                let statement = sql::edit_statement(driver, schema, table, edit).map_err(DbError::invalid)?;
+                let statement =
+                    sql::edit_statement(driver, schema, table, edit).map_err(DbError::invalid)?;
                 // An update or delete locates one row by its key; an insert does not.
                 Ok((statement, !matches!(edit, DbRowEdit::Insert { .. })))
             })
@@ -728,11 +884,17 @@ impl DbManager {
         let driver = pool.driver();
         let missing = || DbError::not_found(format!("{schema}.{name}"));
         let cells = |rows: Vec<Vec<Option<String>>>, index: usize| -> Vec<String> {
-            rows.into_iter().filter_map(|row| row.into_iter().nth(index).flatten()).collect()
+            rows.into_iter()
+                .filter_map(|row| row.into_iter().nth(index).flatten())
+                .collect()
         };
         match driver {
             DbDriver::Sqlite => {
-                let statements = cells(pool.rows(&sql::sqlite_ddl(schema, name), MAX_META_ROWS).await?, 0);
+                let statements = cells(
+                    pool.rows(&sql::sqlite_ddl(schema, name), MAX_META_ROWS)
+                        .await?,
+                    0,
+                );
                 if statements.is_empty() {
                     return Err(missing());
                 }
@@ -748,21 +910,38 @@ impl DbManager {
                 ddl.map(|ddl| format!("{ddl};\n")).ok_or_else(missing)
             }
             DbDriver::Postgres => {
-                let relation = pool.rows(&sql::postgres_relation(schema, name), 1).await?.into_iter().next();
+                let relation = pool
+                    .rows(&sql::postgres_relation(schema, name), 1)
+                    .await?
+                    .into_iter()
+                    .next();
                 let (oid, kind) = match relation.as_deref() {
-                    Some([Some(oid), Some(kind)]) => {
-                        (oid.parse::<u32>().map_err(|error| DbError::invalid(error.to_string()))?, kind.clone())
-                    }
+                    Some([Some(oid), Some(kind)]) => (
+                        oid.parse::<u32>()
+                            .map_err(|error| DbError::invalid(error.to_string()))?,
+                        kind.clone(),
+                    ),
                     _ => return Err(missing()),
                 };
                 if kind == "v" || kind == "m" {
-                    let body = cells(pool.rows(&format!("SELECT pg_get_viewdef({oid}, true)"), 1).await?, 0)
-                        .into_iter()
-                        .next()
-                        .ok_or_else(missing)?;
-                    let what = if kind == "m" { "materialized view" } else { "view" };
+                    let body = cells(
+                        pool.rows(&format!("SELECT pg_get_viewdef({oid}, true)"), 1)
+                            .await?,
+                        0,
+                    )
+                    .into_iter()
+                    .next()
+                    .ok_or_else(missing)?;
+                    let what = if kind == "m" {
+                        "materialized view"
+                    } else {
+                        "view"
+                    };
                     let target = sql::qualified(driver, schema, name);
-                    return Ok(format!("create {what} {target} as\n{};\n", body.trim_end().trim_end_matches(';')));
+                    return Ok(format!(
+                        "create {what} {target} as\n{};\n",
+                        body.trim_end().trim_end_matches(';')
+                    ));
                 }
                 let columns = pool
                     .rows(&sql::postgres_ddl_columns(oid), MAX_META_ROWS)
@@ -787,12 +966,22 @@ impl DbManager {
                         Some((cells.next().flatten()?, cells.next().flatten()?))
                     })
                     .collect::<Vec<_>>();
-                let indexes = cells(pool.rows(&sql::postgres_ddl_indexes(oid), MAX_META_ROWS).await?, 0);
-                Ok(sql::postgres_table_ddl(schema, name, &columns, &constraints, &indexes))
+                let indexes = cells(
+                    pool.rows(&sql::postgres_ddl_indexes(oid), MAX_META_ROWS)
+                        .await?,
+                    0,
+                );
+                Ok(sql::postgres_table_ddl(
+                    schema,
+                    name,
+                    &columns,
+                    &constraints,
+                    &indexes,
+                ))
             }
-            DbDriver::SqlServer | DbDriver::Clickhouse | DbDriver::Oracle => {
-                Err(DbError::invalid(format!("{driver:?} data sources are not supported yet")))
-            }
+            DbDriver::SqlServer | DbDriver::Clickhouse | DbDriver::Oracle => Err(DbError::invalid(
+                format!("{driver:?} data sources are not supported yet"),
+            )),
         }
     }
 
@@ -827,7 +1016,10 @@ impl DbManager {
         let pool = self.pool(id).await?;
         let driver = pool.driver();
         let mut tables: Vec<CompletionTable> = Vec::new();
-        for row in pool.rows(sql::completion_columns(driver), MAX_META_ROWS).await? {
+        for row in pool
+            .rows(sql::completion_columns(driver), MAX_META_ROWS)
+            .await?
+        {
             let mut cells = row.into_iter().map(Option::unwrap_or_default);
             let mut next = || cells.next().unwrap_or_default();
             let (schema, name, kind) = (next(), next(), next());
@@ -843,7 +1035,9 @@ impl DbManager {
             }
             // The catalog query orders by schema, relation and column position.
             match tables.last_mut() {
-                Some(table) if table.schema == schema && table.name == name => table.columns.push(column),
+                Some(table) if table.schema == schema && table.name == name => {
+                    table.columns.push(column)
+                }
                 _ => tables.push(CompletionTable {
                     schema,
                     name,
@@ -854,10 +1048,13 @@ impl DbManager {
         }
         // Foreign keys only sharpen JOIN completion: a catalog query the server
         // refuses still leaves a usable model.
-        let fk_rows = pool.rows(sql::foreign_keys(driver), MAX_META_ROWS).await.unwrap_or_else(|error| {
-            log::warn!("foreign keys: {}", error.message);
-            Vec::new()
-        });
+        let fk_rows = pool
+            .rows(sql::foreign_keys(driver), MAX_META_ROWS)
+            .await
+            .unwrap_or_else(|error| {
+                log::warn!("foreign keys: {}", error.message);
+                Vec::new()
+            });
         let foreign_keys = group_foreign_keys(fk_rows, &tables);
         let default_schema = match sql::current_schema(driver) {
             None => "main".to_owned(),
@@ -869,7 +1066,11 @@ impl DbManager {
                 .and_then(|row| row.into_iter().next().flatten())
                 .unwrap_or_default(),
         };
-        Ok(CompletionModel { default_schema, tables, foreign_keys })
+        Ok(CompletionModel {
+            default_schema,
+            tables,
+            foreign_keys,
+        })
     }
 
     /// Runs `statements` in order, stopping at the first error. Errors are
@@ -886,11 +1087,22 @@ impl DbManager {
     ) -> DbResult<Vec<StatementOutcome>> {
         let mut out = Vec::with_capacity(statements.len());
         for statement in statements {
-            match self.execute_from(id, &statement.text, skip, max_rows.max(1), cancel).await {
-                Ok(result) => out.push(StatementOutcome { statement: statement.clone(), result: Some(result), error: None }),
+            match self
+                .execute_from(id, &statement.text, skip, max_rows.max(1), cancel)
+                .await
+            {
+                Ok(result) => out.push(StatementOutcome {
+                    statement: statement.clone(),
+                    result: Some(result),
+                    error: None,
+                }),
                 Err(error) if error.is_cancelled() => return Err(error),
                 Err(error) => {
-                    out.push(StatementOutcome { statement: statement.clone(), result: None, error: Some(error) });
+                    out.push(StatementOutcome {
+                        statement: statement.clone(),
+                        result: None,
+                        error: Some(error),
+                    });
                     break;
                 }
             }
@@ -901,7 +1113,10 @@ impl DbManager {
     /// The execution plan of `statement`, as the tree the Plan tab renders.
     pub async fn explain(&self, id: &str, statement: &str) -> DbResult<Vec<PlanNode>> {
         let driver = self.source(id)?.driver;
-        if !matches!(driver, DbDriver::Sqlite | DbDriver::Postgres | DbDriver::Mysql) {
+        if !matches!(
+            driver,
+            DbDriver::Sqlite | DbDriver::Postgres | DbDriver::Mysql
+        ) {
             return Err(DbError::invalid("explain is not supported for this driver"));
         }
         let pool = self.pool(id).await?;
@@ -909,8 +1124,14 @@ impl DbManager {
         // `Pool::rows` drops the column names `parse` needs, so the statement runs
         // through `execute`, which keeps them. This call exposes no token, hence a
         // fresh one that is never cancelled.
-        let result = pool.execute(&query, MAX_META_ROWS, &CancellationToken::new()).await?;
-        let columns: Vec<String> = result.columns.iter().map(|column| column.name.clone()).collect();
+        let result = pool
+            .execute(&query, MAX_META_ROWS, &CancellationToken::new())
+            .await?;
+        let columns: Vec<String> = result
+            .columns
+            .iter()
+            .map(|column| column.name.clone())
+            .collect();
         plan::parse(driver, &columns, &result.rows)
     }
 }
@@ -918,13 +1139,23 @@ impl DbManager {
 /// Groups foreign-key rows by constraint, then fills in the references that
 /// name no target column (SQLite's implicit reference to the primary key) from
 /// the tables of the model. A key whose columns cannot be matched is dropped.
-fn group_foreign_keys(rows: Vec<Vec<Option<String>>>, tables: &[CompletionTable]) -> Vec<ForeignKey> {
+fn group_foreign_keys(
+    rows: Vec<Vec<Option<String>>>,
+    tables: &[CompletionTable],
+) -> Vec<ForeignKey> {
     let mut keys: Vec<(String, ForeignKey)> = Vec::new();
     for row in rows {
         let mut cells = row.into_iter();
         let mut next = || cells.next().flatten();
-        let (Some(schema), Some(table), Some(constraint), Some(column), ref_schema, Some(ref_table), ref_column) =
-            (next(), next(), next(), next(), next(), next(), next())
+        let (
+            Some(schema),
+            Some(table),
+            Some(constraint),
+            Some(column),
+            ref_schema,
+            Some(ref_table),
+            ref_column,
+        ) = (next(), next(), next(), next(), next(), next(), next())
         else {
             continue;
         };
@@ -952,7 +1183,9 @@ fn group_foreign_keys(rows: Vec<Vec<Option<String>>>, tables: &[CompletionTable]
     keys.into_iter()
         .filter_map(|(_, mut key)| {
             if key.ref_columns.is_empty() {
-                let target = tables.iter().find(|table| table.schema == key.ref_schema && table.name == key.ref_table)?;
+                let target = tables
+                    .iter()
+                    .find(|table| table.schema == key.ref_schema && table.name == key.ref_table)?;
                 key.ref_columns = target
                     .columns
                     .iter()
@@ -991,11 +1224,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&directory);
         std::fs::create_dir_all(&directory).expect("vault directory");
         let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            vault_core::engine::test_support::with_engine(
-                directory.clone(),
-                "test-password",
-                run,
-            )
+            vault_core::engine::test_support::with_engine(directory.clone(), "test-password", run)
         }));
         let _ = std::fs::remove_dir_all(&directory);
         match outcome {
@@ -1034,24 +1263,39 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let db = manager(tmp.path());
         db.set_root(Some("C:\\work\\app".into()));
-        db.save_sources(vec![source("local", false), source("shared", true)]).await.unwrap();
+        db.save_sources(vec![source("local", false), source("shared", true)])
+            .await
+            .unwrap();
         assert_eq!(
-            db.sources().unwrap().into_iter().map(|source| (source.id, source.global)).collect::<Vec<_>>(),
+            db.sources()
+                .unwrap()
+                .into_iter()
+                .map(|source| (source.id, source.global))
+                .collect::<Vec<_>>(),
             [("local".into(), false), ("shared".into(), true)]
         );
         // Another project sees only the global one, without opening a connection.
         let other = manager(tmp.path());
         other.set_root(Some("D:\\work\\other".into()));
         assert_eq!(
-            other.sources().unwrap().into_iter().map(|source| source.id).collect::<Vec<_>>(),
+            other
+                .sources()
+                .unwrap()
+                .into_iter()
+                .map(|source| source.id)
+                .collect::<Vec<_>>(),
             ["shared"]
         );
         // The global file never records the flag: it is implied by where it lives.
-        let global = std::fs::read_to_string(paths::global_sources(&tmp.path().join("db"))).unwrap();
+        let global =
+            std::fs::read_to_string(paths::global_sources(&tmp.path().join("db"))).unwrap();
         assert!(!global.contains("global"), "{global}");
-        assert!(!std::fs::read_to_string(paths::project_sources(&tmp.path().join("db"), "C:\\work\\app"))
-            .unwrap()
-            .contains("shared"));
+        assert!(!std::fs::read_to_string(paths::project_sources(
+            &tmp.path().join("db"),
+            "C:\\work\\app"
+        ))
+        .unwrap()
+        .contains("shared"));
     }
 
     #[tokio::test]
@@ -1069,7 +1313,8 @@ mod tests {
             let tmp = tempfile::tempdir().unwrap();
             let db = manager(tmp.path());
             let source = source("s", false);
-            db.set_password("s", Some("session-only".into()), false).unwrap();
+            db.set_password("s", Some("session-only".into()), false)
+                .unwrap();
             assert_eq!(
                 db.password(&source).unwrap().as_deref().map(String::as_str),
                 Some("session-only")
@@ -1078,7 +1323,11 @@ mod tests {
             db.set_password("s", Some("saved".into()), true).unwrap();
             let reopened = manager(tmp.path());
             assert_eq!(
-                reopened.password(&source).unwrap().as_deref().map(String::as_str),
+                reopened
+                    .password(&source)
+                    .unwrap()
+                    .as_deref()
+                    .map(String::as_str),
                 Some("saved")
             );
             // Forgetting it drops the saved copy as well.
@@ -1132,8 +1381,14 @@ mod tests {
                 .await
                 .unwrap();
                 let source = db.source("url:other").unwrap();
-                assert_eq!((source.host.as_str(), source.database.as_str()), ("db.local", "other"));
-                assert_eq!(db.password(&source).unwrap().as_deref().map(String::as_str), Some("pw"));
+                assert_eq!(
+                    (source.host.as_str(), source.database.as_str()),
+                    ("db.local", "other")
+                );
+                assert_eq!(
+                    db.password(&source).unwrap().as_deref().map(String::as_str),
+                    Some("pw")
+                );
                 assert!(db.has_saved_password("url"));
                 // The URL in the file no longer carries the password. The source
                 // is not global, so it lives in the project's file.
@@ -1174,11 +1429,17 @@ mod tests {
         let data_dir = paths::project_data_dir(tmp.path().to_str().unwrap());
         let db = DbManager::new_project(data_dir.clone(), tmp.path().join("app-secrets.json"));
         db.set_root(Some(tmp.path().to_string_lossy().into_owned()));
-        db.save_sources(vec![source("whp-a", false), source("whp-b", true)]).await.unwrap();
+        db.save_sources(vec![source("whp-a", false), source("whp-b", true)])
+            .await
+            .unwrap();
 
         // The `global` flag is ignored: there is nowhere else for a source to go.
         assert_eq!(
-            db.sources().unwrap().into_iter().map(|source| (source.id, source.global)).collect::<Vec<_>>(),
+            db.sources()
+                .unwrap()
+                .into_iter()
+                .map(|source| (source.id, source.global))
+                .collect::<Vec<_>>(),
             [("whp-a".into(), false), ("whp-b".into(), false)]
         );
         assert!(paths::global_sources(&data_dir).is_file());
@@ -1193,17 +1454,29 @@ mod tests {
             let tmp = tempfile::tempdir().unwrap();
             let app_dir = tmp.path().join("db");
             let app = DbManager::new(app_dir.clone());
-            let project =
-                DbManager::new_project(paths::project_data_dir(tmp.path().to_str().unwrap()), paths::secrets(&app_dir));
+            let project = DbManager::new_project(
+                paths::project_data_dir(tmp.path().to_str().unwrap()),
+                paths::secrets(&app_dir),
+            );
 
-            project.set_password("whp-a", Some("project pw".into()), true).unwrap();
-            app.set_password("app-a", Some("app pw".into()), true).unwrap();
+            project
+                .set_password("whp-a", Some("project pw".into()), true)
+                .unwrap();
+            app.set_password("app-a", Some("app pw".into()), true)
+                .unwrap();
             assert_eq!(
-                app.password(&source("whp-a", false)).unwrap().as_deref().map(String::as_str),
+                app.password(&source("whp-a", false))
+                    .unwrap()
+                    .as_deref()
+                    .map(String::as_str),
                 Some("project pw")
             );
             assert_eq!(
-                project.password(&source("app-a", false)).unwrap().as_deref().map(String::as_str),
+                project
+                    .password(&source("app-a", false))
+                    .unwrap()
+                    .as_deref()
+                    .map(String::as_str),
                 Some("app pw")
             );
 
@@ -1211,7 +1484,10 @@ mod tests {
             project.set_password("whp-a", None, true).unwrap();
             assert_eq!(app.password(&source("whp-a", false)).unwrap(), None);
             assert_eq!(
-                app.password(&source("app-a", false)).unwrap().as_deref().map(String::as_str),
+                app.password(&source("app-a", false))
+                    .unwrap()
+                    .as_deref()
+                    .map(String::as_str),
                 Some("app pw")
             );
         });

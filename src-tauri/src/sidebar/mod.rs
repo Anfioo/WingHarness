@@ -244,7 +244,10 @@ fn validate_item<'a>(item: &'a SidebarItem, ids: &mut HashSet<&'a str>) -> Resul
             if route.trim().is_empty() {
                 return Err(format!("Sidebar entry {id} names no route."));
             }
-            validate_texts(id, [("icon", icon.as_deref()), ("colour", icon_color.as_deref())])?;
+            validate_texts(
+                id,
+                [("icon", icon.as_deref()), ("colour", icon_color.as_deref())],
+            )?;
             validate_optional_text(id, "name", label.as_ref())?;
             validate_optional_text(id, "summary", scope.as_ref())?;
             validate_optional_text(id, "note", notes.as_ref())?;
@@ -262,7 +265,10 @@ fn validate_item<'a>(item: &'a SidebarItem, ids: &mut HashSet<&'a str>) -> Resul
             if plugin.trim().is_empty() {
                 return Err(format!("Sidebar entry {id} names no plugin."));
             }
-            validate_texts(id, [("icon", icon.as_deref()), ("colour", icon_color.as_deref())])?;
+            validate_texts(
+                id,
+                [("icon", icon.as_deref()), ("colour", icon_color.as_deref())],
+            )?;
             validate_optional_text(id, "name", label.as_ref())?;
             validate_optional_text(id, "summary", scope.as_ref())?;
             validate_optional_text(id, "note", notes.as_ref())?;
@@ -278,7 +284,10 @@ fn validate_item<'a>(item: &'a SidebarItem, ids: &mut HashSet<&'a str>) -> Resul
             if link.trim().is_empty() {
                 return Err(format!("Sidebar entry {id} names no bookmark."));
             }
-            validate_texts(id, [("icon", icon.as_deref()), ("colour", icon_color.as_deref())])?;
+            validate_texts(
+                id,
+                [("icon", icon.as_deref()), ("colour", icon_color.as_deref())],
+            )?;
             validate_optional_text(id, "name", label.as_ref())?;
             id
         }
@@ -293,7 +302,10 @@ fn validate_item<'a>(item: &'a SidebarItem, ids: &mut HashSet<&'a str>) -> Resul
             if name.is_empty() {
                 return Err(format!("Sidebar menu {id} has no name."));
             }
-            validate_texts(id, [("icon", icon.as_deref()), ("colour", icon_color.as_deref())])?;
+            validate_texts(
+                id,
+                [("icon", icon.as_deref()), ("colour", icon_color.as_deref())],
+            )?;
             validate_localized_text(id, "name", name)?;
 
             let mut child_ids: HashSet<&str> = HashSet::new();
@@ -461,7 +473,13 @@ mod tests {
         match &parsed.groups[0].items[0] {
             SidebarItem::Link { link, label, .. } => {
                 assert_eq!(link, "l_8f3a1c");
-                assert_eq!(label.as_ref().and_then(|map| map.get("en")).map(String::as_str), Some("Example"));
+                assert_eq!(
+                    label
+                        .as_ref()
+                        .and_then(|map| map.get("en"))
+                        .map(String::as_str),
+                    Some("Example")
+                );
             }
             other => panic!("unexpected item: {other:?}"),
         }
@@ -521,7 +539,10 @@ mod tests {
         let mut config = config_with(vec![]);
         config.language_pair = Some(["zh-CN".to_string(), "en".to_string()]);
         let json = serde_json::to_string(&config).unwrap();
-        assert!(json.contains("\"languagePair\":[\"zh-CN\",\"en\"]"), "{json}");
+        assert!(
+            json.contains("\"languagePair\":[\"zh-CN\",\"en\"]"),
+            "{json}"
+        );
         let parsed: SidebarConfig = serde_json::from_str(&json).unwrap();
         assert_eq!(parsed.language_pair.unwrap(), ["zh-CN", "en"]);
         assert!(validate(&config).is_ok());

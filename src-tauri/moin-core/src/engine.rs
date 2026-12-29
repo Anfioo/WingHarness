@@ -178,11 +178,16 @@ impl Engine {
         emitter: Arc<dyn Emitter>,
         downloads_dir: PathBuf,
     ) -> MoinResult<Self> {
-        tokio::fs::create_dir_all(&data_dir).await.map_err(|error| {
-            MoinError::io(format!("Could not create the moin data directory: {error}"))
-        })?;
+        tokio::fs::create_dir_all(&data_dir)
+            .await
+            .map_err(|error| {
+                MoinError::io(format!("Could not create the moin data directory: {error}"))
+            })?;
         let store = Store::open(&data_dir).await.map_err(|error| {
-            MoinError::io(format!("Could not open the downloads database: {}", error.message))
+            MoinError::io(format!(
+                "Could not open the downloads database: {}",
+                error.message
+            ))
         })?;
         let category_path = data_dir.join("categories.json");
         let categories = CategoryStore::load(&category_path);
@@ -304,7 +309,10 @@ impl Engine {
             }
         }
         if header_bytes > 64 * 1024 {
-            return Err(MoinError::invalid_input("headers", "Request headers exceed 64 KiB."));
+            return Err(MoinError::invalid_input(
+                "headers",
+                "Request headers exceed 64 KiB.",
+            ));
         }
         let settings = self.settings();
         let (suggested_category, available_categories) = {
@@ -346,7 +354,9 @@ impl Engine {
             .and_then(|item| item.incomplete_dir.as_deref())
             .filter(|value| !value.trim().is_empty())
             .map(PathBuf::from);
-        let folder = staging_folder.clone().unwrap_or_else(|| final_folder.clone());
+        let folder = staging_folder
+            .clone()
+            .unwrap_or_else(|| final_folder.clone());
         let final_dir = staging_folder
             .filter(|staging| staging != &final_folder)
             .map(|_| final_folder.to_string_lossy().into_owned());
@@ -432,10 +442,7 @@ impl Engine {
 
     pub async fn resume(&self, id: &str) -> MoinResult<()> {
         let task = self.task(id)?;
-        if !matches!(
-            task.status,
-            TaskStatus::Paused | TaskStatus::Failed
-        ) {
+        if !matches!(task.status, TaskStatus::Paused | TaskStatus::Failed) {
             return Err(MoinError::conflict(format!(
                 "A {} download cannot be resumed.",
                 task.status.as_str()
@@ -452,7 +459,9 @@ impl Engine {
             TaskStatus::Queued | TaskStatus::Paused | TaskStatus::Failed => {
                 self.set_status(id, TaskStatus::Canceled, None).await?;
             }
-            TaskStatus::Connecting | TaskStatus::Downloading => self.control(id)?.set(Signal::Cancel),
+            TaskStatus::Connecting | TaskStatus::Downloading => {
+                self.control(id)?.set(Signal::Cancel)
+            }
             _ => {
                 return Err(MoinError::conflict(format!(
                     "A {} download cannot be canceled.",
@@ -465,10 +474,7 @@ impl Engine {
 
     pub async fn retry(&self, id: &str) -> MoinResult<()> {
         let task = self.task(id)?;
-        if !matches!(
-            task.status,
-            TaskStatus::Failed | TaskStatus::Canceled
-        ) {
+        if !matches!(task.status, TaskStatus::Failed | TaskStatus::Canceled) {
             return Err(MoinError::conflict(format!(
                 "A {} download cannot be retried.",
                 task.status.as_str()
@@ -532,7 +538,9 @@ impl Engine {
     /// Rebuild the embedded HTTP client, so a proxy change in the app config
     /// takes effect for new downloads without restarting.
     pub fn refresh_network(&self) {
-        self.inner.embedded.reconfigure(net_config(&self.settings()));
+        self.inner
+            .embedded
+            .reconfigure(net_config(&self.settings()));
     }
 
     pub fn settings(&self) -> Settings {
@@ -599,19 +607,15 @@ impl Engine {
     }
 
     pub fn suggest_category(&self, url: &str, filename: Option<&str>) -> Option<String> {
-        guard(&self.inner.categories)
-            .ok()
-            .and_then(|categories| {
-                categories.suggest(url, filename, AddMethodKind::ManualLink, None)
-            })
+        guard(&self.inner.categories).ok().and_then(|categories| {
+            categories.suggest(url, filename, AddMethodKind::ManualLink, None)
+        })
     }
 
     pub fn categorize_capture(&self, url: &str, filename: Option<&str>) -> Option<String> {
-        guard(&self.inner.categories)
-            .ok()
-            .and_then(|categories| {
-                categories.suggest(url, filename, AddMethodKind::BrowserCapture, None)
-            })
+        guard(&self.inner.categories).ok().and_then(|categories| {
+            categories.suggest(url, filename, AddMethodKind::BrowserCapture, None)
+        })
     }
 
     pub async fn create_category(&self, category: Category) -> MoinResult<Vec<Category>> {
@@ -714,8 +718,8 @@ impl Engine {
             } else {
                 staging_dir.clone().unwrap_or_else(|| save_dir.clone())
             };
-            let final_dir = (!finished && folder != save_dir)
-                .then(|| save_dir.to_string_lossy().into_owned());
+            let final_dir =
+                (!finished && folder != save_dir).then(|| save_dir.to_string_lossy().into_owned());
             let current_folder = Path::new(&task.dest).parent().map(Path::to_path_buf);
             if current_folder.as_deref() == Some(folder.as_path()) {
                 // Already in the right folder: only the label and the pending
@@ -743,10 +747,7 @@ impl Engine {
                     .and_then(|name| name.to_str())
                     .unwrap_or_default()
                     .to_string();
-                let destination = target_dest
-                    .parent()
-                    .unwrap_or(&folder)
-                    .join(&name);
+                let destination = target_dest.parent().unwrap_or(&folder).join(&name);
                 self.move_file(&id, &source, &destination)
                     .await
                     .map_err(MoinError::io)?;
@@ -1003,7 +1004,9 @@ impl Engine {
         // attempts instead of reporting the speed of its last slice.
         let elapsed = started.elapsed().as_millis().min(i64::MAX as u128) as i64;
         let _ = self
-            .mutate(&id, |task| task.active_ms = task.active_ms.saturating_add(elapsed))
+            .mutate(&id, |task| {
+                task.active_ms = task.active_ms.saturating_add(elapsed)
+            })
             .await;
         self.finish(&id, outcome).await;
     }
@@ -1057,12 +1060,7 @@ impl Engine {
 
     /// Record the terminal status together with the byte count the files on
     /// disk actually hold, so a paused or failed row never over-reports.
-    async fn settle(
-        &self,
-        id: &str,
-        status: TaskStatus,
-        error: Option<String>,
-    ) -> Option<Task> {
+    async fn settle(&self, id: &str, status: TaskStatus, error: Option<String>) -> Option<Task> {
         let current = self.task(id).ok()?;
         let measured = if status == TaskStatus::Completed {
             tokio::fs::metadata(&current.dest)
@@ -1133,31 +1131,33 @@ impl Engine {
         let engine = self.clone();
         let task_id = id.to_string();
         let sampler = Arc::new(Mutex::new(SpeedSampler::new()));
-        Arc::new(move |received: u64, total: Option<u64>, segments: &[SegmentProgress]| {
-            let speed = sampler
-                .lock()
-                .map(|mut sampler| sampler.sample(received))
-                .unwrap_or(0);
-            if let Ok(mut tasks) = guard(&engine.inner.tasks) {
-                if let Some(current) = tasks.get_mut(&task_id) {
-                    current.received = received;
-                    if total.is_some() {
-                        current.total = total;
-                    }
-                    if current.status == TaskStatus::Connecting {
-                        current.status = TaskStatus::Downloading;
+        Arc::new(
+            move |received: u64, total: Option<u64>, segments: &[SegmentProgress]| {
+                let speed = sampler
+                    .lock()
+                    .map(|mut sampler| sampler.sample(received))
+                    .unwrap_or(0);
+                if let Ok(mut tasks) = guard(&engine.inner.tasks) {
+                    if let Some(current) = tasks.get_mut(&task_id) {
+                        current.received = received;
+                        if total.is_some() {
+                            current.total = total;
+                        }
+                        if current.status == TaskStatus::Connecting {
+                            current.status = TaskStatus::Downloading;
+                        }
                     }
                 }
-            }
-            engine.inner.emitter.progress(TaskProgress {
-                id: task_id.clone(),
-                received,
-                total,
-                speed,
-                status: TaskStatus::Downloading,
-                segments: segments.to_vec(),
-            });
-        })
+                engine.inner.emitter.progress(TaskProgress {
+                    id: task_id.clone(),
+                    received,
+                    total,
+                    speed,
+                    status: TaskStatus::Downloading,
+                    segments: segments.to_vec(),
+                });
+            },
+        )
     }
 
     /// Move a finished download out of the staging folder into its category
@@ -1167,9 +1167,9 @@ impl Engine {
             return Ok(());
         };
         let folder = PathBuf::from(final_dir);
-        tokio::fs::create_dir_all(&folder)
-            .await
-            .map_err(|error| format!("Could not create the category destination directory: {error}"))?;
+        tokio::fs::create_dir_all(&folder).await.map_err(|error| {
+            format!("Could not create the category destination directory: {error}")
+        })?;
         let target = self
             .reserve_destination(&folder, &task.filename)
             .map_err(|error| error.message)?;
@@ -1198,9 +1198,9 @@ impl Engine {
             return Ok(());
         }
         if let Some(parent) = target.parent() {
-            tokio::fs::create_dir_all(parent).await.map_err(|error| {
-                format!("Could not create {}: {error}", parent.display())
-            })?;
+            tokio::fs::create_dir_all(parent)
+                .await
+                .map_err(|error| format!("Could not create {}: {error}", parent.display()))?;
         }
         if tokio::fs::rename(source, target).await.is_ok() {
             return Ok(());
@@ -1326,10 +1326,8 @@ fn split_extension(filename: &str) -> (&str, &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::{Engine, Emitter};
-    use crate::models::{
-        Category, Settings, Task, TaskKind, TaskProgress, TaskStatus,
-    };
+    use super::{Emitter, Engine};
+    use crate::models::{Category, Settings, Task, TaskKind, TaskProgress, TaskStatus};
     use crate::store::Store;
     use std::collections::BTreeMap;
     use std::path::{Path, PathBuf};
@@ -1619,9 +1617,7 @@ mod tests {
     async fn retry_requeues_a_failed_download_without_clearing_progress() {
         // Phase 1: a body shorter than its own Content-Length fails the
         // transfer after 40 bytes, leaving a `.part` behind.
-        let short_listener = tokio::net::TcpListener::bind("127.0.0.1:0")
-            .await
-            .unwrap();
+        let short_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let short_address = short_listener.local_addr().unwrap();
         let short_server = tokio::spawn(async move {
             let (mut socket, _) = short_listener.accept().await.unwrap();
@@ -1663,18 +1659,13 @@ mod tests {
             )
             .await
             .unwrap();
-        let failed = wait_for(&engine, &task.id, |task| {
-            task.status == TaskStatus::Failed
-        })
-        .await;
+        let failed = wait_for(&engine, &task.id, |task| task.status == TaskStatus::Failed).await;
         short_server.await.unwrap();
         assert_eq!(failed.received, 40, "the partial holds the received bytes");
 
         // Phase 2: occupy the only slot with a request the server never
         // answers, so the retried task has to wait in the queue.
-        let hang_listener = tokio::net::TcpListener::bind("127.0.0.1:0")
-            .await
-            .unwrap();
+        let hang_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let hang_address = hang_listener.local_addr().unwrap();
         let holder = tokio::spawn(async move {
             let mut sockets = Vec::new();
@@ -1897,11 +1888,7 @@ mod tests {
         engine.shutdown().await;
     }
 
-    async fn wait_for(
-        engine: &Engine,
-        id: &str,
-        predicate: impl Fn(&Task) -> bool,
-    ) -> Task {
+    async fn wait_for(engine: &Engine, id: &str, predicate: impl Fn(&Task) -> bool) -> Task {
         let deadline = tokio::time::Instant::now() + Duration::from_secs(15);
         loop {
             let current = engine
@@ -1927,9 +1914,7 @@ mod tests {
     #[tokio::test]
     async fn segmented_download_reports_a_live_speed() {
         let body: Vec<u8> = (0..256 * 1024).map(|value| (value % 251) as u8).collect();
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
-            .await
-            .unwrap();
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
         let source = Arc::new(body.clone());
         let server = tokio::spawn(async move {
@@ -2029,9 +2014,7 @@ mod tests {
     #[tokio::test]
     async fn queued_http_download_falls_back_when_range_is_not_supported() {
         let body = b"wingharness download smoke test".to_vec();
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
-            .await
-            .unwrap();
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
         let payload = body.clone();
         let server = tokio::spawn(async move {

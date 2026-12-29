@@ -135,7 +135,8 @@ pub fn sanitize_request_for_export(
         .collect();
     sanitized.folder_path = sanitize_export_text(&sanitized.folder_path, options);
     sanitized.script_pre_request = sanitize_export_text(&sanitized.script_pre_request, options);
-    sanitized.script_after_response = sanitize_export_text(&sanitized.script_after_response, options);
+    sanitized.script_after_response =
+        sanitize_export_text(&sanitized.script_after_response, options);
     sanitized.script_active_phase = sanitize_export_text(&sanitized.script_active_phase, options);
     sanitized.script_last_run_at = sanitize_export_text(&sanitized.script_last_run_at, options);
     sanitized.script_last_phase = sanitize_export_text(&sanitized.script_last_phase, options);
@@ -164,31 +165,44 @@ pub fn sanitize_request_for_export(
     sanitized.auth.api_key_value = sanitize_export_text(&sanitized.auth.api_key_value, options);
     sanitized.auth.api_key_in = sanitize_export_text(&sanitized.auth.api_key_in, options);
 
-    sanitized.auth.oauth2.grant_type = sanitize_export_text(&sanitized.auth.oauth2.grant_type, options);
+    sanitized.auth.oauth2.grant_type =
+        sanitize_export_text(&sanitized.auth.oauth2.grant_type, options);
     sanitized.auth.oauth2.auth_url = sanitize_export_text(&sanitized.auth.oauth2.auth_url, options);
-    sanitized.auth.oauth2.token_url = sanitize_export_text(&sanitized.auth.oauth2.token_url, options);
-    sanitized.auth.oauth2.callback_url = sanitize_export_text(&sanitized.auth.oauth2.callback_url, options);
-    sanitized.auth.oauth2.client_id = sanitize_export_text(&sanitized.auth.oauth2.client_id, options);
-    sanitized.auth.oauth2.client_secret = sanitize_export_text(&sanitized.auth.oauth2.client_secret, options);
+    sanitized.auth.oauth2.token_url =
+        sanitize_export_text(&sanitized.auth.oauth2.token_url, options);
+    sanitized.auth.oauth2.callback_url =
+        sanitize_export_text(&sanitized.auth.oauth2.callback_url, options);
+    sanitized.auth.oauth2.client_id =
+        sanitize_export_text(&sanitized.auth.oauth2.client_id, options);
+    sanitized.auth.oauth2.client_secret =
+        sanitize_export_text(&sanitized.auth.oauth2.client_secret, options);
     sanitized.auth.oauth2.scope = sanitize_export_text(&sanitized.auth.oauth2.scope, options);
     sanitized.auth.oauth2.audience = sanitize_export_text(&sanitized.auth.oauth2.audience, options);
     sanitized.auth.oauth2.resource = sanitize_export_text(&sanitized.auth.oauth2.resource, options);
     sanitized.auth.oauth2.authorization_code =
         sanitize_export_text(&sanitized.auth.oauth2.authorization_code, options);
-    sanitized.auth.oauth2.access_token = sanitize_export_text(&sanitized.auth.oauth2.access_token, options);
-    sanitized.auth.oauth2.refresh_token = sanitize_export_text(&sanitized.auth.oauth2.refresh_token, options);
-    sanitized.auth.oauth2.token_type = sanitize_export_text(&sanitized.auth.oauth2.token_type, options);
-    sanitized.auth.oauth2.expires_at = sanitize_export_text(&sanitized.auth.oauth2.expires_at, options);
+    sanitized.auth.oauth2.access_token =
+        sanitize_export_text(&sanitized.auth.oauth2.access_token, options);
+    sanitized.auth.oauth2.refresh_token =
+        sanitize_export_text(&sanitized.auth.oauth2.refresh_token, options);
+    sanitized.auth.oauth2.token_type =
+        sanitize_export_text(&sanitized.auth.oauth2.token_type, options);
+    sanitized.auth.oauth2.expires_at =
+        sanitize_export_text(&sanitized.auth.oauth2.expires_at, options);
     sanitized.auth.oauth2.username = sanitize_export_text(&sanitized.auth.oauth2.username, options);
     sanitized.auth.oauth2.password = sanitize_export_text(&sanitized.auth.oauth2.password, options);
-    sanitized.auth.oauth2.code_verifier = sanitize_export_text(&sanitized.auth.oauth2.code_verifier, options);
+    sanitized.auth.oauth2.code_verifier =
+        sanitize_export_text(&sanitized.auth.oauth2.code_verifier, options);
     sanitized.auth.oauth2.state = sanitize_export_text(&sanitized.auth.oauth2.state, options);
     sanitized.auth.oauth2.client_auth_method =
         sanitize_export_text(&sanitized.auth.oauth2.client_auth_method, options);
     sanitize_oauth_rows(&mut sanitized.auth.oauth2.extra_token_params, options);
-    sanitized.auth.oauth2.last_error = sanitize_export_text(&sanitized.auth.oauth2.last_error, options);
-    sanitized.auth.oauth2.last_warning = sanitize_export_text(&sanitized.auth.oauth2.last_warning, options);
-    sanitized.auth.oauth2.last_status = sanitize_export_text(&sanitized.auth.oauth2.last_status, options);
+    sanitized.auth.oauth2.last_error =
+        sanitize_export_text(&sanitized.auth.oauth2.last_error, options);
+    sanitized.auth.oauth2.last_warning =
+        sanitize_export_text(&sanitized.auth.oauth2.last_warning, options);
+    sanitized.auth.oauth2.last_status =
+        sanitize_export_text(&sanitized.auth.oauth2.last_status, options);
 
     sanitized.grpc_proto_file_path = sanitize_export_text(&sanitized.grpc_proto_file_path, options);
     sanitized.grpc_method_path = sanitize_export_text(&sanitized.grpc_method_path, options);
@@ -324,7 +338,10 @@ fn auth_to_compact(auth: &super::models::AuthRecord) -> Option<Value> {
     insert_non_empty_string(&mut map, "apiKeyName", &auth.api_key_name);
     insert_non_empty_string(&mut map, "apiKeyValue", &auth.api_key_value);
     if !auth.api_key_in.trim().is_empty() && auth.api_key_in != "header" {
-        map.insert("apiKeyIn".to_string(), Value::String(auth.api_key_in.clone()));
+        map.insert(
+            "apiKeyIn".to_string(),
+            Value::String(auth.api_key_in.clone()),
+        );
     }
     if let Some(oauth) = oauth_to_compact(&auth.oauth2) {
         map.insert("oauth2".to_string(), oauth);
@@ -390,7 +407,10 @@ fn compact_request_name(request: &RequestRecord) -> String {
 
 fn request_to_compact_kivo_value(request: &RequestRecord) -> Value {
     let mut map = Map::new();
-    map.insert("name".to_string(), Value::String(compact_request_name(request)));
+    map.insert(
+        "name".to_string(),
+        Value::String(compact_request_name(request)),
+    );
     insert_non_empty_string(&mut map, "requestMode", &request.request_mode);
     insert_non_empty_string(&mut map, "method", &request.method);
     insert_non_empty_string(&mut map, "url", &request.url);
@@ -409,7 +429,10 @@ fn request_to_compact_kivo_value(request: &RequestRecord) -> Value {
     }
 
     if !request.body_type.trim().is_empty() && request.body_type != "none" {
-        map.insert("bodyType".to_string(), Value::String(request.body_type.clone()));
+        map.insert(
+            "bodyType".to_string(),
+            Value::String(request.body_type.clone()),
+        );
     }
     if let Some(body) = request_text_or_json_to_compact(&request.body) {
         map.insert("body".to_string(), body);
@@ -478,7 +501,13 @@ fn request_to_compact_kivo_value(request: &RequestRecord) -> Value {
     if !request.tags.is_empty() {
         map.insert(
             "tags".to_string(),
-            Value::Array(request.tags.iter().map(|tag| Value::String(tag.clone())).collect()),
+            Value::Array(
+                request
+                    .tags
+                    .iter()
+                    .map(|tag| Value::String(tag.clone()))
+                    .collect(),
+            ),
         );
     }
     if !request.url_encoding {
@@ -505,7 +534,11 @@ fn request_to_compact_kivo_value(request: &RequestRecord) -> Value {
     insert_non_empty_string(&mut map, "folderPath", &request.folder_path);
 
     insert_non_empty_string(&mut map, "scriptPreRequest", &request.script_pre_request);
-    insert_non_empty_string(&mut map, "scriptAfterResponse", &request.script_after_response);
+    insert_non_empty_string(
+        &mut map,
+        "scriptAfterResponse",
+        &request.script_after_response,
+    );
 
     Value::Object(map)
 }
@@ -635,38 +668,66 @@ pub fn prepare_collection_for_kivo_export(
                 default_auth: setting.default_auth.clone(),
             };
             sanitize_key_value_rows(&mut next.default_headers, options);
-            next.default_auth.auth_type = sanitize_export_text(&next.default_auth.auth_type, options);
+            next.default_auth.auth_type =
+                sanitize_export_text(&next.default_auth.auth_type, options);
             next.default_auth.token = sanitize_export_text(&next.default_auth.token, options);
             next.default_auth.username = sanitize_export_text(&next.default_auth.username, options);
             next.default_auth.password = sanitize_export_text(&next.default_auth.password, options);
-            next.default_auth.custom_scheme = sanitize_export_text(&next.default_auth.custom_scheme, options);
-            next.default_auth.custom_value = sanitize_export_text(&next.default_auth.custom_value, options);
-            next.default_auth.api_key_name = sanitize_export_text(&next.default_auth.api_key_name, options);
-            next.default_auth.api_key_value = sanitize_export_text(&next.default_auth.api_key_value, options);
-            next.default_auth.api_key_in = sanitize_export_text(&next.default_auth.api_key_in, options);
-            next.default_auth.oauth2.grant_type = sanitize_export_text(&next.default_auth.oauth2.grant_type, options);
-            next.default_auth.oauth2.auth_url = sanitize_export_text(&next.default_auth.oauth2.auth_url, options);
-            next.default_auth.oauth2.token_url = sanitize_export_text(&next.default_auth.oauth2.token_url, options);
-            next.default_auth.oauth2.callback_url = sanitize_export_text(&next.default_auth.oauth2.callback_url, options);
-            next.default_auth.oauth2.client_id = sanitize_export_text(&next.default_auth.oauth2.client_id, options);
-            next.default_auth.oauth2.client_secret = sanitize_export_text(&next.default_auth.oauth2.client_secret, options);
-            next.default_auth.oauth2.scope = sanitize_export_text(&next.default_auth.oauth2.scope, options);
-            next.default_auth.oauth2.audience = sanitize_export_text(&next.default_auth.oauth2.audience, options);
-            next.default_auth.oauth2.resource = sanitize_export_text(&next.default_auth.oauth2.resource, options);
-            next.default_auth.oauth2.authorization_code = sanitize_export_text(&next.default_auth.oauth2.authorization_code, options);
-            next.default_auth.oauth2.access_token = sanitize_export_text(&next.default_auth.oauth2.access_token, options);
-            next.default_auth.oauth2.refresh_token = sanitize_export_text(&next.default_auth.oauth2.refresh_token, options);
-            next.default_auth.oauth2.token_type = sanitize_export_text(&next.default_auth.oauth2.token_type, options);
-            next.default_auth.oauth2.expires_at = sanitize_export_text(&next.default_auth.oauth2.expires_at, options);
-            next.default_auth.oauth2.username = sanitize_export_text(&next.default_auth.oauth2.username, options);
-            next.default_auth.oauth2.password = sanitize_export_text(&next.default_auth.oauth2.password, options);
-            next.default_auth.oauth2.code_verifier = sanitize_export_text(&next.default_auth.oauth2.code_verifier, options);
-            next.default_auth.oauth2.state = sanitize_export_text(&next.default_auth.oauth2.state, options);
-            next.default_auth.oauth2.client_auth_method = sanitize_export_text(&next.default_auth.oauth2.client_auth_method, options);
+            next.default_auth.custom_scheme =
+                sanitize_export_text(&next.default_auth.custom_scheme, options);
+            next.default_auth.custom_value =
+                sanitize_export_text(&next.default_auth.custom_value, options);
+            next.default_auth.api_key_name =
+                sanitize_export_text(&next.default_auth.api_key_name, options);
+            next.default_auth.api_key_value =
+                sanitize_export_text(&next.default_auth.api_key_value, options);
+            next.default_auth.api_key_in =
+                sanitize_export_text(&next.default_auth.api_key_in, options);
+            next.default_auth.oauth2.grant_type =
+                sanitize_export_text(&next.default_auth.oauth2.grant_type, options);
+            next.default_auth.oauth2.auth_url =
+                sanitize_export_text(&next.default_auth.oauth2.auth_url, options);
+            next.default_auth.oauth2.token_url =
+                sanitize_export_text(&next.default_auth.oauth2.token_url, options);
+            next.default_auth.oauth2.callback_url =
+                sanitize_export_text(&next.default_auth.oauth2.callback_url, options);
+            next.default_auth.oauth2.client_id =
+                sanitize_export_text(&next.default_auth.oauth2.client_id, options);
+            next.default_auth.oauth2.client_secret =
+                sanitize_export_text(&next.default_auth.oauth2.client_secret, options);
+            next.default_auth.oauth2.scope =
+                sanitize_export_text(&next.default_auth.oauth2.scope, options);
+            next.default_auth.oauth2.audience =
+                sanitize_export_text(&next.default_auth.oauth2.audience, options);
+            next.default_auth.oauth2.resource =
+                sanitize_export_text(&next.default_auth.oauth2.resource, options);
+            next.default_auth.oauth2.authorization_code =
+                sanitize_export_text(&next.default_auth.oauth2.authorization_code, options);
+            next.default_auth.oauth2.access_token =
+                sanitize_export_text(&next.default_auth.oauth2.access_token, options);
+            next.default_auth.oauth2.refresh_token =
+                sanitize_export_text(&next.default_auth.oauth2.refresh_token, options);
+            next.default_auth.oauth2.token_type =
+                sanitize_export_text(&next.default_auth.oauth2.token_type, options);
+            next.default_auth.oauth2.expires_at =
+                sanitize_export_text(&next.default_auth.oauth2.expires_at, options);
+            next.default_auth.oauth2.username =
+                sanitize_export_text(&next.default_auth.oauth2.username, options);
+            next.default_auth.oauth2.password =
+                sanitize_export_text(&next.default_auth.oauth2.password, options);
+            next.default_auth.oauth2.code_verifier =
+                sanitize_export_text(&next.default_auth.oauth2.code_verifier, options);
+            next.default_auth.oauth2.state =
+                sanitize_export_text(&next.default_auth.oauth2.state, options);
+            next.default_auth.oauth2.client_auth_method =
+                sanitize_export_text(&next.default_auth.oauth2.client_auth_method, options);
             sanitize_oauth_rows(&mut next.default_auth.oauth2.extra_token_params, options);
-            next.default_auth.oauth2.last_error = sanitize_export_text(&next.default_auth.oauth2.last_error, options);
-            next.default_auth.oauth2.last_warning = sanitize_export_text(&next.default_auth.oauth2.last_warning, options);
-            next.default_auth.oauth2.last_status = sanitize_export_text(&next.default_auth.oauth2.last_status, options);
+            next.default_auth.oauth2.last_error =
+                sanitize_export_text(&next.default_auth.oauth2.last_error, options);
+            next.default_auth.oauth2.last_warning =
+                sanitize_export_text(&next.default_auth.oauth2.last_warning, options);
+            next.default_auth.oauth2.last_status =
+                sanitize_export_text(&next.default_auth.oauth2.last_status, options);
             next
         })
         .collect();
@@ -985,8 +1046,17 @@ pub fn requests_to_insomnia_doc(requests: &[RequestRecord], name: &str) -> serde
     for request in requests {
         let mut parent_id = "wrk_kivo".to_string();
         let mut path = String::new();
-        for segment in request.folder_path.split('/').map(str::trim).filter(|part| !part.is_empty()) {
-            path = if path.is_empty() { segment.to_string() } else { format!("{path}/{segment}") };
+        for segment in request
+            .folder_path
+            .split('/')
+            .map(str::trim)
+            .filter(|part| !part.is_empty())
+        {
+            path = if path.is_empty() {
+                segment.to_string()
+            } else {
+                format!("{path}/{segment}")
+            };
             let id = format!("fld_{}", sanitize_export_id(&path));
             if !folder_ids.contains_key(&path) {
                 resources.push(serde_json::json!({
@@ -1002,7 +1072,9 @@ pub fn requests_to_insomnia_doc(requests: &[RequestRecord], name: &str) -> serde
 
         let body_text = match &request.body {
             RequestTextOrJson::Text(text) => text.clone(),
-            RequestTextOrJson::Json(value) => serde_json::to_string_pretty(value).unwrap_or_default(),
+            RequestTextOrJson::Json(value) => {
+                serde_json::to_string_pretty(value).unwrap_or_default()
+            }
         };
         resources.push(serde_json::json!({
             "_id": format!("req_{}", sanitize_export_id(&format!("{}-{}", request.folder_path, request.name))),
@@ -1032,7 +1104,13 @@ pub fn requests_to_insomnia_doc(requests: &[RequestRecord], name: &str) -> serde
 fn sanitize_export_id(value: &str) -> String {
     value
         .chars()
-        .map(|ch| if ch.is_ascii_alphanumeric() { ch.to_ascii_lowercase() } else { '_' })
+        .map(|ch| {
+            if ch.is_ascii_alphanumeric() {
+                ch.to_ascii_lowercase()
+            } else {
+                '_'
+            }
+        })
         .collect::<String>()
         .trim_matches('_')
         .to_string()

@@ -1266,14 +1266,7 @@ fn project_scan_candidate_diff_impl(
             ),
         ));
     }
-    assets::scan::candidate_file_diff(
-        &store,
-        Scope::Project,
-        &root,
-        kind,
-        id,
-        relative_path,
-    )
+    assets::scan::candidate_file_diff(&store, Scope::Project, &root, kind, id, relative_path)
 }
 
 fn supported_agents_impl(
@@ -1646,10 +1639,7 @@ pub async fn agent_sync_project_scan_index(
     project_id: String,
     state: State<'_, AgentSyncState>,
 ) -> Result<Option<ScanIndex>, AgentSyncError> {
-    run_blocking(&state, move |dir| {
-        project_scan_index_impl(dir, &project_id)
-    })
-    .await
+    run_blocking(&state, move |dir| project_scan_index_impl(dir, &project_id)).await
 }
 
 /// Marks one project candidate's decision (pending / imported / ignore).
@@ -2152,7 +2142,11 @@ mod tests {
         fs::create_dir_all(&dir).unwrap();
         let main = dir.join("repo");
         assets::repo::init(&main, None).unwrap();
-        stage_skill(&main, "web-search", "---\nname: web-search\n---\n\nSearch.\n");
+        stage_skill(
+            &main,
+            "web-search",
+            "---\nname: web-search\n---\n\nSearch.\n",
+        );
         let state = state_root(&dir);
         let version = publish_skill(&main, &state, "web-search");
 
@@ -2179,7 +2173,9 @@ mod tests {
         let plan = plan_impl(&dir, &request).unwrap();
         assert!(!plan.writes.is_empty(), "{:?}", plan.skipped);
         assert!(
-            plan.skipped.iter().all(|line| !line.contains("does not exist")),
+            plan.skipped
+                .iter()
+                .all(|line| !line.contains("does not exist")),
             "{:?}",
             plan.skipped
         );
@@ -2204,7 +2200,10 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(forked.version, version);
-        assert_eq!(forked.base_global_version.as_deref(), Some(version.as_str()));
+        assert_eq!(
+            forked.base_global_version.as_deref(),
+            Some(version.as_str())
+        );
 
         let _ = fs::remove_dir_all(&dir);
     }
@@ -2256,7 +2255,10 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(forked.version, version);
-        assert_eq!(forked.base_global_version.as_deref(), Some(version.as_str()));
+        assert_eq!(
+            forked.base_global_version.as_deref(),
+            Some(version.as_str())
+        );
 
         let global = load_global(&dir).unwrap();
         let entry = global

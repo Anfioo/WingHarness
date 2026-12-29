@@ -135,7 +135,9 @@ pub(crate) fn remember_at(file: &Path, root: &str) -> Result<Projects, String> {
     }
     let key = project_key(root);
     let mut projects = load_at(file);
-    projects.recent.retain(|entry| project_key(&entry.path) != key);
+    projects
+        .recent
+        .retain(|entry| project_key(&entry.path) != key);
     projects.recent.insert(
         0,
         ProjectEntry {
@@ -160,7 +162,9 @@ pub fn forget(root: &str) -> Result<Projects, String> {
 pub(crate) fn forget_at(file: &Path, root: &str) -> Result<Projects, String> {
     let key = project_key(root.trim());
     let mut projects = load_at(file);
-    projects.recent.retain(|entry| project_key(&entry.path) != key);
+    projects
+        .recent
+        .retain(|entry| project_key(&entry.path) != key);
     if project_key(&projects.active) == key {
         projects.active = projects
             .recent
@@ -205,10 +209,8 @@ mod tests {
 
     impl Scratch {
         fn new(tag: &str) -> Self {
-            let dir = std::env::temp_dir().join(format!(
-                "wingharness-projects-{tag}-{}",
-                std::process::id()
-            ));
+            let dir = std::env::temp_dir()
+                .join(format!("wingharness-projects-{tag}-{}", std::process::id()));
             let _ = fs::remove_dir_all(&dir);
             fs::create_dir_all(&dir).unwrap();
             Self(dir.join(FILE_NAME))
@@ -274,7 +276,10 @@ mod tests {
         }
         let projects = load_at(&scratch.0);
         assert_eq!(projects.recent.len(), MAX_RECENT);
-        assert_eq!(projects.recent[0].path, format!(r"M:\work\{}", MAX_RECENT + 4));
+        assert_eq!(
+            projects.recent[0].path,
+            format!(r"M:\work\{}", MAX_RECENT + 4)
+        );
     }
 
     #[test]

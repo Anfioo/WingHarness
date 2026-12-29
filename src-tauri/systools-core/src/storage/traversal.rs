@@ -13,6 +13,11 @@ use crate::filesystem::metadata::{
     diagnostic_path, finalize_metadata_fingerprint, is_link_like, metadata_fingerprint_entry,
     modified_ms, native_path_string, scan_entry_metadata, MetadataFingerprintEntry,
 };
+use crate::platform::contracts::{
+    current_platform, FastAnalysisFile, FastAnalysisQuery, FastAnalysisRecord,
+    FastAnalysisScanError, FastAnalysisSummary, FilesystemChangeToken, LargeFileCandidateScanError,
+    LargeFileCandidateSummary, Platform, ScanPurpose,
+};
 use crate::shared::operation::{
     CoordinatedOperationKind, OperationGuard, OPERATION_CANCELLED_ERROR,
 };
@@ -24,11 +29,6 @@ use crate::storage::large_files::models::{
     LargeFileScanMode, LargeFilesResult, LARGE_FILE_CANDIDATE_FLOOR_BYTES,
 };
 use crate::storage::StorageScanExclusions;
-use crate::platform::contracts::{
-    current_platform, FastAnalysisFile, FastAnalysisQuery, FastAnalysisRecord,
-    FastAnalysisScanError, FastAnalysisSummary, FilesystemChangeToken, LargeFileCandidateScanError,
-    LargeFileCandidateSummary, Platform, ScanPurpose,
-};
 
 mod analysis_omissions;
 use analysis_omissions::Omission;
@@ -502,17 +502,15 @@ impl StorageTraversal {
                 refresh,
                 generation: operation.id(),
                 expected_mutation_revision: cache_mutation_revision,
-                configuration_fingerprint:
-                    analysis_coverage::configuration_fingerprint(
-                        exclusions.configuration_fingerprint(),
-                        analysis_coverage::process_elevation(),
-                    ),
+                configuration_fingerprint: analysis_coverage::configuration_fingerprint(
+                    exclusions.configuration_fingerprint(),
+                    analysis_coverage::process_elevation(),
+                ),
                 excluded_roots: exclusions.roots(),
             },
         )?;
         if published {
-            result.index_snapshot =
-                Some(crate::storage::analysis::models::AnalysisIndexSnapshot {
+            result.index_snapshot = Some(crate::storage::analysis::models::AnalysisIndexSnapshot {
                 root: root.clone(),
                 generation: operation.id(),
                 mutation_revision: cache_mutation_revision,

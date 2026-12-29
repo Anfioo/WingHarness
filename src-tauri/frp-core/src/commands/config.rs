@@ -7,8 +7,8 @@
 
 use crate::error::{FrpError, FrpResult};
 use crate::models::{
-    ConfigImportPreview, ConfigImportResult, ConfigImportSource, ConfigPreview,
-    ConfigVerifyResult, RuntimePolicy,
+    ConfigImportPreview, ConfigImportResult, ConfigImportSource, ConfigPreview, ConfigVerifyResult,
+    RuntimePolicy,
 };
 use crate::state::FrpState;
 use crate::{config, store};
@@ -35,10 +35,7 @@ pub(crate) async fn preview(state: &FrpState, profile_id: &str) -> FrpResult<Con
     config::preview(&workspace, profile_id)
 }
 
-pub(crate) async fn verify(
-    state: &FrpState,
-    profile_id: &str,
-) -> FrpResult<ConfigVerifyResult> {
+pub(crate) async fn verify(state: &FrpState, profile_id: &str) -> FrpResult<ConfigVerifyResult> {
     let profile_id = require_id(profile_id)?.to_string();
 
     let snapshot = store::current(state)?;
@@ -64,9 +61,7 @@ pub(crate) async fn verify(
 
 /// Read and parse the source; nothing is written, so the preview is safe to
 /// call on every keystroke or file pick.
-pub(crate) async fn import_preview(
-    source: ConfigImportSource,
-) -> FrpResult<ConfigImportPreview> {
+pub(crate) async fn import_preview(source: ConfigImportSource) -> FrpResult<ConfigImportPreview> {
     let parsed = crate::config_import::load(&source)?;
     Ok(crate::config_import::preview(&parsed))
 }

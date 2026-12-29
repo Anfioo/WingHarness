@@ -105,7 +105,12 @@ fn env_value(raw: &str) -> String {
             };
         }
     }
-    value.split('#').next().unwrap_or_default().trim().to_string()
+    value
+        .split('#')
+        .next()
+        .unwrap_or_default()
+        .trim()
+        .to_string()
 }
 
 #[cfg(test)]
@@ -150,7 +155,10 @@ mod tests {
             "https://x"
         );
         assert_eq!(provider.settings_config["env"]["GEMINI_SANDBOX"], "docker");
-        assert_eq!(provider.settings_config["config"]["model"]["name"], "gemini-2");
+        assert_eq!(
+            provider.settings_config["config"]["model"]["name"],
+            "gemini-2"
+        );
         assert_eq!(provider.category.as_deref(), Some("custom"));
         std::fs::remove_file(&env).unwrap();
         std::fs::remove_file(&settings).unwrap();

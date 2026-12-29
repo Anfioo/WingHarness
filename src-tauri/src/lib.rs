@@ -183,10 +183,8 @@ pub fn run() {
                         let minutes = config::load().vault.auto_lock_minutes;
                         if let Some(engine) = vault_core::engine::try_global() {
                             if engine.idle_check(minutes).unwrap_or(false) {
-                                let _ = lock_app.emit(
-                                    "vault:locked",
-                                    serde_json::json!({ "reason": "idle" }),
-                                );
+                                let _ = lock_app
+                                    .emit("vault:locked", serde_json::json!({ "reason": "idle" }));
                             }
                         }
                     }
@@ -298,8 +296,8 @@ pub fn run() {
                 commands::file_association::restore_md_association_at_startup();
                 // The keyboard statistics page keeps `stats.json` and
                 // `settings.json` under `<data dir>/keyboard-view`.
-                let _ = keyboard_view_core::paths::CONFIG_DIR
-                    .set(config::dir().join("keyboard-view"));
+                let _ =
+                    keyboard_view_core::paths::CONFIG_DIR.set(config::dir().join("keyboard-view"));
                 app.manage(keyboard_view_core::KeyboardViewState::new());
                 keyboard_view_core::start_background(app.handle());
                 // The environment page keeps `history.json` and `scan_dirs.json`
@@ -467,7 +465,9 @@ pub fn run() {
         if matches!(event, tauri::WindowEvent::Destroyed) {
             if let Some(vault) = vault_core::engine::try_global() {
                 if vault.end_session(window.label()) {
-                    let _ = window.app_handle().emit("vault:changed", serde_json::json!({}));
+                    let _ = window
+                        .app_handle()
+                        .emit("vault:changed", serde_json::json!({}));
                 }
             }
             // The browser tabs are raw wry child webviews, not Tauri webviews:

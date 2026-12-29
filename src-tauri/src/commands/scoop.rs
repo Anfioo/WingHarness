@@ -371,7 +371,9 @@ fn resolve_choice(choice: &ScoopPathChoice, kind: PathKind) -> Result<PathBuf, S
 /// A Windows junction reports its target through `read_link`, and the target
 /// comes back verbatim (`\\?\C:\…` or `\??\C:\…`).
 fn read_link_target(path: &Path) -> Option<PathBuf> {
-    fs::read_link(path).ok().map(|target| strip_verbatim(&target))
+    fs::read_link(path)
+        .ok()
+        .map(|target| strip_verbatim(&target))
 }
 
 fn strip_verbatim(path: &Path) -> PathBuf {
@@ -387,15 +389,27 @@ fn strip_verbatim(path: &Path) -> PathBuf {
 /// Lexical comparison: canonicalising would resolve a junction into its
 /// target, which is exactly the distinction the caller is asking about.
 fn same_path(left: &Path, right: &Path) -> bool {
-    let left = left.to_string_lossy().trim_end_matches(['\\', '/']).to_string();
-    let right = right.to_string_lossy().trim_end_matches(['\\', '/']).to_string();
+    let left = left
+        .to_string_lossy()
+        .trim_end_matches(['\\', '/'])
+        .to_string();
+    let right = right
+        .to_string_lossy()
+        .trim_end_matches(['\\', '/'])
+        .to_string();
     left.eq_ignore_ascii_case(&right)
 }
 
 /// True when `child` is strictly below `parent` lexically.
 fn is_inside(child: &Path, parent: &Path) -> bool {
-    let child = child.to_string_lossy().trim_end_matches(['\\', '/']).to_lowercase();
-    let parent = parent.to_string_lossy().trim_end_matches(['\\', '/']).to_lowercase();
+    let child = child
+        .to_string_lossy()
+        .trim_end_matches(['\\', '/'])
+        .to_lowercase();
+    let parent = parent
+        .to_string_lossy()
+        .trim_end_matches(['\\', '/'])
+        .to_lowercase();
     child != parent && child.starts_with(&format!("{parent}\\"))
 }
 
@@ -637,7 +651,11 @@ fn read_buckets(target: &Path) -> Vec<ScoopBucketView> {
 /// The Scoop commands are off the main thread, but a PowerShell command that
 /// never exits would still leave the page waiting forever. A child that
 /// outlives the deadline is killed together with its descendants.
-fn run_with_timeout(mut command: Command, seconds: u64, label: &str) -> Result<std::process::Output, String> {
+fn run_with_timeout(
+    mut command: Command,
+    seconds: u64,
+    label: &str,
+) -> Result<std::process::Output, String> {
     let mut child = command
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -701,7 +719,8 @@ fn scoop_entry_script(root: &Path) -> Option<PathBuf> {
 /// three-component version in the output is the one.
 fn parse_version(text: &str) -> Option<String> {
     for token in text.split_whitespace() {
-        let token = token.trim_matches(|c: char| !c.is_ascii_alphanumeric() && c != '.' && c != 'v' && c != 'V');
+        let token = token
+            .trim_matches(|c: char| !c.is_ascii_alphanumeric() && c != '.' && c != 'v' && c != 'V');
         let lower = token.to_ascii_lowercase();
         let digits = lower.strip_prefix('v').unwrap_or(&lower);
         let parts: Vec<&str> = digits.split('.').collect();
@@ -776,14 +795,24 @@ fn status() -> ScoopStatusView {
 
     ScoopStatusView {
         installed,
-        version: if installed { scoop_version(&scoop.root) } else { None },
+        version: if installed {
+            scoop_version(&scoop.root)
+        } else {
+            None
+        },
         root: scoop.root.display().to_string(),
         target: scoop.target.display().to_string(),
-        link: scoop.link.as_ref().map(|_| scoop.root.display().to_string()),
+        link: scoop
+            .link
+            .as_ref()
+            .map(|_| scoop.root.display().to_string()),
         link_target: scoop.link.map(|path| path.display().to_string()),
         global_root: global.root.display().to_string(),
         global_target: global.target.display().to_string(),
-        global_link: global.link.as_ref().map(|_| global.root.display().to_string()),
+        global_link: global
+            .link
+            .as_ref()
+            .map(|_| global.root.display().to_string()),
         global_link_target: global.link.map(|path| path.display().to_string()),
         data_dir: config::dir().display().to_string(),
         default_dir: config::default_dir().display().to_string(),
@@ -793,7 +822,11 @@ fn status() -> ScoopStatusView {
         env_scoop,
         env_scoop_global,
         proxy: proxy.view(),
-        buckets: if installed { read_buckets(&scoop.target) } else { Vec::new() },
+        buckets: if installed {
+            read_buckets(&scoop.target)
+        } else {
+            Vec::new()
+        },
         apps: if installed {
             read_all_apps(&scoop.target, &global.target)
         } else {
@@ -903,7 +936,11 @@ pub fn scoop_search(query: String) -> Result<Vec<ScoopSearchHit>, String> {
     let mut hits: Vec<ScoopSearchHit> = Vec::new();
     if let Ok(buckets) = fs::read_dir(target.join("buckets")) {
         'buckets: for bucket in buckets.flatten() {
-            if !bucket.file_type().map(|kind| kind.is_dir()).unwrap_or(false) {
+            if !bucket
+                .file_type()
+                .map(|kind| kind.is_dir())
+                .unwrap_or(false)
+            {
                 continue;
             }
             let bucket_name = bucket.file_name().to_string_lossy().to_string();
@@ -945,7 +982,10 @@ pub fn scoop_search(query: String) -> Result<Vec<ScoopSearchHit>, String> {
             if !app.name.to_lowercase().contains(&query) {
                 continue;
             }
-            if hits.iter().any(|hit| hit.name.eq_ignore_ascii_case(&app.name)) {
+            if hits
+                .iter()
+                .any(|hit| hit.name.eq_ignore_ascii_case(&app.name))
+            {
                 continue;
             }
             hits.push(ScoopSearchHit {
@@ -962,7 +1002,11 @@ pub fn scoop_search(query: String) -> Result<Vec<ScoopSearchHit>, String> {
 
     // An exact match is what the user meant; everything else follows by name.
     hits.sort_by_key(|hit| {
-        let exact = if hit.name.eq_ignore_ascii_case(&query) { 0 } else { 1 };
+        let exact = if hit.name.eq_ignore_ascii_case(&query) {
+            0
+        } else {
+            1
+        };
         (exact, hit.name.to_lowercase())
     });
     Ok(hits)
@@ -1028,12 +1072,7 @@ impl EffectiveProxy {
             }
             // Empty values, not an unset variable: the app process may carry a
             // custom proxy from its own setting, and a page override must win.
-            EffectiveMode::None => (
-                String::new(),
-                String::new(),
-                String::new(),
-                "*".to_string(),
-            ),
+            EffectiveMode::None => (String::new(), String::new(), String::new(), "*".to_string()),
             EffectiveMode::System => match self.url.as_deref().and_then(proxy_url) {
                 Some(url) => (url.clone(), url.clone(), url, LOOPBACK_BYPASS.to_string()),
                 None => (
@@ -1207,11 +1246,7 @@ fn apply_link(choice: &ScoopPathChoice, kind: PathKind) -> Result<AppliedLink, S
         ));
     }
 
-    let mut log = vec![format!(
-        "{} folder: {}",
-        kind.noun(),
-        target.display()
-    )];
+    let mut log = vec![format!("{} folder: {}", kind.noun(), target.display())];
     let existing_link = read_link_target(&root);
     let mut link = None;
 
@@ -1304,11 +1339,7 @@ fn apply_location(
     log.push(format!("Set user environment SCOOP={scoop_text}"));
     log.push(format!("Set user environment SCOOP_GLOBAL={global_text}"));
 
-    Ok(AppliedLocation {
-        scoop,
-        global,
-        log,
-    })
+    Ok(AppliedLocation { scoop, global, log })
 }
 
 #[cfg(windows)]
@@ -1394,7 +1425,10 @@ fn set_user_env(_values: &[(&str, &str)]) -> Result<(), String> {
 // ---------------------------------------------------------------------------
 // Plans
 
-fn environment(applied: &AppliedLocation, proxy: &EffectiveProxy) -> Result<Vec<ScoopEnvVar>, String> {
+fn environment(
+    applied: &AppliedLocation,
+    proxy: &EffectiveProxy,
+) -> Result<Vec<ScoopEnvVar>, String> {
     // Refreshed on every plan: a newer app build can change the wrapper, and a
     // stale copy would keep running the old one.
     let wrapper = run_wrapper_path();
@@ -1562,7 +1596,11 @@ fn run_script_text(kind: &str, proxy: &EffectiveProxy, update_globals: bool) -> 
             "uninstall %SCOOP_GLOBAL_FLAG% %SCOOP_PURGE_FLAG% %SCOOP_APP_ARGS%",
         );
     } else {
-        let subcommand = if kind == "search" { "search" } else { "install" };
+        let subcommand = if kind == "search" {
+            "search"
+        } else {
+            "install"
+        };
         scoop_call(&mut script, &config);
         scoop_call(&mut script, &format!("{subcommand} %SCOOP_APP_ARGS%"));
     }
@@ -1662,9 +1700,7 @@ fn parse_spec(spec: &str) -> Result<String, String> {
     }
 
     if tokens.is_empty() {
-        return Err(
-            "Enter an app name, for example 7zip or scoop install 7zip.".to_string(),
-        );
+        return Err("Enter an app name, for example 7zip or scoop install 7zip.".to_string());
     }
     if tokens.len() > 8 {
         return Err("Enter at most eight app names at a time.".to_string());
@@ -1759,7 +1795,9 @@ fn parse_bucket_name(spec: &str) -> Result<String, String> {
 
     let name = match tokens.as_slice() {
         [name] => *name,
-        [] => return Err("Enter the name of the bucket to remove, for example extras.".to_string()),
+        [] => {
+            return Err("Enter the name of the bucket to remove, for example extras.".to_string())
+        }
         _ => return Err("Enter one bucket at a time, for example extras.".to_string()),
     };
     if !is_bucket_name(name) {
@@ -1929,7 +1967,13 @@ pub fn scoop_add_bucket(
     let applied = current_location()?;
     let (name, url) = parse_bucket_spec(&request.spec)?;
     let proxy = effective_proxy(&request.proxy_mode, request.proxy_url.as_deref());
-    let path = clone_bucket(&app, &buckets_dir(&applied), &name, &url, clone_proxy(&proxy))?;
+    let path = clone_bucket(
+        &app,
+        &buckets_dir(&applied),
+        &name,
+        &url,
+        clone_proxy(&proxy),
+    )?;
 
     Ok(ScoopBucketResult {
         log: vec![
@@ -2070,8 +2114,14 @@ fn license_fields(manifest: &serde_json::Value) -> (Option<String>, Option<Strin
     match manifest.get("license") {
         Some(serde_json::Value::String(identifier)) => (Some(identifier.clone()), None),
         Some(value) => (
-            value.get("identifier").and_then(|text| text.as_str()).map(str::to_string),
-            value.get("url").and_then(|text| text.as_str()).map(str::to_string),
+            value
+                .get("identifier")
+                .and_then(|text| text.as_str())
+                .map(str::to_string),
+            value
+                .get("url")
+                .and_then(|text| text.as_str())
+                .map(str::to_string),
         ),
         None => (None, None),
     }
@@ -2187,8 +2237,8 @@ pub fn scoop_package_info(
         &scoop.target
     };
 
-    let installed = installed_manifest(install_root, &name)
-        .and_then(|path| manifest_source(&path, None));
+    let installed =
+        installed_manifest(install_root, &name).and_then(|path| manifest_source(&path, None));
     // The bucket's manifest wins: it is the version an install would fetch,
     // while the installed one only says what is on disk today.
     let source = find_bucket_manifest(&scoop.target, &name, bucket.as_deref())
@@ -2303,8 +2353,12 @@ pub fn scoop_prepare_install(request: ScoopInstallRequest) -> Result<ScoopPlanVi
     // installer, and a stale copy would silently keep installing the old one.
     fs::create_dir_all(work_dir())
         .map_err(|error| format!("Failed to create {}: {error}", work_dir().display()))?;
-    fs::write(install_script_path(), INSTALL_SCRIPT)
-        .map_err(|error| format!("Failed to write {}: {error}", install_script_path().display()))?;
+    fs::write(install_script_path(), INSTALL_SCRIPT).map_err(|error| {
+        format!(
+            "Failed to write {}: {error}",
+            install_script_path().display()
+        )
+    })?;
 
     plan_view(&applied, &proxy, INSTALL_CMD_NAME, script, env, log)
 }
@@ -2395,7 +2449,11 @@ pub fn scoop_plan_run(request: ScoopRunRequest) -> Result<ScoopPlanView, String>
             name: "SCOOP_APP_ARGS".to_string(),
             value: args.clone(),
         });
-        let subcommand = if request.kind == "search" { "search" } else { "install" };
+        let subcommand = if request.kind == "search" {
+            "search"
+        } else {
+            "install"
+        };
         vec![
             format!("Scoop command: scoop {subcommand} {args}"),
             folder_line,
@@ -2491,7 +2549,9 @@ pub fn scoop_checkup() -> Result<Vec<ScoopCheckupItemView>, String> {
 #[tauri::command(async)]
 pub fn scoop_open_settings(page: String) -> Result<(), String> {
     if !SETTINGS_PAGES.contains(&page.as_str()) {
-        return Err(format!("'{page}' is not a settings page the checkup opens."));
+        return Err(format!(
+            "'{page}' is not a settings page the checkup opens."
+        ));
     }
     // `explorer.exe` exits non-zero even when it did open the page, so the spawn
     // is what is checked here and not the exit code.
@@ -2514,7 +2574,12 @@ fn git_check() -> ScoopCheckupItemView {
     let value = output
         .ok()
         .filter(|_| ok)
-        .and_then(|output| String::from_utf8_lossy(&output.stdout).lines().next().map(str::to_string))
+        .and_then(|output| {
+            String::from_utf8_lossy(&output.stdout)
+                .lines()
+                .next()
+                .map(str::to_string)
+        })
         .map(|line| line.trim().to_string())
         .filter(|line| !line.is_empty());
 
@@ -2795,7 +2860,10 @@ fn versioned_apps(root: &Path) -> BTreeSet<String> {
                     versions
                         .flatten()
                         .filter(|version| {
-                            version.file_type().map(|kind| kind.is_dir()).unwrap_or(false)
+                            version
+                                .file_type()
+                                .map(|kind| kind.is_dir())
+                                .unwrap_or(false)
                                 && !version
                                     .file_name()
                                     .to_string_lossy()
@@ -3080,7 +3148,10 @@ fn read_shims(dirs: &[(PathBuf, bool)]) -> Vec<ScoopShimView> {
             if !path.is_file() {
                 continue;
             }
-            let Some(name) = path.file_stem().map(|stem| stem.to_string_lossy().to_string()) else {
+            let Some(name) = path
+                .file_stem()
+                .map(|stem| stem.to_string_lossy().to_string())
+            else {
                 continue;
             };
             let key = name.to_ascii_lowercase();
@@ -3126,9 +3197,9 @@ mod tests {
         flag_field, install_script_text, is_inside, is_package_name, license_fields, notes_field,
         parse_bucket_name, parse_bucket_spec, parse_cache_name, parse_spec, parse_version,
         read_app_json, read_json, read_shim_lines, read_shims, resolve_icon_path, run_script_text,
-        same_path, same_repository, set_app_hold, string_list, strip_verbatim, text_of, EffectiveMode,
-        EffectiveProxy, PathKind, APP_INSTALL_FILE, APP_MANIFEST_FILE, LEGACY_INSTALL_FILE,
-        LEGACY_MANIFEST_FILE,
+        same_path, same_repository, set_app_hold, string_list, strip_verbatim, text_of,
+        EffectiveMode, EffectiveProxy, PathKind, APP_INSTALL_FILE, APP_MANIFEST_FILE,
+        LEGACY_INSTALL_FILE, LEGACY_MANIFEST_FILE,
     };
     use std::fs;
     use std::path::{Path, PathBuf};
@@ -3199,7 +3270,8 @@ mod tests {
 
     #[test]
     fn app_metadata_is_read_under_either_name() {
-        let root = std::env::temp_dir().join(format!("wingharness-app-json-{}", std::process::id()));
+        let root =
+            std::env::temp_dir().join(format!("wingharness-app-json-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
 
         let write = |dir: &str, file: &str, text: &str| {
@@ -3210,11 +3282,7 @@ mod tests {
         };
 
         // An install made by a current Scoop: both qualified names.
-        let current = write(
-            "current",
-            APP_MANIFEST_FILE,
-            r#"{"version":"1.2.3"}"#,
-        );
+        let current = write("current", APP_MANIFEST_FILE, r#"{"version":"1.2.3"}"#);
         write("current", APP_INSTALL_FILE, r#"{"bucket":"main"}"#);
         assert_eq!(
             read_app_json(&current, APP_MANIFEST_FILE, LEGACY_MANIFEST_FILE)
@@ -3407,7 +3475,10 @@ mod tests {
     #[test]
     fn bucket_names_are_parsed_for_removal() {
         assert_eq!(parse_bucket_name("extras").unwrap(), "extras");
-        assert_eq!(parse_bucket_name("scoop bucket rm extras").unwrap(), "extras");
+        assert_eq!(
+            parse_bucket_name("scoop bucket rm extras").unwrap(),
+            "extras"
+        );
         assert_eq!(parse_bucket_name("bucket remove extras").unwrap(), "extras");
         assert!(parse_bucket_name("").is_err());
         assert!(parse_bucket_name("extras git@github.com:a/b").is_err());
@@ -3436,7 +3507,10 @@ mod tests {
             &Some(serde_json::json!({ "bucket": "main", "hold": null })),
             "hold"
         ));
-        assert!(!flag_field(&Some(serde_json::json!({ "bucket": "main" })), "hold"));
+        assert!(!flag_field(
+            &Some(serde_json::json!({ "bucket": "main" })),
+            "hold"
+        ));
         assert!(!flag_field(&None, "hold"));
     }
 
@@ -3542,7 +3616,10 @@ mod tests {
             url: Some("socks5://127.0.0.1:7891".to_string()),
             source: "page",
         };
-        assert_eq!(clone_proxy(&custom).as_deref(), Some("socks5://127.0.0.1:7891"));
+        assert_eq!(
+            clone_proxy(&custom).as_deref(),
+            Some("socks5://127.0.0.1:7891")
+        );
 
         // The Windows setting is a bare `host:port`; libgit2 wants a scheme.
         let system = EffectiveProxy {
@@ -3550,7 +3627,10 @@ mod tests {
             url: Some("127.0.0.1:7890".to_string()),
             source: "settings",
         };
-        assert_eq!(clone_proxy(&system).as_deref(), Some("http://127.0.0.1:7890"));
+        assert_eq!(
+            clone_proxy(&system).as_deref(),
+            Some("http://127.0.0.1:7890")
+        );
 
         let none = EffectiveProxy {
             mode: EffectiveMode::None,
@@ -3661,9 +3741,8 @@ mod tests {
 
     #[test]
     fn a_shim_file_is_read_as_scoop_writes_it() {
-        let (target, args) = read_shim_lines(
-            "path = \"C:\\scoop\\apps\\7zip\\current\\7z.exe\"\r\nargs = \r\n",
-        );
+        let (target, args) =
+            read_shim_lines("path = \"C:\\scoop\\apps\\7zip\\current\\7z.exe\"\r\nargs = \r\n");
         let target = target.unwrap();
         assert_eq!(target, r"C:\scoop\apps\7zip\current\7z.exe");
         assert_eq!(args, None);
@@ -3685,10 +3764,20 @@ mod tests {
         fs::create_dir_all(&shims).unwrap();
         // The four files one Scoop shim leaves behind, plus a hidden one and a
         // bare script someone put there by hand.
-        for name in ["dark.exe", "dark.shim", "dark.ps1", "dark.cmd", "scoopx.exe.shimmed"] {
+        for name in [
+            "dark.exe",
+            "dark.shim",
+            "dark.ps1",
+            "dark.cmd",
+            "scoopx.exe.shimmed",
+        ] {
             fs::write(shims.join(name), "").unwrap();
         }
-        fs::write(shims.join("scoopx.shim"), "path = \"C:\\bin\\scoopx.exe\"\n").unwrap();
+        fs::write(
+            shims.join("scoopx.shim"),
+            "path = \"C:\\bin\\scoopx.exe\"\n",
+        )
+        .unwrap();
         fs::write(shims.join("handwritten.cmd"), "").unwrap();
 
         let listed = read_shims(&[(shims.clone(), false)]);

@@ -15,7 +15,9 @@ use crate::state::PreviewState;
 pub(crate) const PREFERENCES_EVENT: &str = "sp:preferences-changed";
 
 #[tauri::command]
-pub fn sp_preferences_get(state: State<'_, PreviewState>) -> SpacePreviewResult<PreviewPreferences> {
+pub fn sp_preferences_get(
+    state: State<'_, PreviewState>,
+) -> SpacePreviewResult<PreviewPreferences> {
     let preferences = crate::prefs::load()?;
     if let Ok(mut cached) = state.prefs.lock() {
         *cached = preferences.clone();

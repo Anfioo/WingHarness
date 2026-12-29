@@ -86,9 +86,7 @@ pub(crate) async fn migrate_in(pool: &SqlitePool) -> OneMailResult<ModuleMigrati
                 match vault_secrets::read(account_id)? {
                     Some(stored) if *stored == *password => report.migrated += 1,
                     _ => {
-                        log::warn!(
-                            "one_mail_migrate_read_back_failed account_id={account_id}"
-                        );
+                        log::warn!("one_mail_migrate_read_back_failed account_id={account_id}");
                         return Err(OneMailError::internal(
                             "The migrated password could not be read back.",
                         ));
@@ -102,7 +100,9 @@ pub(crate) async fn migrate_in(pool: &SqlitePool) -> OneMailResult<ModuleMigrati
     // Only now, with every value safely in the vault, is the plaintext dropped.
     if !clear.is_empty() {
         let mut transaction = pool.begin().await.map_err(|error| {
-            OneMailError::database(format!("Could not start the migration transaction: {error}"))
+            OneMailError::database(format!(
+                "Could not start the migration transaction: {error}"
+            ))
         })?;
         for account_id in clear {
             sqlx::query("UPDATE accounts SET password = '' WHERE account_id = ?1")
@@ -137,11 +137,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&directory);
         std::fs::create_dir_all(&directory).expect("vault directory");
         let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            vault_core::engine::test_support::with_engine(
-                directory.clone(),
-                "test-password",
-                run,
-            )
+            vault_core::engine::test_support::with_engine(directory.clone(), "test-password", run)
         }));
         let _ = std::fs::remove_dir_all(&directory);
         match outcome {
@@ -272,7 +268,9 @@ mod tests {
             .enable_all()
             .build()
             .unwrap();
-        let pool = runtime.block_on(store::open_at(&directory.path().join("onemail.db"))).unwrap();
+        let pool = runtime
+            .block_on(store::open_at(&directory.path().join("onemail.db")))
+            .unwrap();
         runtime
             .block_on(sqlx::query(
                 "INSERT INTO accounts (account_id, provider_key, email, normalized_email,

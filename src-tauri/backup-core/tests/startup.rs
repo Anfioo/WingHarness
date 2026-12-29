@@ -37,11 +37,9 @@ fn schedule_prepare_boot_and_discard_corrupt_markers() {
     // Scheduling writes the marker atomically and never stores the password.
     let marker = startup::schedule(&archive, temp.path()).unwrap();
     assert!(marker.is_file());
-    assert!(
-        !marker_names(&backup_dir)
-            .iter()
-            .any(|name| name.ends_with(".tmp"))
-    );
+    assert!(!marker_names(&backup_dir)
+        .iter()
+        .any(|name| name.ends_with(".tmp")));
     let raw = fs::read_to_string(&marker).unwrap();
     assert!(!raw.to_ascii_lowercase().contains("password"));
     assert!(raw.contains("package.whz"));
@@ -64,5 +62,8 @@ fn schedule_prepare_boot_and_discard_corrupt_markers() {
     assert!(!marker.exists());
     let aside = marker_names(&backup_dir);
     assert_eq!(aside.len(), 1, "exactly one moved-aside marker: {aside:?}");
-    assert!(aside[0].contains(".bak-"), "the marker is kept aside: {aside:?}");
+    assert!(
+        aside[0].contains(".bak-"),
+        "the marker is kept aside: {aside:?}"
+    );
 }

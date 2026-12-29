@@ -17,7 +17,9 @@ use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
-use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, REG_DWORD, REG_EXPAND_SZ, REG_SZ};
+use winreg::enums::{
+    HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, REG_DWORD, REG_EXPAND_SZ, REG_SZ,
+};
 use winreg::RegKey;
 
 use crate::applications::catalog::{Catalog, ProcessSnapshot};
@@ -180,14 +182,12 @@ fn scan_with_catalog(
     scan_shortcuts(&mut state)?;
     progress.report(ApplicationLeftoverScanStage::Shortcuts, 96);
 
-    state
-        .candidates
-        .sort_by(|left, right| {
-            left.application_name
-                .to_ascii_lowercase()
-                .cmp(&right.application_name.to_ascii_lowercase())
-                .then_with(|| left.path.cmp(&right.path))
-        });
+    state.candidates.sort_by(|left, right| {
+        left.application_name
+            .to_ascii_lowercase()
+            .cmp(&right.application_name.to_ascii_lowercase())
+            .then_with(|| left.path.cmp(&right.path))
+    });
     if state.candidates.len() > MAX_CANDIDATES {
         let dropped = state.candidates.len() - MAX_CANDIDATES;
         state.candidates.truncate(MAX_CANDIDATES);
@@ -332,9 +332,7 @@ fn installed_facts(catalog: &Catalog) -> Vec<AppFact> {
     catalog
         .applications()
         .iter()
-        .filter_map(|application| {
-            AppFact::new(&application.name, application.publisher.as_deref())
-        })
+        .filter_map(|application| AppFact::new(&application.name, application.publisher.as_deref()))
         .collect()
 }
 
@@ -505,9 +503,11 @@ impl<'a> ScanState<'a> {
             } else if normalized_name == fact.normalized_name {
                 true
             } else {
-                fact.normalized_publisher.as_deref().is_some_and(|publisher| {
-                    publisher.chars().count() >= 6 && normalized_name == publisher
-                })
+                fact.normalized_publisher
+                    .as_deref()
+                    .is_some_and(|publisher| {
+                        publisher.chars().count() >= 6 && normalized_name == publisher
+                    })
             }
         })
     }
@@ -578,12 +578,7 @@ fn scan_uninstall_registry(state: &mut ScanState<'_>) -> SystoolsResult<()> {
     let roots = [
         (HKEY_CURRENT_USER, "HKCU", UNINSTALL_KEY_PATH, false),
         (HKEY_LOCAL_MACHINE, "HKLM", UNINSTALL_KEY_PATH, true),
-        (
-            HKEY_LOCAL_MACHINE,
-            "HKLM",
-            UNINSTALL_WOW64_KEY_PATH,
-            false,
-        ),
+        (HKEY_LOCAL_MACHINE, "HKLM", UNINSTALL_WOW64_KEY_PATH, false),
     ];
     for (hive, label, path, wow64) in roots {
         state.check_cancelled()?;
@@ -688,8 +683,8 @@ fn read_registry_record(
     }
     let display_name = read_string_value(key, "DisplayName")?;
     let publisher = read_string_value(key, "Publisher");
-    let install_location = read_string_value(key, "InstallLocation")
-        .and_then(|value| registry_path_value(&value));
+    let install_location =
+        read_string_value(key, "InstallLocation").and_then(|value| registry_path_value(&value));
     let display_icon =
         read_string_value(key, "DisplayIcon").and_then(|value| registry_path_value(&value));
     Some(RegistryRecord {
@@ -810,15 +805,15 @@ fn scan_orphan_registry_groups(state: &mut ScanState<'_>) -> SystoolsResult<()> 
     if state.budget_exhausted() || state.candidates.len() >= MAX_CANDIDATES {
         return Ok(());
     }
-    let software = match RegKey::predef(HKEY_CURRENT_USER).open_subkey_with_flags("Software", KEY_READ)
-    {
-        Ok(key) => key,
-        Err(error) => {
-            log::debug!("systools_leftover_software_key_unavailable error={error}");
-            state.access_limited = true;
-            return Ok(());
-        }
-    };
+    let software =
+        match RegKey::predef(HKEY_CURRENT_USER).open_subkey_with_flags("Software", KEY_READ) {
+            Ok(key) => key,
+            Err(error) => {
+                log::debug!("systools_leftover_software_key_unavailable error={error}");
+                state.access_limited = true;
+                return Ok(());
+            }
+        };
     for publisher_name in software.enum_keys().filter_map(Result::ok) {
         state.check_cancelled()?;
         if state.budget_exhausted() || state.candidates.len() >= MAX_CANDIDATES {
@@ -1066,7 +1061,9 @@ fn scan_data_directories(
             }) {
                 continue;
             }
-            let Some(name) = path.file_name().map(|value| value.to_string_lossy().to_string())
+            let Some(name) = path
+                .file_name()
+                .map(|value| value.to_string_lossy().to_string())
             else {
                 continue;
             };
@@ -1258,7 +1255,10 @@ fn scan_shortcut_directory(
             .map(|value| value.to_string_lossy().to_string());
         let target = shortcut_name::shortcut_target(&path).map(|(target, _)| target);
         let Some(fact) = state
-            .match_shortcut(&[display_name.as_deref(), stem.as_deref()], target.as_deref())
+            .match_shortcut(
+                &[display_name.as_deref(), stem.as_deref()],
+                target.as_deref(),
+            )
             .cloned()
         else {
             continue;
@@ -1425,12 +1425,7 @@ fn is_reparse_point(metadata: &fs::Metadata) -> bool {
     metadata.file_type().is_symlink()
 }
 
-fn snapshot_fingerprint(
-    kind: &str,
-    key: &str,
-    detail: &str,
-    snapshot: &PathSnapshot,
-) -> String {
+fn snapshot_fingerprint(kind: &str, key: &str, detail: &str, snapshot: &PathSnapshot) -> String {
     let mut hasher = blake3::Hasher::new();
     hasher.update(b"systools-application-leftover-v1");
     for value in [kind, key, detail] {
@@ -1510,10 +1505,11 @@ pub(crate) fn execute(
         return Err(SystoolsError::invalid_input("systools_leftovers_execute"));
     };
     let mut candidates = last_scan_candidates();
-    if reviewed_items
-        .iter()
-        .any(|item| !candidates.iter().any(|candidate| candidate.candidate_id == item.candidate_id))
-    {
+    if reviewed_items.iter().any(|item| {
+        !candidates
+            .iter()
+            .any(|candidate| candidate.candidate_id == item.candidate_id)
+    }) {
         log::info!("systools_leftover_execute_rescan reason=candidate_missing");
         // The caller is already waiting on this command, so the rescan reports
         // nothing: its progress would only replay a finished scan.
@@ -1550,9 +1546,7 @@ pub(crate) fn execute(
             actions.push(missing_action(item));
             continue;
         };
-        if cancelled
-            || take_cancellation(CoordinatedOperationKind::ApplicationLeftoverCleanup)
-        {
+        if cancelled || take_cancellation(CoordinatedOperationKind::ApplicationLeftoverCleanup) {
             cancelled = true;
             actions.push(cancelled_action(candidate));
             continue;
@@ -1722,14 +1716,19 @@ pub(crate) fn execute(
         }
     }
 
-    let expected_bytes = reviewed_items
-        .iter()
-        .fold(0_u64, |total, item| total.saturating_add(item.expected_bytes));
+    let expected_bytes = reviewed_items.iter().fold(0_u64, |total, item| {
+        total.saturating_add(item.expected_bytes)
+    });
     let plan_id = format!("leftovers-{operation_id}");
     let history_saved = if dry_run {
         false
     } else {
-        append_history(&plan_id, expected_bytes, released_bytes, &completed_candidates)
+        append_history(
+            &plan_id,
+            expected_bytes,
+            released_bytes,
+            &completed_candidates,
+        )
     };
 
     log::info!(
@@ -1852,7 +1851,9 @@ struct HistoryCandidate {
 }
 
 fn data_file(name: &str) -> Option<PathBuf> {
-    crate::paths::dir().ok().map(|directory| directory.join(name))
+    crate::paths::dir()
+        .ok()
+        .map(|directory| directory.join(name))
 }
 
 fn load_history() -> HistoryFile {
@@ -1954,11 +1955,7 @@ fn load_observations() -> ObservationFile {
     }
 }
 
-fn update_observations(
-    observations: &mut ObservationFile,
-    installed: &[AppFact],
-    now_ms: u64,
-) {
+fn update_observations(observations: &mut ObservationFile, installed: &[AppFact], now_ms: u64) {
     observations.schema_version = OBSERVATION_SCHEMA_VERSION;
     let mut merged = observations
         .applications
@@ -2031,8 +2028,14 @@ mod tests {
 
     #[test]
     fn names_match_case_separator_and_punctuation_insensitively() {
-        assert_eq!(normalize_token("Example App"), normalize_token("example-app"));
-        assert_eq!(normalize_token("ExampleApp"), normalize_token("EXAMPLE APP"));
+        assert_eq!(
+            normalize_token("Example App"),
+            normalize_token("example-app")
+        );
+        assert_eq!(
+            normalize_token("ExampleApp"),
+            normalize_token("EXAMPLE APP")
+        );
         assert_eq!(
             fact("Example App", Some("Acme Corp")).identifier,
             fact("example-app", Some("ACME  corp")).identifier
@@ -2093,7 +2096,10 @@ mod tests {
             )
             .is_some());
         assert!(state
-            .match_shortcut(&[Some("Unrelated"), Some("Other")], Some(Path::new(r"C:\Temp\app.exe")))
+            .match_shortcut(
+                &[Some("Unrelated"), Some("Other")],
+                Some(Path::new(r"C:\Temp\app.exe"))
+            )
             .is_none());
     }
 
@@ -2127,10 +2133,7 @@ mod tests {
         };
         let fingerprint = snapshot_fingerprint("directory", r"c:\example", "example", &base);
         for changed in [
-            PathSnapshot {
-                bytes: 11,
-                ..base
-            },
+            PathSnapshot { bytes: 11, ..base },
             PathSnapshot {
                 file_count: 3,
                 ..base

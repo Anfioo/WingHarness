@@ -32,7 +32,10 @@ impl Settings {
             Ok(bytes) => bytes,
             Err(error) => {
                 if error.kind() != std::io::ErrorKind::NotFound {
-                    log::warn!("Could not read moin settings at {}: {error}", file.display());
+                    log::warn!(
+                        "Could not read moin settings at {}: {error}",
+                        file.display()
+                    );
                 }
                 return defaults();
             }
@@ -79,10 +82,12 @@ mod tests {
     use std::path::Path;
 
     fn backed_up(dir: &Path) -> bool {
-        std::fs::read_dir(dir)
-            .unwrap()
-            .flatten()
-            .any(|entry| entry.file_name().to_string_lossy().starts_with("settings.json.bak-"))
+        std::fs::read_dir(dir).unwrap().flatten().any(|entry| {
+            entry
+                .file_name()
+                .to_string_lossy()
+                .starts_with("settings.json.bak-")
+        })
     }
 
     #[test]

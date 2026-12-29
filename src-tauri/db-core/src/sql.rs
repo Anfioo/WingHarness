@@ -38,7 +38,11 @@ pub fn qualified(driver: DbDriver, schema: &str, table: &str) -> String {
     if schema.is_empty() {
         quote_ident(driver, table)
     } else {
-        format!("{}.{}", quote_ident(driver, schema), quote_ident(driver, table))
+        format!(
+            "{}.{}",
+            quote_ident(driver, schema),
+            quote_ident(driver, table)
+        )
     }
 }
 
@@ -52,7 +56,12 @@ pub fn databases(templates: bool) -> &'static str {
 }
 
 /// Databases of managed services that their users cannot use (hidden unless connected to).
-pub const INTERNAL_DATABASES: &[&str] = &["rdsadmin", "azure_maintenance", "azure_sys", "cloudsqladmin"];
+pub const INTERNAL_DATABASES: &[&str] = &[
+    "rdsadmin",
+    "azure_maintenance",
+    "azure_sys",
+    "cloudsqladmin",
+];
 
 pub fn schemas(driver: DbDriver, system: bool) -> &'static str {
     match driver {
@@ -317,7 +326,10 @@ pub fn sqlite_trigger_event(sql: &str) -> (String, String) {
     } else {
         "after"
     };
-    let event = ["INSERT", "UPDATE", "DELETE"].into_iter().find(|event| words.contains(event)).unwrap_or_default();
+    let event = ["INSERT", "UPDATE", "DELETE"]
+        .into_iter()
+        .find(|event| words.contains(event))
+        .unwrap_or_default();
     (timing.to_owned(), event.to_ascii_lowercase())
 }
 
@@ -526,7 +538,10 @@ pub fn table_page(
 ) -> String {
     let mut sql = format!("SELECT * FROM {}", qualified(driver, schema, table));
     if let Some(f) = filter.map(str::trim).filter(|f| !f.is_empty()) {
-        let mut f = f.strip_prefix("WHERE ").or_else(|| f.strip_prefix("where ")).unwrap_or(f);
+        let mut f = f
+            .strip_prefix("WHERE ")
+            .or_else(|| f.strip_prefix("where "))
+            .unwrap_or(f);
         if let Some(i) = f.find(';') {
             f = &f[..i];
         }
@@ -538,7 +553,13 @@ pub fn table_page(
     if !sort.is_empty() {
         let keys: Vec<String> = sort
             .iter()
-            .map(|k| format!("{}{}", quote_ident(driver, &k.column), if k.descending { " DESC" } else { "" }))
+            .map(|k| {
+                format!(
+                    "{}{}",
+                    quote_ident(driver, &k.column),
+                    if k.descending { " DESC" } else { "" }
+                )
+            })
             .collect();
         sql.push_str(&format!(" ORDER BY {}", keys.join(", ")));
     }
@@ -547,9 +568,15 @@ pub fn table_page(
         if sort.is_empty() {
             sql.push_str(" ORDER BY (SELECT 1)");
         }
-        sql.push_str(&format!(" OFFSET {offset} ROWS FETCH NEXT {} ROWS ONLY", limit + 1));
+        sql.push_str(&format!(
+            " OFFSET {offset} ROWS FETCH NEXT {} ROWS ONLY",
+            limit + 1
+        ));
     } else if driver == DbDriver::Oracle {
-        sql.push_str(&format!(" OFFSET {offset} ROWS FETCH FIRST {} ROWS ONLY", limit + 1));
+        sql.push_str(&format!(
+            " OFFSET {offset} ROWS FETCH FIRST {} ROWS ONLY",
+            limit + 1
+        ));
     } else {
         sql.push_str(&format!(" LIMIT {} OFFSET {offset}", limit + 1));
     }
@@ -559,7 +586,11 @@ pub fn table_page(
 fn where_key(driver: DbDriver, key: &[CellValue]) -> String {
     key.iter()
         .map(|c| match &c.value {
-            Some(v) => format!("{} = {}", quote_ident(driver, &c.column), quote_literal(driver, v)),
+            Some(v) => format!(
+                "{} = {}",
+                quote_ident(driver, &c.column),
+                quote_literal(driver, v)
+            ),
             None => format!("{} IS NULL", quote_ident(driver, &c.column)),
         })
         .collect::<Vec<_>>()
@@ -576,9 +607,11 @@ pub fn edit_statement(
     edit: &DbRowEdit,
 ) -> Result<String, String> {
     if driver == DbDriver::Clickhouse {
-        return Err("ClickHouse table editing is unsupported: primary keys do not uniquely identify rows \
+        return Err(
+            "ClickHouse table editing is unsupported: primary keys do not uniquely identify rows \
                     and edits require transactions"
-            .into());
+                .into(),
+        );
     }
     let target = qualified(driver, schema, table);
     match edit {
@@ -592,29 +625,52 @@ pub fn edit_statement(
             let set: Vec<String> = values
                 .iter()
                 .map(|c| {
-                    format!("{} = {}", quote_ident(driver, &c.column), literal_or_null(driver, c.value.as_deref()))
+                    format!(
+                        "{} = {}",
+                        quote_ident(driver, &c.column),
+                        literal_or_null(driver, c.value.as_deref())
+                    )
                 })
                 .collect();
-            Ok(format!("UPDATE {target} SET {} WHERE {}", set.join(", "), where_key(driver, key)))
+            Ok(format!(
+                "UPDATE {target} SET {} WHERE {}",
+                set.join(", "),
+                where_key(driver, key)
+            ))
         }
         DbRowEdit::Insert { values } => {
             if values.is_empty() {
                 return Ok(match driver {
                     DbDriver::Mysql => format!("INSERT INTO {target} () VALUES ()"),
                     // Oracle has no DEFAULT VALUES; without columns there is nothing to insert.
-                    DbDriver::Oracle => return Err("Oracle needs at least one column value to insert".into()),
+                    DbDriver::Oracle => {
+                        return Err("Oracle needs at least one column value to insert".into())
+                    }
                     _ => format!("INSERT INTO {target} DEFAULT VALUES"),
                 });
             }
-            let cols: Vec<String> = values.iter().map(|c| quote_ident(driver, &c.column)).collect();
-            let vals: Vec<String> = values.iter().map(|c| literal_or_null(driver, c.value.as_deref())).collect();
-            Ok(format!("INSERT INTO {target} ({}) VALUES ({})", cols.join(", "), vals.join(", ")))
+            let cols: Vec<String> = values
+                .iter()
+                .map(|c| quote_ident(driver, &c.column))
+                .collect();
+            let vals: Vec<String> = values
+                .iter()
+                .map(|c| literal_or_null(driver, c.value.as_deref()))
+                .collect();
+            Ok(format!(
+                "INSERT INTO {target} ({}) VALUES ({})",
+                cols.join(", "),
+                vals.join(", ")
+            ))
         }
         DbRowEdit::Delete { key } => {
             if key.is_empty() {
                 return Err("rows can only be deleted in tables with a primary key".into());
             }
-            Ok(format!("DELETE FROM {target} WHERE {}", where_key(driver, key)))
+            Ok(format!(
+                "DELETE FROM {target} WHERE {}",
+                where_key(driver, key)
+            ))
         }
     }
 }
@@ -699,8 +755,16 @@ pub fn postgres_table_ddl(
             column
         })
         .collect();
-    items.extend(constraints.iter().map(|(name, def)| format!("    constraint {} {def}", quote_ident(driver, name))));
-    let mut ddl = format!("create table {}\n(\n{}\n);\n", qualified(driver, schema, name), items.join(",\n"));
+    items.extend(
+        constraints
+            .iter()
+            .map(|(name, def)| format!("    constraint {} {def}", quote_ident(driver, name))),
+    );
+    let mut ddl = format!(
+        "create table {}\n(\n{}\n);\n",
+        qualified(driver, schema, name),
+        items.join(",\n")
+    );
     for index in indexes {
         ddl.push_str(&format!("\n{index};\n"));
     }
@@ -784,7 +848,10 @@ mod tests {
         assert_eq!(quote_ident(DbDriver::SqlServer, "a]b"), "[a]]b]");
         assert_eq!(quote_literal(DbDriver::Sqlite, "it's \\"), "'it''s \\'");
         assert_eq!(quote_literal(DbDriver::Mysql, "it's \\"), "'it''s \\\\'");
-        assert_eq!(qualified(DbDriver::Postgres, "public", "users"), "\"public\".\"users\"");
+        assert_eq!(
+            qualified(DbDriver::Postgres, "public", "users"),
+            "\"public\".\"users\""
+        );
         assert_eq!(qualified(DbDriver::Mysql, "", "users"), "`users`");
     }
 
@@ -800,24 +867,41 @@ mod tests {
         let relations = tables(DbDriver::Postgres, "public");
         assert!(relations.contains("n.nspname = 'public'"));
         assert!(relations.contains("WHEN 'm' THEN 'materialized view'"));
-        assert!(columns(DbDriver::Postgres, "public", "users").contains("information_schema.columns"));
+        assert!(
+            columns(DbDriver::Postgres, "public", "users").contains("information_schema.columns")
+        );
         assert!(indexes(DbDriver::Postgres, "public", "users").contains("pg_index"));
-        assert!(table_foreign_keys(DbDriver::Postgres, "public", "users").contains("con.contype = 'f'"));
+        assert!(
+            table_foreign_keys(DbDriver::Postgres, "public", "users").contains("con.contype = 'f'")
+        );
         assert!(triggers(DbDriver::Postgres, "public", "users").contains("NOT t.tgisinternal"));
-        assert!(routines(DbDriver::Postgres, "public").unwrap().contains("p.prokind IN ('f', 'p')"));
-        assert!(sequences(DbDriver::Postgres, "public").unwrap().contains("information_schema.sequences"));
+        assert!(routines(DbDriver::Postgres, "public")
+            .unwrap()
+            .contains("p.prokind IN ('f', 'p')"));
+        assert!(sequences(DbDriver::Postgres, "public")
+            .unwrap()
+            .contains("information_schema.sequences"));
     }
 
     #[test]
     fn mysql_catalog_queries() {
         assert!(schemas(DbDriver::Mysql, false).contains("'information_schema', 'mysql'"));
-        assert_eq!(schemas(DbDriver::Mysql, true), "SELECT schema_name FROM information_schema.schemata ORDER BY 1");
+        assert_eq!(
+            schemas(DbDriver::Mysql, true),
+            "SELECT schema_name FROM information_schema.schemata ORDER BY 1"
+        );
         assert!(tables(DbDriver::Mysql, "shop").contains("table_schema = 'shop'"));
         assert!(columns(DbDriver::Mysql, "shop", "orders").contains("column_key = 'PRI'"));
-        assert!(indexes(DbDriver::Mysql, "shop", "orders").contains("information_schema.statistics"));
-        assert!(table_foreign_keys(DbDriver::Mysql, "shop", "orders").contains("referenced_table_name"));
+        assert!(
+            indexes(DbDriver::Mysql, "shop", "orders").contains("information_schema.statistics")
+        );
+        assert!(
+            table_foreign_keys(DbDriver::Mysql, "shop", "orders").contains("referenced_table_name")
+        );
         assert!(triggers(DbDriver::Mysql, "shop", "orders").contains("information_schema.triggers"));
-        assert!(routines(DbDriver::Mysql, "shop").unwrap().contains("information_schema.routines"));
+        assert!(routines(DbDriver::Mysql, "shop")
+            .unwrap()
+            .contains("information_schema.routines"));
         assert!(sequences(DbDriver::Mysql, "shop").is_none());
     }
 
@@ -832,7 +916,9 @@ mod tests {
         assert!(tables(DbDriver::Sqlite, "main").contains("name NOT LIKE 'sqlite\\_%' ESCAPE '\\'"));
         assert!(columns(DbDriver::Sqlite, "main", "t").contains("pragma_table_info('t', 'main')"));
         assert!(indexes(DbDriver::Sqlite, "main", "t").contains("pragma_index_list"));
-        assert!(table_foreign_keys(DbDriver::Sqlite, "main", "t").contains("pragma_foreign_key_list"));
+        assert!(
+            table_foreign_keys(DbDriver::Sqlite, "main", "t").contains("pragma_foreign_key_list")
+        );
         assert!(triggers(DbDriver::Sqlite, "main", "t").contains("type = 'trigger'"));
         assert!(routines(DbDriver::Sqlite, "main").is_none());
         assert!(sequences(DbDriver::Sqlite, "main").is_none());
@@ -845,32 +931,51 @@ mod tests {
             event("CREATE TRIGGER t BEFORE UPDATE OF a ON x BEGIN SELECT 1; END"),
             ("before".into(), "update".into())
         );
-        assert_eq!(event("create trigger t instead of insert on v begin end"), ("instead of".into(), "insert".into()));
-        assert_eq!(event("CREATE TRIGGER t DELETE ON x BEGIN END"), ("after".into(), "delete".into()));
+        assert_eq!(
+            event("create trigger t instead of insert on v begin end"),
+            ("instead of".into(), "insert".into())
+        );
+        assert_eq!(
+            event("CREATE TRIGGER t DELETE ON x BEGIN END"),
+            ("after".into(), "delete".into())
+        );
     }
 
     #[test]
     fn schema_objects_per_dialect() {
         assert!(routines(DbDriver::Sqlite, "main").is_none());
         assert!(sequences(DbDriver::Mysql, "db").is_none());
-        assert!(routines(DbDriver::Postgres, "public").unwrap().contains("n.nspname = 'public'"));
-        assert!(sequences(DbDriver::Postgres, "public").unwrap().contains("sequence_schema = 'public'"));
+        assert!(routines(DbDriver::Postgres, "public")
+            .unwrap()
+            .contains("n.nspname = 'public'"));
+        assert!(sequences(DbDriver::Postgres, "public")
+            .unwrap()
+            .contains("sequence_schema = 'public'"));
         assert!(routines(DbDriver::Clickhouse, "default").is_none());
         assert!(sequences(DbDriver::Clickhouse, "default").is_none());
     }
 
     fn cv(column: &str, value: Option<&str>) -> CellValue {
-        CellValue { column: column.into(), value: value.map(Into::into) }
+        CellValue {
+            column: column.into(),
+            value: value.map(Into::into),
+        }
     }
 
     #[test]
     fn table_page_per_dialect() {
-        let sort = [SortKey { column: "age".into(), descending: true }];
+        let sort = [SortKey {
+            column: "age".into(),
+            descending: true,
+        }];
         assert_eq!(
             table_page(DbDriver::Sqlite, "main", "t", None, &[], 0, 10),
             "SELECT * FROM \"main\".\"t\" LIMIT 11 OFFSET 0"
         );
-        assert_eq!(table_page(DbDriver::Mysql, "", "t", Some("  "), &[], 20, 5), "SELECT * FROM `t` LIMIT 6 OFFSET 20");
+        assert_eq!(
+            table_page(DbDriver::Mysql, "", "t", Some("  "), &[], 20, 5),
+            "SELECT * FROM `t` LIMIT 6 OFFSET 20"
+        );
         // A filter loses its leading WHERE, its trailing statement end and its whitespace.
         assert_eq!(
             table_page(DbDriver::Postgres, "public", "users", Some("  WHERE age > 3; "), &sort, 100, 50),
@@ -898,49 +1003,108 @@ mod tests {
                 DbDriver::Sqlite,
                 "main",
                 "t",
-                &DbRowEdit::Update { key: key.clone(), values: vec![cv("name", Some("O'Brien")), cv("note", None)] }
+                &DbRowEdit::Update {
+                    key: key.clone(),
+                    values: vec![cv("name", Some("O'Brien")), cv("note", None)]
+                }
             )
             .unwrap(),
             "UPDATE \"main\".\"t\" SET \"name\" = 'O''Brien', \"note\" = NULL WHERE \"id\" = '1'"
         );
         assert_eq!(
-            edit_statement(DbDriver::Postgres, "s", "t", &DbRowEdit::Update { key: vec![], values: vec![cv("a", None)] })
-                .unwrap_err(),
+            edit_statement(
+                DbDriver::Postgres,
+                "s",
+                "t",
+                &DbRowEdit::Update {
+                    key: vec![],
+                    values: vec![cv("a", None)]
+                }
+            )
+            .unwrap_err(),
             "rows can only be updated in tables with a primary key"
         );
         assert_eq!(
-            edit_statement(DbDriver::Postgres, "s", "t", &DbRowEdit::Update { key: key.clone(), values: vec![] })
-                .unwrap_err(),
+            edit_statement(
+                DbDriver::Postgres,
+                "s",
+                "t",
+                &DbRowEdit::Update {
+                    key: key.clone(),
+                    values: vec![]
+                }
+            )
+            .unwrap_err(),
             "nothing to update"
         );
-        assert_eq!(
-            edit_statement(DbDriver::Mysql, "db", "t", &DbRowEdit::Insert { values: vec![] }).unwrap(),
-            "INSERT INTO `db`.`t` () VALUES ()"
-        );
-        assert_eq!(
-            edit_statement(DbDriver::Postgres, "s", "t", &DbRowEdit::Insert { values: vec![] }).unwrap(),
-            "INSERT INTO \"s\".\"t\" DEFAULT VALUES"
-        );
-        assert!(edit_statement(DbDriver::Oracle, "hr", "t", &DbRowEdit::Insert { values: vec![] }).is_err());
         assert_eq!(
             edit_statement(
                 DbDriver::Mysql,
                 "db",
                 "t",
-                &DbRowEdit::Insert { values: vec![cv("a", Some("x")), cv("b", None)] }
+                &DbRowEdit::Insert { values: vec![] }
+            )
+            .unwrap(),
+            "INSERT INTO `db`.`t` () VALUES ()"
+        );
+        assert_eq!(
+            edit_statement(
+                DbDriver::Postgres,
+                "s",
+                "t",
+                &DbRowEdit::Insert { values: vec![] }
+            )
+            .unwrap(),
+            "INSERT INTO \"s\".\"t\" DEFAULT VALUES"
+        );
+        assert!(edit_statement(
+            DbDriver::Oracle,
+            "hr",
+            "t",
+            &DbRowEdit::Insert { values: vec![] }
+        )
+        .is_err());
+        assert_eq!(
+            edit_statement(
+                DbDriver::Mysql,
+                "db",
+                "t",
+                &DbRowEdit::Insert {
+                    values: vec![cv("a", Some("x")), cv("b", None)]
+                }
             )
             .unwrap(),
             "INSERT INTO `db`.`t` (`a`, `b`) VALUES ('x', NULL)"
         );
         assert_eq!(
-            edit_statement(DbDriver::Postgres, "s", "t", &DbRowEdit::Delete { key: vec![cv("k", None)] }).unwrap(),
+            edit_statement(
+                DbDriver::Postgres,
+                "s",
+                "t",
+                &DbRowEdit::Delete {
+                    key: vec![cv("k", None)]
+                }
+            )
+            .unwrap(),
             "DELETE FROM \"s\".\"t\" WHERE \"k\" IS NULL"
         );
         assert_eq!(
-            edit_statement(DbDriver::Sqlite, "main", "t", &DbRowEdit::Delete { key: vec![] }).unwrap_err(),
+            edit_statement(
+                DbDriver::Sqlite,
+                "main",
+                "t",
+                &DbRowEdit::Delete { key: vec![] }
+            )
+            .unwrap_err(),
             "rows can only be deleted in tables with a primary key"
         );
-        assert!(edit_statement(DbDriver::Clickhouse, "default", "t", &DbRowEdit::Delete { key }).is_err());
+        assert!(edit_statement(
+            DbDriver::Clickhouse,
+            "default",
+            "t",
+            &DbRowEdit::Delete { key }
+        )
+        .is_err());
     }
 
     #[test]
@@ -949,12 +1113,18 @@ mod tests {
         assert!(sqlite.contains("\"main\".sqlite_master"));
         assert!(sqlite.contains("tbl_name = 't''x'"));
         assert!(sqlite.contains("WHEN 'index' THEN 1 WHEN 'trigger' THEN 2"));
-        assert!(postgres_relation("public", "t'x").contains("n.nspname = 'public' AND c.relname = 't''x'"));
+        assert!(postgres_relation("public", "t'x")
+            .contains("n.nspname = 'public' AND c.relname = 't''x'"));
         assert!(postgres_ddl_columns(42).contains("a.attrelid = 42"));
         assert!(postgres_ddl_constraints(42).contains("conrelid = 42"));
         assert!(postgres_ddl_indexes(42).contains("i.indrelid = 42"));
         let columns = [
-            DdlColumn { name: "id".into(), data_type: "integer".into(), not_null: true, default: None },
+            DdlColumn {
+                name: "id".into(),
+                data_type: "integer".into(),
+                not_null: true,
+                default: None,
+            },
             DdlColumn {
                 name: "name".into(),
                 data_type: "character varying(40)".into(),
@@ -980,8 +1150,14 @@ mod tests {
     fn object_ddl_availability() {
         use DbObjectKind as K;
         for kind in [K::Function, K::Procedure, K::Trigger, K::Sequence] {
-            assert!(object_ddl(DbDriver::Sqlite, "main", kind, "x").is_none(), "sqlite {kind:?}");
-            assert!(object_ddl(DbDriver::Clickhouse, "default", kind, "x").is_none(), "clickhouse {kind:?}");
+            assert!(
+                object_ddl(DbDriver::Sqlite, "main", kind, "x").is_none(),
+                "sqlite {kind:?}"
+            );
+            assert!(
+                object_ddl(DbDriver::Clickhouse, "default", kind, "x").is_none(),
+                "clickhouse {kind:?}"
+            );
         }
         let (query, column) = object_ddl(DbDriver::Postgres, "public", K::Function, "f").unwrap();
         assert!(query.contains("pg_get_functiondef") && column == 0);
@@ -1006,16 +1182,33 @@ mod tests {
             DbDriver::Oracle,
         ];
         for driver in drivers {
-            assert!(!completion_columns(driver).is_empty(), "completion columns of {driver:?}");
-            assert!(!foreign_keys(driver).is_empty(), "foreign keys of {driver:?}");
+            assert!(
+                !completion_columns(driver).is_empty(),
+                "completion columns of {driver:?}"
+            );
+            assert!(
+                !foreign_keys(driver).is_empty(),
+                "foreign keys of {driver:?}"
+            );
         }
         assert!(completion_columns(DbDriver::Sqlite).contains("sqlite_master"));
         assert!(foreign_keys(DbDriver::Postgres).contains("con.contype = 'f'"));
         assert_eq!(current_schema(DbDriver::Sqlite), None);
-        assert_eq!(current_schema(DbDriver::Postgres), Some("SELECT current_schema()"));
+        assert_eq!(
+            current_schema(DbDriver::Postgres),
+            Some("SELECT current_schema()")
+        );
         assert_eq!(current_schema(DbDriver::Mysql), Some("SELECT DATABASE()"));
-        assert_eq!(current_schema(DbDriver::Clickhouse), Some("SELECT currentDatabase()"));
-        assert_eq!(current_schema(DbDriver::SqlServer), Some("SELECT DB_NAME()"));
-        assert!(current_schema(DbDriver::Oracle).unwrap().contains("CURRENT_SCHEMA"));
+        assert_eq!(
+            current_schema(DbDriver::Clickhouse),
+            Some("SELECT currentDatabase()")
+        );
+        assert_eq!(
+            current_schema(DbDriver::SqlServer),
+            Some("SELECT DB_NAME()")
+        );
+        assert!(current_schema(DbDriver::Oracle)
+            .unwrap()
+            .contains("CURRENT_SCHEMA"));
     }
 }

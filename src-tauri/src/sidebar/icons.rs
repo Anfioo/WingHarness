@@ -135,10 +135,8 @@ mod tests {
 
     impl Scratch {
         fn new(tag: &str) -> Self {
-            let dir = std::env::temp_dir().join(format!(
-                "mabang-icons-{tag}-{}",
-                std::process::id()
-            ));
+            let dir =
+                std::env::temp_dir().join(format!("mabang-icons-{tag}-{}", std::process::id()));
             let _ = fs::remove_dir_all(&dir);
             fs::create_dir_all(&dir).unwrap();
             Self(dir)
@@ -172,7 +170,11 @@ mod tests {
     fn skips_blank_and_oversized_files() {
         let scratch = Scratch::new("limits");
         fs::write(scratch.0.join("blank.svg"), "   \n").unwrap();
-        fs::write(scratch.0.join("huge.svg"), vec![b'x'; MAX_BYTES as usize + 1]).unwrap();
+        fs::write(
+            scratch.0.join("huge.svg"),
+            vec![b'x'; MAX_BYTES as usize + 1],
+        )
+        .unwrap();
         fs::write(scratch.0.join("ok.svg"), SVG).unwrap();
 
         let icons = read_icons(&scratch.0);

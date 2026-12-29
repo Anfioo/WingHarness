@@ -51,19 +51,23 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> OneMailResult<()> {
     let parent = path
         .parent()
         .ok_or_else(|| OneMailError::internal("The target path has no parent directory."))?;
-    fs::create_dir_all(parent)
-        .map_err(|error| OneMailError::internal(format!("Could not create a directory: {error}")))?;
+    fs::create_dir_all(parent).map_err(|error| {
+        OneMailError::internal(format!("Could not create a directory: {error}"))
+    })?;
     let name = path
         .file_name()
         .and_then(|name| name.to_str())
         .ok_or_else(|| OneMailError::internal("The target path has no file name."))?;
     let temporary = path.with_file_name(format!("{name}.tmp"));
-    let mut file = fs::File::create(&temporary)
-        .map_err(|error| OneMailError::internal(format!("Could not create a temporary file: {error}")))?;
-    file.write_all(bytes)
-        .map_err(|error| OneMailError::internal(format!("Could not write a temporary file: {error}")))?;
-    file.sync_all()
-        .map_err(|error| OneMailError::internal(format!("Could not flush a temporary file: {error}")))?;
+    let mut file = fs::File::create(&temporary).map_err(|error| {
+        OneMailError::internal(format!("Could not create a temporary file: {error}"))
+    })?;
+    file.write_all(bytes).map_err(|error| {
+        OneMailError::internal(format!("Could not write a temporary file: {error}"))
+    })?;
+    file.sync_all().map_err(|error| {
+        OneMailError::internal(format!("Could not flush a temporary file: {error}"))
+    })?;
     drop(file);
     fs::rename(&temporary, path).map_err(|error| {
         OneMailError::internal(format!("Could not replace a file atomically: {error}"))

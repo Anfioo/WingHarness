@@ -216,9 +216,10 @@ mod tests {
             std::process::id()
         ));
         assert!(!path.exists());
-        let (outcome, diagnostics) = super::DirectorySelectionService::resolve_with_diagnostics(
-            vec![path.to_string_lossy().into_owned()],
-        );
+        let (outcome, diagnostics) =
+            super::DirectorySelectionService::resolve_with_diagnostics(vec![path
+                .to_string_lossy()
+                .into_owned()]);
         assert_eq!(outcome.rejected_count, 1);
         let diagnostic = diagnostics.error_details.iter().next().unwrap();
         assert!(diagnostic.contains("mangodisk-missing-directory"));
@@ -244,12 +245,11 @@ mod tests {
         fs::create_dir(&root).unwrap();
         fs::write(root.join("plain.txt"), b"fixture").unwrap();
         let requested = root.to_string_lossy().into_owned();
-        let (outcome, diagnostics) =
-            DirectorySelectionService::resolve_with_diagnostics(vec![
-                requested.clone(),
-                root.join("plain.txt").to_string_lossy().into_owned(),
-                root.join("missing").to_string_lossy().into_owned(),
-            ]);
+        let (outcome, diagnostics) = DirectorySelectionService::resolve_with_diagnostics(vec![
+            requested.clone(),
+            root.join("plain.txt").to_string_lossy().into_owned(),
+            root.join("missing").to_string_lossy().into_owned(),
+        ]);
         fs::remove_file(root.join("plain.txt")).unwrap();
         fs::remove_dir(&root).unwrap();
         assert_eq!(outcome.rejected_count, 2);

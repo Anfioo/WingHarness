@@ -105,7 +105,11 @@ fn field(line: &str, key: &str) -> Option<String> {
 
 fn value_of(rest: &str) -> String {
     let Some(inner) = rest.strip_prefix('"') else {
-        return rest.split_whitespace().next().unwrap_or_default().to_string();
+        return rest
+            .split_whitespace()
+            .next()
+            .unwrap_or_default()
+            .to_string();
     };
     let mut escaped = false;
     for (index, character) in inner.char_indices() {

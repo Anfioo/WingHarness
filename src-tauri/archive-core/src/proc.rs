@@ -106,13 +106,7 @@ pub fn run(
             }
         }
         match receiver.recv_timeout(POLL_INTERVAL) {
-            Ok(frame) => handle_frame(
-                frame,
-                &mut progress,
-                &mut stderr_tail,
-                on_progress,
-                on_line,
-            ),
+            Ok(frame) => handle_frame(frame, &mut progress, &mut stderr_tail, on_progress, on_line),
             Err(RecvTimeoutError::Timeout) => {}
             // Both readers are done; keep polling until the child exits too.
             Err(RecvTimeoutError::Disconnected) => std::thread::sleep(POLL_INTERVAL),
@@ -131,13 +125,7 @@ pub fn run(
     }
     // Collect what the pipes still held when the child exited.
     while let Ok(frame) = receiver.try_recv() {
-        handle_frame(
-            frame,
-            &mut progress,
-            &mut stderr_tail,
-            on_progress,
-            on_line,
-        );
+        handle_frame(frame, &mut progress, &mut stderr_tail, on_progress, on_line);
     }
 
     if let Some(error) = wait_error {

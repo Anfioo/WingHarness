@@ -164,7 +164,13 @@ pub(crate) fn run_powershell_with_timeout(
     let powershell = powershell_path()?;
     run_command_with_timeout(
         &powershell,
-        &["-NoProfile", "-NonInteractive", "-NoLogo", "-Command", script],
+        &[
+            "-NoProfile",
+            "-NonInteractive",
+            "-NoLogo",
+            "-Command",
+            script,
+        ],
         timeout,
         cancellation,
     )
@@ -363,7 +369,8 @@ fn read_uninstall_view(
             scope,
             registry_view,
             name,
-            version: string_value(&entry, "DisplayVersion").filter(|value| !value.trim().is_empty()),
+            version: string_value(&entry, "DisplayVersion")
+                .filter(|value| !value.trim().is_empty()),
             publisher: string_value(&entry, "Publisher").filter(|value| !value.trim().is_empty()),
             estimated_bytes,
             installed_at_ms,
@@ -400,10 +407,7 @@ fn registration_for_entry(
     let command = match entry.get_value::<String, _>("UninstallString") {
         Ok(command) => command,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            return (
-                None,
-                Some(ApplicationUninstallDiagnostic::CommandMissing),
-            );
+            return (None, Some(ApplicationUninstallDiagnostic::CommandMissing));
         }
         Err(_) => {
             return (
@@ -616,7 +620,9 @@ fn read_stream(mut reader: impl std::io::Read) -> std::io::Result<Vec<u8>> {
         match reader.read(&mut buffer) {
             Ok(0) => return Ok(retained),
             Ok(read) => {
-                let remaining = MAX_OUTPUT_BYTES.saturating_add(1).saturating_sub(retained.len());
+                let remaining = MAX_OUTPUT_BYTES
+                    .saturating_add(1)
+                    .saturating_sub(retained.len());
                 let keep = remaining.min(read);
                 retained.extend_from_slice(&buffer[..keep]);
             }
@@ -655,9 +661,9 @@ fn uninstall_view_revision(
     uninstall: &RegKey,
     cancellation: &Cancellation,
 ) -> PlatformResult<String> {
-    let metadata = uninstall.query_info().map_err(|error| {
-        PlatformError::io("windows_inventory_revision", &error)
-    })?;
+    let metadata = uninstall
+        .query_info()
+        .map_err(|error| PlatformError::io("windows_inventory_revision", &error))?;
     let mut hasher = blake3::Hasher::new();
     hasher.update(format!("{:?}", metadata.last_write_time).as_bytes());
     hasher.update(&metadata.sub_keys.to_le_bytes());
@@ -759,7 +765,13 @@ mod tests {
 
     #[test]
     fn registry_view_mapping_is_stable() {
-        assert_eq!(registry_view(KEY_WOW64_32KEY), WindowsRegistryView::Registry32);
-        assert_eq!(registry_view(KEY_WOW64_64KEY), WindowsRegistryView::Registry64);
+        assert_eq!(
+            registry_view(KEY_WOW64_32KEY),
+            WindowsRegistryView::Registry32
+        );
+        assert_eq!(
+            registry_view(KEY_WOW64_64KEY),
+            WindowsRegistryView::Registry64
+        );
     }
 }

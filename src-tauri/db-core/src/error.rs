@@ -41,7 +41,10 @@ pub type DbResult<T> = Result<T, DbError>;
 
 impl DbError {
     pub fn new(code: DbErrorCode, message: impl Into<String>) -> Self {
-        Self { code, message: message.into() }
+        Self {
+            code,
+            message: message.into(),
+        }
     }
 
     pub fn not_found(message: impl Into<String>) -> Self {
@@ -84,7 +87,9 @@ impl From<std::io::Error> for DbError {
         let message = error.to_string();
         match error.kind() {
             std::io::ErrorKind::NotFound => Self::not_found(message),
-            std::io::ErrorKind::InvalidInput | std::io::ErrorKind::InvalidData => Self::invalid(message),
+            std::io::ErrorKind::InvalidInput | std::io::ErrorKind::InvalidData => {
+                Self::invalid(message)
+            }
             _ => Self::new(DbErrorCode::Internal, message),
         }
     }
