@@ -10,13 +10,13 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
-use base64::engine::general_purpose::STANDARD_NO_PAD;
+use base64::engine::general_purpose::{STANDARD, STANDARD_NO_PAD};
 use base64::Engine as _;
 use portable_pty::{CommandBuilder, MasterPty, NativePtySystem, PtySize, PtySystem};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
-use crate::config::terminal::TerminalProfile;
+use crate::config::terminal::{TerminalAppearancePrefs, TerminalProfile, TerminalSettings};
 
 /// The profiles read from a Windows Terminal `settings.json`.
 #[derive(Serialize)]
@@ -44,10 +44,12 @@ fn sessions() -> &'static Mutex<std::collections::HashMap<String, PtySession>> {
 
 /// Opens a pseudo-console.
 ///
-/// With no `command` this is the interactive shell the terminal page uses.
-/// With one it runs that command line and exits — the Scoop page uses it to
-/// stream an installer, and passes the variables it needs through `env` rather
-/// than writing them into a script file.
+/// With no `command` and no `command_line` this is the interactive shell the
+/// terminal page uses. With `command` it runs that command line through the
+/// shell and exits — the Scoop page uses it to stream an installer, and passes
+/// the variables it needs through `env` rather than writing them into a script
+/// file. With `command_line` the program is parsed according to the Windows
+/// `CommandLineToArgvW` rules and spawned directly, without a shell.
 #[tauri::command]
 pub fn local_shell_start(
     app: AppHandle,
@@ -58,14 +60,6 @@ pub fn local_shell_start(
     env: Option<std::collections::HashMap<String, String>>,
     command_line: Option<String>,
 ) -> Result<String, String> {
-    if command_line
-        .as_deref()
-        .map(str::trim)
-        .is_some_and(|line| !line.is_empty())
-    {
-        return Err("command line launching is not implemented yet".into());
-    }
-
     let pty_system = NativePtySystem::default();
     let pair = pty_system
         .openpty(PtySize {
@@ -76,32 +70,46 @@ pub fn local_shell_start(
         })
         .map_err(|e| e.to_string())?;
 
-    // On Windows launch cmd.exe; elsewhere fall back to $SHELL / /bin/sh.
-    let shell = if cfg!(target_os = "windows") {
-        std::env::var("COMSPEC").unwrap_or_else(|_| "cmd.exe".to_string())
+    let mut cmd = if let Some(line) = command_line
+        .as_deref()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+    {
+        let (program, args) = parse_command_line(line)?;
+        let mut cmd = CommandBuilder::new(program);
+        for arg in args {
+            cmd.arg(arg);
+        }
+        cmd
     } else {
-        std::env::var("SHELL").unwrap_or_else(|_| "/bin/sh".to_string())
+        // On Windows launch cmd.exe; elsewhere fall back to $SHELL / /bin/sh.
+        let shell = if cfg!(target_os = "windows") {
+            std::env::var("COMSPEC").unwrap_or_else(|_| "cmd.exe".to_string())
+        } else {
+            std::env::var("SHELL").unwrap_or_else(|_| "/bin/sh".to_string())
+        };
+        let mut cmd = CommandBuilder::new(shell);
+        if let Some(line) = command.as_deref() {
+            if cfg!(target_os = "windows") {
+                // `/d` skips AutoRun, which could otherwise run a user's startup
+                // commands before ours; `/c` runs the line and exits.
+                cmd.arg("/d");
+                cmd.arg("/c");
+            } else {
+                cmd.arg("-c");
+            }
+            cmd.arg(line);
+        }
+        cmd
     };
-    let mut cmd = CommandBuilder::new(shell);
 
-    if let Some(dir) = cwd.as_deref() {
-        cmd.cwd(dir);
+    if let Some(dir) = cwd.as_deref().map(str::trim).filter(|dir| !dir.is_empty()) {
+        cmd.cwd(expand_env_vars(dir));
     }
     if let Some(values) = env {
         for (key, value) in values {
             cmd.env(key, value);
         }
-    }
-    if let Some(line) = command.as_deref() {
-        if cfg!(target_os = "windows") {
-            // `/d` skips AutoRun, which could otherwise run a user's startup
-            // commands before ours; `/c` runs the line and exits.
-            cmd.arg("/d");
-            cmd.arg("/c");
-        } else {
-            cmd.arg("-c");
-        }
-        cmd.arg(line);
     }
 
     let child = pair.slave.spawn_command(cmd).map_err(|e| e.to_string())?;
@@ -242,13 +250,802 @@ pub fn local_shell_list_fonts() -> Vec<String> {
         .unwrap_or_default()
 }
 
+const MAX_ICON_BYTES: u64 = 512 * 1024;
+
+/// Splits a command line using the Windows `CommandLineToArgvW` rules.
+///
+/// Whitespace separates arguments and `"` toggles quoting. Backslashes are
+/// literal except directly before a `"`, where `2n` backslashes produce `n`
+/// backslashes and toggle quoting and `2n+1` backslashes produce `n`
+/// backslashes followed by a literal `"`. An unclosed quote runs to the end of
+/// the line.
+fn parse_command_line(line: &str) -> Result<(String, Vec<String>), String> {
+    let mut args: Vec<String> = Vec::new();
+    let mut current = String::new();
+    let mut in_arg = false;
+    let mut in_quotes = false;
+    let mut chars = line.chars().peekable();
+
+    while let Some(ch) = chars.next() {
+        match ch {
+            '"' => {
+                in_arg = true;
+                in_quotes = !in_quotes;
+            }
+            '\\' => {
+                let mut backslashes = 1usize;
+                while matches!(chars.peek(), Some('\\')) {
+                    chars.next();
+                    backslashes += 1;
+                }
+                in_arg = true;
+                if matches!(chars.peek(), Some('"')) {
+                    chars.next();
+                    let pairs = backslashes / 2;
+                    for _ in 0..pairs {
+                        current.push('\\');
+                    }
+                    if backslashes % 2 == 1 {
+                        current.push('"');
+                    } else {
+                        in_quotes = !in_quotes;
+                    }
+                } else {
+                    for _ in 0..backslashes {
+                        current.push('\\');
+                    }
+                }
+            }
+            ch if ch.is_whitespace() && !in_quotes => {
+                if in_arg {
+                    args.push(std::mem::take(&mut current));
+                    in_arg = false;
+                }
+            }
+            ch => {
+                in_arg = true;
+                current.push(ch);
+            }
+        }
+    }
+    if in_arg {
+        args.push(current);
+    }
+
+    let mut iter = args.into_iter();
+    let program = iter.next().unwrap_or_default();
+    if program.is_empty() {
+        return Err("command line is empty".to_string());
+    }
+    Ok((program, iter.collect()))
+}
+
+/// Replaces `%NAME%` with the value returned by `lookup`; unknown or malformed
+/// placeholders are left untouched.
+fn expand_env_vars_with<F>(value: &str, lookup: F) -> String
+where
+    F: Fn(&str) -> Option<String>,
+{
+    let chars: Vec<char> = value.chars().collect();
+    let mut output = String::with_capacity(value.len());
+    let mut index = 0;
+    while index < chars.len() {
+        if chars[index] == '%' {
+            if let Some(offset) = chars[index + 1..].iter().position(|&ch| ch == '%') {
+                let end = index + 1 + offset;
+                let name: String = chars[index + 1..end].iter().collect();
+                let valid_name = !name.is_empty()
+                    && name
+                        .chars()
+                        .all(|ch| ch.is_ascii_alphanumeric() || ch == '_');
+                if valid_name {
+                    if let Some(resolved) = lookup(&name) {
+                        output.push_str(&resolved);
+                        index = end + 1;
+                        continue;
+                    }
+                }
+            }
+            output.push('%');
+            index += 1;
+        } else {
+            output.push(chars[index]);
+            index += 1;
+        }
+    }
+    output
+}
+
+#[cfg(target_os = "windows")]
+fn expand_env_vars(value: &str) -> String {
+    expand_env_vars_with(value, |name| std::env::var(name).ok())
+}
+
+#[cfg(not(target_os = "windows"))]
+fn expand_env_vars(value: &str) -> String {
+    value.to_string()
+}
+
 #[tauri::command]
 pub fn terminal_icon_data(path: String) -> Result<String, String> {
-    let _ = path;
-    Err("not implemented".into())
+    let path = path.trim().trim_matches('"').trim();
+    if path.is_empty() {
+        return Err("unsupported image type".into());
+    }
+    let extension = std::path::Path::new(path)
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .map(str::to_ascii_lowercase);
+    let mime = match extension.as_deref() {
+        Some("png") => "image/png",
+        Some("jpg" | "jpeg") => "image/jpeg",
+        Some("gif") => "image/gif",
+        Some("webp") => "image/webp",
+        Some("bmp") => "image/bmp",
+        Some("ico") => "image/x-icon",
+        _ => return Err("unsupported image type".into()),
+    };
+
+    let metadata =
+        std::fs::metadata(path).map_err(|error| format!("failed to read image: {error}"))?;
+    if metadata.len() > MAX_ICON_BYTES {
+        return Err("image is too large".into());
+    }
+    let bytes = std::fs::read(path).map_err(|error| format!("failed to read image: {error}"))?;
+    let encoded = STANDARD.encode(bytes);
+    Ok(format!("data:{mime};base64,{encoded}"))
+}
+
+/// Removes `//` and `/* */` comments outside strings, then drops trailing
+/// commas before a closing `}` or `]`.
+fn strip_jsonc(input: &str) -> String {
+    let mut without_comments = String::with_capacity(input.len());
+    let mut chars = input.chars().peekable();
+    let mut in_string = false;
+    while let Some(ch) = chars.next() {
+        if in_string {
+            without_comments.push(ch);
+            if ch == '\\' {
+                if let Some(escaped) = chars.next() {
+                    without_comments.push(escaped);
+                }
+            } else if ch == '"' {
+                in_string = false;
+            }
+            continue;
+        }
+        match ch {
+            '"' => {
+                in_string = true;
+                without_comments.push(ch);
+            }
+            '/' => match chars.peek() {
+                Some('/') => {
+                    chars.next();
+                    while let Some(&next) = chars.peek() {
+                        if next == '\n' {
+                            break;
+                        }
+                        chars.next();
+                    }
+                }
+                Some('*') => {
+                    chars.next();
+                    let mut previous = '\0';
+                    for next in chars.by_ref() {
+                        if previous == '*' && next == '/' {
+                            break;
+                        }
+                        previous = next;
+                    }
+                }
+                _ => without_comments.push(ch),
+            },
+            _ => without_comments.push(ch),
+        }
+    }
+    remove_trailing_commas(&without_comments)
+}
+
+fn remove_trailing_commas(input: &str) -> String {
+    let chars: Vec<char> = input.chars().collect();
+    let mut output = String::with_capacity(input.len());
+    let mut in_string = false;
+    let mut index = 0;
+    while index < chars.len() {
+        let ch = chars[index];
+        if in_string {
+            output.push(ch);
+            if ch == '\\' {
+                if index + 1 < chars.len() {
+                    output.push(chars[index + 1]);
+                    index += 2;
+                    continue;
+                }
+            } else if ch == '"' {
+                in_string = false;
+            }
+            index += 1;
+            continue;
+        }
+        if ch == '"' {
+            in_string = true;
+            output.push(ch);
+            index += 1;
+            continue;
+        }
+        if ch == ',' {
+            let mut next = index + 1;
+            while next < chars.len() && chars[next].is_whitespace() {
+                next += 1;
+            }
+            if next < chars.len() && (chars[next] == '}' || chars[next] == ']') {
+                index += 1;
+                continue;
+            }
+        }
+        output.push(ch);
+        index += 1;
+    }
+    output
+}
+
+fn map_color_scheme(name: &str) -> String {
+    let key: String = name
+        .chars()
+        .filter(|ch| !ch.is_whitespace())
+        .collect::<String>()
+        .to_ascii_lowercase();
+    match key.as_str() {
+        "campbell" => "campbell",
+        "onehalfdark" => "one-half-dark",
+        "onehalflight" => "one-half-light",
+        "solarizeddark" => "solarized-dark",
+        "solarizedlight" => "solarized-light",
+        "tangodark" => "tango-dark",
+        "tangolight" => "tango-light",
+        _ => "",
+    }
+    .to_string()
+}
+
+fn parse_font_size(value: &serde_json::Value) -> Option<f64> {
+    let size = match value {
+        serde_json::Value::Number(number) => number.as_f64()?,
+        serde_json::Value::String(text) => text.trim().parse::<f64>().ok()?,
+        _ => return None,
+    };
+    if !size.is_finite() || size <= 0.0 {
+        return None;
+    }
+    Some(size)
+}
+
+fn parse_font_weight(value: &serde_json::Value) -> Option<u16> {
+    let number = match value {
+        serde_json::Value::Number(number) => number.as_f64()?,
+        serde_json::Value::String(text) => match text.trim().to_ascii_lowercase().as_str() {
+            "normal" => return Some(400),
+            "bold" => return Some(700),
+            other => other.parse::<f64>().ok()?,
+        },
+        _ => return None,
+    };
+    if !number.is_finite() || number <= 0.0 {
+        return None;
+    }
+    let rounded = (number / 100.0).round() * 100.0;
+    if !(100.0..=900.0).contains(&rounded) {
+        return None;
+    }
+    Some(rounded as u16)
+}
+
+/// Reads the profiles out of a Windows Terminal `settings.json` (JSONC).
+fn parse_windows_terminal_settings(json: &str) -> Result<Vec<TerminalProfile>, String> {
+    let json = json.strip_prefix('\u{feff}').unwrap_or(json);
+    let cleaned = strip_jsonc(json);
+    let value: serde_json::Value = serde_json::from_str(&cleaned)
+        .map_err(|error| format!("failed to parse Windows Terminal settings: {error}"))?;
+
+    let entries = match value.get("profiles") {
+        Some(serde_json::Value::Array(items)) => items.as_slice(),
+        Some(serde_json::Value::Object(map)) => match map.get("list") {
+            Some(serde_json::Value::Array(items)) => items.as_slice(),
+            _ => return Ok(Vec::new()),
+        },
+        _ => return Ok(Vec::new()),
+    };
+
+    let mut profiles: Vec<TerminalProfile> = Vec::new();
+    for entry in entries {
+        let Some(object) = entry.as_object() else {
+            continue;
+        };
+        let name = object
+            .get("name")
+            .and_then(serde_json::Value::as_str)
+            .map(str::trim)
+            .unwrap_or("");
+        if name.is_empty() || name == "Defaults" {
+            continue;
+        }
+
+        let font = object.get("font").and_then(serde_json::Value::as_object);
+        let font_family = font
+            .and_then(|map| map.get("face"))
+            .and_then(serde_json::Value::as_str)
+            .map(str::trim)
+            .filter(|face| !face.is_empty())
+            .map(str::to_string);
+        let font_size = font
+            .and_then(|map| map.get("size"))
+            .and_then(parse_font_size);
+        let font_weight = font
+            .and_then(|map| map.get("weight"))
+            .and_then(parse_font_weight);
+        let text = |key: &str| {
+            object
+                .get(key)
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("")
+                .to_string()
+        };
+        let color_scheme = object
+            .get("colorScheme")
+            .and_then(serde_json::Value::as_str)
+            .map(map_color_scheme)
+            .unwrap_or_default();
+
+        profiles.push(TerminalProfile {
+            id: format!("wt-{}", profiles.len() + 1),
+            name: name.to_string(),
+            command_line: text("commandline"),
+            starting_directory: text("startingDirectory"),
+            icon: text("icon"),
+            tab_title: text("tabTitle"),
+            tab_color: text("tabColor"),
+            hidden: object
+                .get("hidden")
+                .and_then(serde_json::Value::as_bool)
+                .unwrap_or(false),
+            color_scheme,
+            font_family,
+            fallback_font_family: None,
+            font_size,
+            line_height: None,
+            column_width: None,
+            font_weight,
+            font_weight_bold: None,
+        });
+    }
+    Ok(profiles)
+}
+
+/// Runs imported profiles through the shared `TerminalSettings` normalizer.
+fn normalize_imported_profiles(profiles: Vec<TerminalProfile>) -> Vec<TerminalProfile> {
+    let mut settings = TerminalSettings {
+        appearance: TerminalAppearancePrefs::default(),
+        profiles,
+        default_profile_id: String::new(),
+    };
+    settings.normalize();
+    settings.profiles
+}
+
+#[cfg(target_os = "windows")]
+fn windows_terminal_settings_path() -> Option<std::path::PathBuf> {
+    let local_app_data = std::env::var_os("LOCALAPPDATA")?;
+    let base = std::path::PathBuf::from(local_app_data);
+    let candidates = [
+        base.join("Packages")
+            .join("Microsoft.WindowsTerminal_8wekyb3d8bbwe")
+            .join("LocalState")
+            .join("settings.json"),
+        base.join("Packages")
+            .join("Microsoft.WindowsTerminalPreview_8wekyb3d8bbwe")
+            .join("LocalState")
+            .join("settings.json"),
+        base.join("Microsoft")
+            .join("Windows Terminal")
+            .join("settings.json"),
+    ];
+    candidates.into_iter().find(|path| path.is_file())
 }
 
 #[tauri::command]
 pub fn terminal_windows_import() -> Result<TerminalWindowsImport, String> {
-    Err("not implemented".into())
+    #[cfg(target_os = "windows")]
+    {
+        let path = windows_terminal_settings_path()
+            .ok_or_else(|| "no Windows Terminal settings found".to_string())?;
+        let contents = std::fs::read_to_string(&path)
+            .map_err(|error| format!("failed to read settings: {error}"))?;
+        let profiles = normalize_imported_profiles(parse_windows_terminal_settings(&contents)?);
+        Ok(TerminalWindowsImport {
+            source: path.display().to_string(),
+            profiles,
+        })
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        Err("no Windows Terminal settings found".into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashMap;
+    use std::path::PathBuf;
+
+    struct Scratch(PathBuf);
+
+    impl Scratch {
+        fn new(tag: &str) -> Self {
+            let dir =
+                std::env::temp_dir().join(format!("wh-local-shell-{tag}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            Self(dir)
+        }
+    }
+
+    impl Drop for Scratch {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn parse_command_line_handles_plain_and_quoted_arguments() {
+        assert_eq!(
+            parse_command_line("pwsh.exe -NoLogo -NoExit").unwrap(),
+            (
+                "pwsh.exe".to_string(),
+                vec!["-NoLogo".to_string(), "-NoExit".to_string()]
+            )
+        );
+        assert_eq!(
+            parse_command_line("\"C:\\Program Files\\PowerShell\\7\\pwsh.exe\" -NoLogo").unwrap(),
+            (
+                "C:\\Program Files\\PowerShell\\7\\pwsh.exe".to_string(),
+                vec!["-NoLogo".to_string()]
+            )
+        );
+        assert_eq!(
+            parse_command_line("cmd.exe /k \"echo hi\"").unwrap(),
+            (
+                "cmd.exe".to_string(),
+                vec!["/k".to_string(), "echo hi".to_string()]
+            )
+        );
+        assert_eq!(
+            parse_command_line("C:\\a\"b c\"\\d").unwrap(),
+            ("C:\\ab c\\d".to_string(), vec![])
+        );
+    }
+
+    #[test]
+    fn parse_command_line_follows_windows_backslash_and_quote_rules() {
+        assert_eq!(
+            parse_command_line(r#"echo "a\"b""#).unwrap(),
+            ("echo".to_string(), vec!["a\"b".to_string()])
+        );
+        assert_eq!(
+            parse_command_line(r#"echo a\"b"#).unwrap(),
+            ("echo".to_string(), vec!["a\"b".to_string()])
+        );
+        assert_eq!(
+            parse_command_line(r#"echo "a\\b""#).unwrap(),
+            ("echo".to_string(), vec!["a\\\\b".to_string()])
+        );
+        assert_eq!(
+            parse_command_line(r#"echo "a\\" b"#).unwrap(),
+            ("echo".to_string(), vec!["a\\".to_string(), "b".to_string()])
+        );
+        assert_eq!(
+            parse_command_line(r#"echo "a\\\"b""#).unwrap(),
+            ("echo".to_string(), vec!["a\\\"b".to_string()])
+        );
+        assert_eq!(
+            parse_command_line(r#"echo a\\"#).unwrap(),
+            ("echo".to_string(), vec!["a\\\\".to_string()])
+        );
+        assert_eq!(
+            parse_command_line("foo\"bar baz\"qux").unwrap(),
+            ("foobar bazqux".to_string(), vec![])
+        );
+    }
+
+    #[test]
+    fn parse_command_line_handles_empty_quotes_unclosed_quotes_and_errors() {
+        assert_eq!(
+            parse_command_line("echo \"\" x").unwrap(),
+            ("echo".to_string(), vec![String::new(), "x".to_string()])
+        );
+        assert_eq!(
+            parse_command_line("\"C:\\Program Files\\app.exe").unwrap(),
+            ("C:\\Program Files\\app.exe".to_string(), vec![])
+        );
+        assert_eq!(
+            parse_command_line("echo \"unclosed arg").unwrap(),
+            ("echo".to_string(), vec!["unclosed arg".to_string()])
+        );
+        assert_eq!(
+            parse_command_line("   ").unwrap_err(),
+            "command line is empty"
+        );
+        assert_eq!(parse_command_line("").unwrap_err(), "command line is empty");
+        assert_eq!(
+            parse_command_line("\"\"").unwrap_err(),
+            "command line is empty"
+        );
+    }
+
+    #[test]
+    fn expand_env_vars_replaces_known_placeholders_only() {
+        let mut variables = HashMap::new();
+        variables.insert("USERPROFILE".to_string(), "C:\\Users\\tester".to_string());
+        variables.insert("EMPTY".to_string(), String::new());
+        let lookup = |name: &str| variables.get(name).cloned();
+
+        assert_eq!(
+            expand_env_vars_with("%USERPROFILE%\\projects", lookup),
+            "C:\\Users\\tester\\projects"
+        );
+        assert_eq!(expand_env_vars_with("%UNKNOWN%\\x", lookup), "%UNKNOWN%\\x");
+        assert_eq!(expand_env_vars_with("plain path", lookup), "plain path");
+        assert_eq!(expand_env_vars_with("100%%", lookup), "100%%");
+        assert_eq!(expand_env_vars_with("%EMPTY%x", lookup), "x");
+        assert_eq!(expand_env_vars_with("%1BAD%", lookup), "%1BAD%");
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    #[test]
+    fn expand_env_vars_is_a_noop_off_windows() {
+        assert_eq!(expand_env_vars("%USERPROFILE%\\x"), "%USERPROFILE%\\x");
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn expand_env_vars_keeps_values_without_placeholders() {
+        assert_eq!(expand_env_vars("C:\\plain\\path"), "C:\\plain\\path");
+    }
+
+    #[test]
+    fn terminal_icon_data_rejects_unsupported_types() {
+        assert_eq!(
+            terminal_icon_data(String::new()).unwrap_err(),
+            "unsupported image type"
+        );
+        assert_eq!(
+            terminal_icon_data("C:\\icons\\icon.txt".to_string()).unwrap_err(),
+            "unsupported image type"
+        );
+        assert_eq!(
+            terminal_icon_data("C:\\icons\\no-extension".to_string()).unwrap_err(),
+            "unsupported image type"
+        );
+    }
+
+    #[test]
+    fn terminal_icon_data_returns_a_base64_data_url() {
+        let scratch = Scratch::new("icon");
+        let path = scratch.0.join("icon.PNG");
+        let bytes = b"\x89PNG\r\n\x1a\nminimal";
+        std::fs::write(&path, bytes).unwrap();
+
+        let quoted = format!("\"{}\"", path.display());
+        let result = terminal_icon_data(quoted).unwrap();
+        let expected = format!("data:image/png;base64,{}", STANDARD.encode(bytes));
+        assert_eq!(result, expected);
+    }
+
+    #[test]
+    fn terminal_icon_data_rejects_large_images() {
+        let scratch = Scratch::new("large");
+        let path = scratch.0.join("big.png");
+        std::fs::write(&path, vec![0u8; (MAX_ICON_BYTES + 1) as usize]).unwrap();
+
+        assert_eq!(
+            terminal_icon_data(path.display().to_string()).unwrap_err(),
+            "image is too large"
+        );
+    }
+
+    #[test]
+    fn terminal_icon_data_reports_read_errors() {
+        let scratch = Scratch::new("missing");
+        let path = scratch.0.join("missing.png");
+        let error = terminal_icon_data(path.display().to_string()).unwrap_err();
+        assert!(error.starts_with("failed to read image: "), "{error}");
+    }
+
+    #[test]
+    fn jsonc_stripping_keeps_strings_and_drops_comments_and_trailing_commas() {
+        let input = "{\n  // line comment\n  \"a\": \"http://x /* y */\",\n  /* block */\n  \"b\": [1, 2,],\n}";
+        let cleaned = strip_jsonc(input);
+        let value: serde_json::Value = serde_json::from_str(&cleaned).unwrap();
+        assert_eq!(value["a"], "http://x /* y */");
+        assert_eq!(value["b"], serde_json::json!([1, 2]));
+    }
+
+    #[test]
+    fn parse_windows_terminal_settings_reads_profiles_list_with_comments() {
+        let json = r##"
+        {
+          // Windows Terminal settings are JSONC.
+          "profiles": {
+            "defaults": { "name": "Defaults" },
+            /* block comment
+               spanning lines */
+            "list": [
+              {
+                "name": "Defaults",
+                "font": { "face": "X" }
+              },
+              {
+                "name": "PowerShell",
+                "commandline": "pwsh.exe -NoLogo",
+                "startingDirectory": "%USERPROFILE%",
+                "icon": "C:\\icons\\ps.png",
+                "tabTitle": "PS",
+                "tabColor": "#0C0C0C",
+                "hidden": false,
+                "colorScheme": "One Half Dark",
+                "font": {
+                  "face": "Cascadia Mono",
+                  "size": 12,
+                  "weight": "bold"
+                },
+              },
+              {
+                "name": "// not a comment /* nor this */",
+                "colorScheme": "Unknown Scheme",
+                "font": { "size": "13.5", "weight": 450 },
+                "hidden": true,
+              },
+            ]
+          }
+        }
+        "##;
+
+        let profiles = parse_windows_terminal_settings(json).unwrap();
+        assert_eq!(profiles.len(), 2);
+
+        let first = &profiles[0];
+        assert_eq!(first.id, "wt-1");
+        assert_eq!(first.name, "PowerShell");
+        assert_eq!(first.command_line, "pwsh.exe -NoLogo");
+        assert_eq!(first.starting_directory, "%USERPROFILE%");
+        assert_eq!(first.icon, "C:\\icons\\ps.png");
+        assert_eq!(first.tab_title, "PS");
+        assert_eq!(first.tab_color, "#0C0C0C");
+        assert!(!first.hidden);
+        assert_eq!(first.color_scheme, "one-half-dark");
+        assert_eq!(first.font_family.as_deref(), Some("Cascadia Mono"));
+        assert_eq!(first.font_size, Some(12.0));
+        assert_eq!(first.font_weight, Some(700));
+        assert_eq!(first.font_weight_bold, None);
+        assert_eq!(first.fallback_font_family, None);
+        assert_eq!(first.column_width, None);
+        assert_eq!(first.line_height, None);
+
+        let second = &profiles[1];
+        assert_eq!(second.id, "wt-2");
+        assert_eq!(second.name, "// not a comment /* nor this */");
+        assert_eq!(second.color_scheme, "");
+        assert_eq!(second.font_family, None);
+        assert_eq!(second.font_size, Some(13.5));
+        assert_eq!(second.font_weight, Some(500));
+        assert!(second.hidden);
+    }
+
+    #[test]
+    fn parse_windows_terminal_settings_reads_profile_arrays() {
+        let json = r#"[
+            { "name": "Ubuntu", "commandline": "wsl.exe -d Ubuntu", "hidden": true },
+            { "name": "   " },
+            { "name": "Git Bash", "commandline": 42, "colorScheme": "  campbell " }
+        ]"#;
+        let wrapped = format!("{{\"profiles\": {json}}}");
+
+        let profiles = parse_windows_terminal_settings(&wrapped).unwrap();
+        assert_eq!(profiles.len(), 2);
+        assert_eq!(profiles[0].id, "wt-1");
+        assert_eq!(profiles[0].name, "Ubuntu");
+        assert_eq!(profiles[0].command_line, "wsl.exe -d Ubuntu");
+        assert!(profiles[0].hidden);
+        assert_eq!(profiles[1].id, "wt-2");
+        assert_eq!(profiles[1].name, "Git Bash");
+        assert_eq!(profiles[1].command_line, "");
+        assert_eq!(profiles[1].color_scheme, "campbell");
+    }
+
+    #[test]
+    fn parse_windows_terminal_settings_handles_missing_or_broken_shapes() {
+        assert_eq!(
+            parse_windows_terminal_settings("{}").unwrap(),
+            Vec::<TerminalProfile>::new()
+        );
+        assert_eq!(
+            parse_windows_terminal_settings("{\"profiles\": {}}").unwrap(),
+            Vec::<TerminalProfile>::new()
+        );
+        let error = parse_windows_terminal_settings("{ not json").unwrap_err();
+        assert!(
+            error.starts_with("failed to parse Windows Terminal settings: "),
+            "{error}"
+        );
+        // A UTF-8 BOM in front of the object must not break parsing.
+        let with_bom = "\u{feff}{\"profiles\": [{\"name\": \"Bom\"}]}";
+        let profiles = parse_windows_terminal_settings(with_bom).unwrap();
+        assert_eq!(profiles.len(), 1);
+        assert_eq!(profiles[0].name, "Bom");
+    }
+
+    #[test]
+    fn color_scheme_names_map_to_builtin_ids() {
+        let cases = [
+            ("Campbell", "campbell"),
+            ("One Half Dark", "one-half-dark"),
+            ("one  half   light", "one-half-light"),
+            ("SOLARIZED DARK", "solarized-dark"),
+            ("Solarized Light", "solarized-light"),
+            ("Tango Dark", "tango-dark"),
+            ("tango light", "tango-light"),
+            ("Unknown", ""),
+            ("", ""),
+        ];
+        for (input, expected) in cases {
+            assert_eq!(map_color_scheme(input), expected, "input: {input}");
+        }
+    }
+
+    #[test]
+    fn font_size_and_weight_parsing_rejects_invalid_values() {
+        assert_eq!(parse_font_size(&serde_json::json!(14)), Some(14.0));
+        assert_eq!(parse_font_size(&serde_json::json!("12.5")), Some(12.5));
+        assert_eq!(parse_font_size(&serde_json::json!(0)), None);
+        assert_eq!(parse_font_size(&serde_json::json!(-3)), None);
+        assert_eq!(parse_font_size(&serde_json::json!("abc")), None);
+        assert_eq!(parse_font_size(&serde_json::json!(null)), None);
+
+        assert_eq!(parse_font_weight(&serde_json::json!("normal")), Some(400));
+        assert_eq!(parse_font_weight(&serde_json::json!("BOLD")), Some(700));
+        assert_eq!(parse_font_weight(&serde_json::json!("400")), Some(400));
+        assert_eq!(parse_font_weight(&serde_json::json!(450)), Some(500));
+        assert_eq!(parse_font_weight(&serde_json::json!(100)), Some(100));
+        assert_eq!(parse_font_weight(&serde_json::json!(900)), Some(900));
+        assert_eq!(parse_font_weight(&serde_json::json!(0)), None);
+        assert_eq!(parse_font_weight(&serde_json::json!(1000)), None);
+        assert_eq!(parse_font_weight(&serde_json::json!("heavy")), None);
+    }
+
+    #[test]
+    fn imported_profiles_are_normalized() {
+        let profiles = vec![
+            TerminalProfile {
+                id: "wt-1".to_string(),
+                name: "  Pwsh  ".to_string(),
+                tab_color: "#AABBCC".to_string(),
+                color_scheme: "one-half-dark".to_string(),
+                font_size: Some(100.0),
+                ..TerminalProfile::default()
+            },
+            TerminalProfile {
+                id: "wt-2".to_string(),
+                name: "Bad Color".to_string(),
+                tab_color: "red".to_string(),
+                ..TerminalProfile::default()
+            },
+        ];
+        let normalized = normalize_imported_profiles(profiles);
+        assert_eq!(normalized.len(), 2);
+        assert_eq!(normalized[0].name, "Pwsh");
+        assert_eq!(normalized[0].tab_color, "#aabbcc");
+        assert_eq!(normalized[0].font_size, None);
+        assert_eq!(normalized[1].tab_color, "");
+    }
 }
