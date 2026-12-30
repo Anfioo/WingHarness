@@ -14,6 +14,23 @@ https://gitee.com/anfioo/WingHarness/releases/download/latest/latest.json
 
 The endpoints are tried in order. The second and third are the R2 and Gitee mirrors for users who cannot reach GitHub; the `r2-sync` and `gitee-sync` workflows keep their fixed `latest.json` files pointing at the newest release.
 
+## Windows packaging
+
+`pnpm tauri build` (or `pnpm tauri:build`) compiles once and produces four files.
+The default directory is `src-tauri/target/release/bundle/`. For x64:
+
+| File | Purpose |
+| --- | --- |
+| `nsis/WingHarness_<version>_x64-setup.exe` | Existing NSIS installer |
+| `msi/WingHarness_<version>_x64_en-US.msi` | Windows Installer, deployable with `msiexec` |
+| `portable/WingHarness_<version>_x64-portable.zip` | No installation; extract with Explorer |
+| `portable/WingHarness_<version>_x64-portable.7z` | The same files compressed with 7z |
+
+- **Build machine**: Use Windows with the MSVC toolchain. Tauri downloads and caches WiX and NSIS on first use. WiX requires the Windows VBScript feature. Install 7-Zip in its default directory or put `7z.exe` on `PATH`. Both archives are tested with `7z t`. `--no-bundle` skips both installers and archives.
+- **Local builds**: The plain command needs no private key and offers manual updates only without a signing configuration. `pnpm tauri:build:ps` reads `.key/wingharness.key` and `.key/wingharness.key.pub` and generates one `.sig` for each installer. These are Tauri updater signatures, not Windows Authenticode signatures.
+- **Portable builds**: The WebView2 Runtime is required. Quit any running instance, extract the entire `WingHarness/` folder to a writable location and run `wingharness.exe`. Do not move the executable alone. The archives and installers share the same single instance and data directory (`%APPDATA%\com.anfioo.wingharness` by default, or the existing custom directory); data does not travel with the archive. The update window offers release notes, skipping a version or opening the download page. Quit and extract a new ZIP or 7z over the old application files; no installer is launched.
+- **Releases**: GitHub Actions uploads all four files and the installer signatures to the same draft. In `latest.json`, `windows-x86_64` still points to NSIS, while `windows-x86_64-nsis` and `windows-x86_64-msi` serve matching installers. Neither portable archive is an updater installer. Avoid installing both installer types together. The NSIS uninstall hook for Archive Explorer integration does not run for MSI or portable builds; disable the integration in the app before uninstalling or deleting those builds.
+
 ## Prerequisites
 
 1. Generate a signing key pair for secure updates
@@ -82,8 +99,8 @@ The release stays a draft until you publish it. After GitHub Actions finishes:
 1. Open the draft in GitHub Releases and review the generated notes.
 2. Verify that it contains the updater assets:
    - `latest.json`
-   - Windows updater bundle artifacts
-   - Signature files
+   - Both Windows installers (NSIS and MSI) and their respective `.sig` files
+   - Both portable archives (ZIP and 7z)
 3. Publish the draft.
 
 Until the draft is published it is invisible to the updater endpoint, so clients
@@ -116,7 +133,7 @@ build wrote them.
    check walks them in order (`check_for_update`) and the About window's spinner
    names the mirror it is waiting on — GitHub, Cloudflare or Gitee
 2. If a newer version is available, a dedicated update window opens, showing the new version, publish date and release notes (the `notes` field of `latest.json`)
-3. The window offers two choices: install now, or skip this version
+3. Installed releases offer two choices: install now, or skip this version. Portable builds and local builds without an updater key show **View downloads** instead of **Install now**
 4. A skipped version no longer prompts on startup; a newer release prompts again. A manual check from the About window always forces the prompt, even for a skipped version
 5. If no update is available, the manual flow reports that the app is up to date. If the check fails, the UI reports an error with the underlying cause attached to the toast (network, 404, signing, ...), which keeps "update failed" diagnosable
 6. During download, the window shows the percentage, the transferred / total size and the current speed; closing the window while downloading only hides it, the download and install continue
@@ -161,4 +178,5 @@ The switch sets `BUILD_DEV=1` (injected into the frontend at build time) and app
 - `.github/workflows/release.yml`
 - `.github/workflows/release-json.yml`
 - `scripts/release-version.mjs`
+- `scripts/tauri.mjs`, `scripts/build.ps1`, `scripts/package-portable.mjs`
 - `src-tauri/tauri.conf.json`

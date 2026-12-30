@@ -81,6 +81,9 @@
 		"targets": "all",
 		"createUpdaterArtifacts": true,
 		"windows": {
+			"wix": {
+				"upgradeCode": "99eb795f-e3bb-53f2-aa7d-d9733a6e44af"
+			},
 			"nsis": {
 				"installerIcon": "icons/icon.ico",
 				"installerHooks": "windows/installer-hooks.nsh",

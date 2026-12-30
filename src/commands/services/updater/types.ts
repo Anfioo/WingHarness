@@ -5,6 +5,7 @@ export interface UpdateCheckInfo {
   date: string | null;
   body: string | null;
   endpoint: string;
+  manualDownload: boolean;
 }
 
 export interface UpdateProgress {

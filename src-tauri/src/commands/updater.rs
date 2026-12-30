@@ -7,7 +7,7 @@ use futures_util::{
 };
 use semver::Version;
 use serde::Serialize;
-use tauri::{ipc::Channel, AppHandle, Emitter, Manager, State};
+use tauri::{ipc::Channel, AppHandle, Emitter, State};
 use tauri_plugin_updater::{Update, UpdaterExt};
 use tokio::sync::watch;
 use url::Url;
@@ -37,6 +37,26 @@ pub struct UpdateCheckView {
     pub body: Option<String>,
     /// `GitHub`, `Cloudflare`, `Gitee`, or the endpoint's host when unknown.
     pub endpoint: String,
+    /// The archive build and local builds without a signing key only show downloads.
+    pub manual_download: bool,
+}
+
+fn has_update_key(app: &AppHandle) -> bool {
+    app.config()
+        .plugins
+        .0
+        .get("updater")
+        .and_then(|config| config.get("pubkey"))
+        .and_then(|key| key.as_str())
+        .is_some_and(|key| !key.is_empty())
+}
+
+fn can_install_update(app: &AppHandle) -> bool {
+    // Tauri patches the executable inside each Windows installer, then restores
+    // the unmarked executable we ship in both archives.
+    !cfg!(debug_assertions)
+        && has_update_key(app)
+        && (!cfg!(windows) || tauri::utils::platform::bundle_type().is_some())
 }
 
 #[derive(Clone, Serialize)]
@@ -127,8 +147,8 @@ pub async fn check_for_update(
     app: AppHandle,
     state: State<'_, UpdateDownloadState>,
 ) -> Result<Option<UpdateCheckView>, String> {
-    if cfg!(debug_assertions) {
-        return check_for_update_dev(&app).await;
+    if cfg!(debug_assertions) || !has_update_key(&app) {
+        return check_public_manifest(&app).await;
     }
 
     let endpoints = configured_endpoints(&app)?;
@@ -157,9 +177,10 @@ pub async fn check_for_update(
                         .map(str::to_string),
                     body: update.body.clone(),
                     endpoint: label,
+                    manual_download: !can_install_update(&app),
                 };
                 if let Ok(mut slot) = state.update.lock() {
-                    *slot = Some(update);
+                    *slot = (!view.manual_download).then_some(update);
                 }
                 let _ = app.emit(CHECKING_EVENT, None::<String>);
                 return Ok(Some(view));
@@ -181,16 +202,15 @@ pub async fn check_for_update(
     Err(last_error.unwrap_or_else(|| "No update endpoint is configured.".to_string()))
 }
 
-/// The published mirrors, used only by a development build: its bundled config
-/// still holds the CI placeholders, and the updater plugin is not registered.
-/// Only the version and notes are needed — a dev build offers no install.
-const DEV_ENDPOINTS: &[&str] = &[
+/// Builds without an updater key can check the public mirrors for release
+/// notes, but never download an installer through the plugin.
+const PUBLIC_ENDPOINTS: &[&str] = &[
     "https://github.com/Anfioo/WingHarness/releases/latest/download/latest.json",
     "https://wingharness.dpdns.org/WingHarness/latest/latest.json",
     "https://gitee.com/anfioo/WingHarness/releases/download/latest/latest.json",
 ];
 
-async fn check_for_update_dev(app: &AppHandle) -> Result<Option<UpdateCheckView>, String> {
+async fn check_public_manifest(app: &AppHandle) -> Result<Option<UpdateCheckView>, String> {
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(30))
         .build()
@@ -198,7 +218,7 @@ async fn check_for_update_dev(app: &AppHandle) -> Result<Option<UpdateCheckView>
     let current = app.package_info().version.clone();
     let mut last_error: Option<String> = None;
 
-    for href in DEV_ENDPOINTS {
+    for href in PUBLIC_ENDPOINTS {
         let label = href
             .parse::<Url>()
             .map(|url| endpoint_label(&url))
@@ -262,6 +282,7 @@ async fn check_for_update_dev(app: &AppHandle) -> Result<Option<UpdateCheckView>
                 .and_then(|value| value.as_str())
                 .map(str::to_string),
             endpoint: label,
+            manual_download: true,
         }));
     }
 
@@ -316,8 +337,8 @@ pub async fn download_and_install_update(
     state: State<'_, UpdateDownloadState>,
     on_progress: Channel<UpdateProgressEvent>,
 ) -> Result<UpdateInstallResult, String> {
-    if cfg!(debug_assertions) {
-        return Err("Updates cannot be installed from a development build.".to_string());
+    if !can_install_update(&app) {
+        return Err("This build requires a manual update.".to_string());
     }
 
     let (cancel_sender, cancel_receiver) = watch::channel(false);

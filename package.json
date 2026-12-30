@@ -17,7 +17,7 @@
 		"themes:fetch": "node scripts/fetch-theme-presets.mjs",
 		"tauri": "node scripts/tauri.mjs",
 		"tauri:dev": "node scripts/tauri.mjs dev",
-		"tauri:build": "tauri build --bundles nsis",
+		"tauri:build": "node scripts/tauri.mjs build",
 		"tauri:build:ps": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\\build.ps1",
 		"tauri:build:ps:dev": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\\build.ps1 -DevBuild",
 		"format": "prettier --write \"src/**/*.{ts,tsx,css,json}\"",

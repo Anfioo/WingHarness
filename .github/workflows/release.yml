@@ -185,7 +185,7 @@ jobs:
 #          - platform: 'ubuntu-22.04'
 #            args: ''
           - platform: 'windows-latest'
-            args: '--bundles nsis,updater'
+            args: '--bundles nsis,msi'
 
     runs-on: ${{ matrix.platform }}
     steps:
@@ -285,6 +285,20 @@ jobs:
         with:
           releaseId: ${{ steps.draft_release.outputs.id }}
           releaseBody: ${{ steps.draft_release.outputs.body }}
+          # Keep the legacy Windows target on NSIS. Tauri also writes separate
+          # -nsis and -msi targets for clients that know their installer type.
           includeUpdaterJson: true
           updaterJsonPreferNsis: true
+          tauriScript: node scripts/tauri.mjs
           args: ${{ matrix.args }}
+
+      - name: Attach both portable archives to the draft
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.create-release.outputs.tag }}
+        run: |
+          $config = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
+          $base = "src-tauri/target/release/bundle/portable/$($config.productName)_$($config.version)_x64-portable"
+          gh release upload "$env:TAG" "$base.zip" "$base.7z" --repo "$env:GITHUB_REPOSITORY" --clobber

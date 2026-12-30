@@ -63,9 +63,13 @@ pnpm tauri dev      # Vite 开发服务器在 :11421，同时启动应用
 ### 构建生产版本
 
 ```bash
-pnpm tauri build          # NSIS 安装包
-pnpm tauri:build:ps       # 带签名的 NSIS + 更新产物（scripts/build.ps1）
+pnpm tauri build          # Windows：NSIS、MSI、免安装 ZIP 和 7z（也可用 pnpm tauri:build）
+pnpm tauri:build:ps       # 同样的四种文件，另为两个安装包生成更新签名
 ```
+
+Windows 打包需要 7-Zip，首次构建 MSI 时 Tauri 需联网下载 WiX。
+免安装版请完整解压后运行 `wingharness.exe`，需要 WebView2，和安装版共用
+AppData 或已有的自定义数据目录。详见 [Windows 打包与更新](./docs/AUTO_UPDATE.zh-CN.md#windows-打包)。
 
 ### 全量检查
 
@@ -192,7 +196,7 @@ pnpm dlx shadcn@latest add button
 `pnpm release:version` 是发布入口。它会检查工作区是否干净、当前分支是否为 `main`、
 `package.json`、`src-tauri/tauri.conf.json` 与 `src-tauri/Cargo.toml` 三处版本是否一致，
 然后同时更新三处、提交并打上 `vX.Y.Z` 标签。推送标签会触发 GitHub Actions 工作流，
-把安装包构建进一个**草稿** Release，其描述由上一个 tag 以来的提交自动生成。检查无误后
+把安装包和免安装压缩包上传到同一个**草稿** Release，描述由上一个 tag 以来的提交自动生成。检查无误后
 再手动发布——updater 只会读取已发布的 Release。
 
 ```bash

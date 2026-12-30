@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { REPO_URL } from "@/lib/app-meta";
 import {
   ArrowRight,
   Check,
@@ -94,7 +96,7 @@ export default function UpdatePage() {
     checking,
     checkingEndpoint,
     progress,
-    installFailure,
+    installFailure: storedFailure,
     checkUpdate,
     installUpdate,
     cancelDownload,
@@ -110,6 +112,9 @@ export default function UpdatePage() {
   // a stale object from an earlier version must not mask a check or its error.
   const validUpdate =
     update && availableVersion && update.version === availableVersion ? update : null;
+  // Installer and archive builds share their profile, but an installer retry
+  // from a previous session never belongs in a manual download prompt.
+  const installFailure = validUpdate?.manualDownload ? null : storedFailure;
   const displayedUpdate =
     validUpdate && !checking && !checkError && !installFailure ? validUpdate : null;
   const releaseNotes = displayedUpdate?.body ?? "";
@@ -172,6 +177,14 @@ export default function UpdatePage() {
       void hydrate();
     }
   }, [appWindow, availableVersion, downloading, focused, hydrate, installFailure, update]);
+
+  const openDownloads = async () => {
+    try {
+      await openUrl(`${REPO_URL}/releases/latest`);
+    } catch (error) {
+      toast.error(t("pluginPanel.openFailed", { message: updateErrorMessage(error) }));
+    }
+  };
 
   const handleInstall = async () => {
     try {
@@ -266,17 +279,21 @@ export default function UpdatePage() {
     }
 
     return (
-      <div className="space-y-2">
+      <div className="flex flex-col gap-2">
         <p className="text-muted-foreground text-center text-xs break-words">
-          {t("updater.installRestartNotice")}
+          {validUpdate.manualDownload
+            ? t("updater.manualDownloadNotice")
+            : t("updater.installRestartNotice")}
         </p>
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-2">
           <Button variant="outline" onClick={handleSkip}>
             {t("updater.skipVersion")}
           </Button>
-          <Button onClick={() => void handleInstall()} disabled={checking}>
-            {t("updater.installNow")}
-          </Button>
+          {validUpdate.manualDownload ? (
+            <Button onClick={() => void openDownloads()}>{t("updater.openDownloads")}</Button>
+          ) : (
+            <Button onClick={() => void handleInstall()}>{t("updater.installNow")}</Button>
+          )}
         </div>
       </div>
     );

@@ -112,10 +112,10 @@ try {
             }
         }
 
-        Write-Host "Building signed WingHarness NSIS and updater bundles..."
+        Write-Host "Building WingHarness NSIS, MSI, updater signatures and portable archives..."
         Write-Host "Updater endpoint: $UpdaterEndpoint"
 
-        $tauriArgs = @("exec", "tauri", "build", "--bundles", "nsis,updater", "--config", $temporaryConfigPath)
+        $tauriArgs = @("run", "tauri", "build", "--bundles", "nsis,msi", "--config", $temporaryConfigPath)
         if ($DevBuild) {
             $env:BUILD_DEV = "1"
             $tauriArgs += @("--features", "devtools")
@@ -127,10 +127,11 @@ try {
             throw "Tauri build failed with exit code $LASTEXITCODE"
         }
 
-        $bundleDirectory = Join-Path $projectRoot "src-tauri\target\release\bundle"
+        $metadata = & cargo metadata --manifest-path src-tauri/Cargo.toml --format-version 1 --no-deps | ConvertFrom-Json
+        $bundleDirectory = Join-Path $metadata.target_directory "release\bundle"
         Write-Host "Build completed: $bundleDirectory"
         Get-ChildItem -LiteralPath $bundleDirectory -Recurse -File |
-            Where-Object { $_.Extension -in ".exe", ".msi", ".zip", ".sig" } |
+            Where-Object { $_.Extension -in ".exe", ".msi", ".zip", ".7z", ".sig" } |
             Select-Object -ExpandProperty FullName
     }
     finally {

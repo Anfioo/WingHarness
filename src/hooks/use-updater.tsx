@@ -362,7 +362,7 @@ export function UpdaterProvider({ children }: { children: ReactNode }) {
   );
 
   const installUpdate = useCallback(async () => {
-    if (!update || downloading) {
+    if (!update || update.manualDownload || downloading) {
       return null;
     }
 

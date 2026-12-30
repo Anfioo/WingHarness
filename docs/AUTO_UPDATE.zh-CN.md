@@ -14,6 +14,23 @@ https://gitee.com/anfioo/WingHarness/releases/download/latest/latest.json
 
 三个端点按顺序尝试。后两个分别是 R2 和 Gitee 镜像，供无法访问 GitHub 的用户使用；`r2-sync` 与 `gitee-sync` 工作流会让各自的固定 `latest.json` 指向最新版本。
 
+## Windows 打包
+
+`pnpm tauri build`（或 `pnpm tauri:build`）一次编译生成下列四种文件。默认目录为
+`src-tauri/target/release/bundle/`，以 x64 为例：
+
+| 文件 | 用途 |
+| --- | --- |
+| `nsis/WingHarness_<版本>_x64-setup.exe` | 原有的 NSIS 安装程序 |
+| `msi/WingHarness_<版本>_x64_en-US.msi` | Windows Installer，可用 `msiexec` 部署 |
+| `portable/WingHarness_<版本>_x64-portable.zip` | 免安装，资源管理器即可解压 |
+| `portable/WingHarness_<版本>_x64-portable.7z` | 同一套文件，使用 7z 压缩 |
+
+- **构建机器**：使用 Windows 和 MSVC 工具链；首次打包时 Tauri 下载并缓存 WiX 和 NSIS。WiX 需要启用 Windows 的 VBScript 组件。安装 7-Zip 到默认目录，或让 `7z.exe` 在 `PATH` 中可用。两个压缩包都会执行 `7z t` 完整性检查。`--no-bundle` 不生成安装包或压缩包。
+- **本地构建**：普通命令不需要私钥，缺少签名配置时只支持手动更新。`pnpm tauri:build:ps` 从 `.key/wingharness.key` 和 `.key/wingharness.key.pub` 读取密钥，为两个安装包各生成一份 `.sig`。这是 Tauri 更新签名，不是 Windows Authenticode 签名。
+- **免安装版**：需要 WebView2 运行时。先完全退出已有实例，再将整个 `WingHarness/` 文件夹解压到可写位置，运行 `wingharness.exe`，不要单独移动 EXE。安装版和免安装版共用单实例和数据目录（默认 `%APPDATA%\com.anfioo.wingharness`，也遵循已有的自定义目录）；数据不会随压缩包迁移。更新窗口可查看说明、跳过版本或打开下载页。退出后解压新版 ZIP 或 7z 覆盖旧程序文件，不会启动安装程序。
+- **正式发布**：GitHub Actions 将四种文件和安装包签名上传到同一份草稿。`latest.json` 的 `windows-x86_64` 继续指向 NSIS，`windows-x86_64-nsis` 和 `windows-x86_64-msi` 分别供对应安装版更新，免安装压缩包不作为更新安装包。不要混装两种安装版。NSIS 的归档右键菜单卸载清理脚本不适用于 MSI 和免安装版，卸载或删除前请先在应用中关闭相关集成。
+
 ## 前置条件
 
 1. 生成用于安全更新的签名密钥对
@@ -81,8 +98,8 @@ Release 会一直保持草稿状态，直到你手动发布。GitHub Actions 完
 1. 在 GitHub Releases 中打开草稿，检查自动生成的更新说明。
 2. 确认其中包含更新所需资源：
    - `latest.json`
-   - Windows updater bundle 产物
-   - 签名文件
+   - Windows NSIS 和 MSI 安装包，以及各自的 `.sig` 签名文件
+   - 免安装版 ZIP 和 7z 压缩包
 3. 发布该草稿。
 
 草稿发布前不会出现在 updater endpoint 上，客户端无法发现更新；已发布 Release 中
@@ -106,7 +123,7 @@ GitHub 不会为草稿 Release 的编辑触发工作流，所以草稿状态的 
 
 1. 应用会在启动时或手动检查时按顺序访问 updater endpoint（`check_for_update`）；关于窗口的检查按钮会显示当前正在等待哪个镜像——GitHub、Cloudflare 或 Gitee
 2. 如果发现更高版本，会打开独立的更新窗口，显示新版本号、发布时间与更新说明（`latest.json` 的 `notes` 字段）
-3. 窗口提供两个选择：立即安装，或跳过这个版本
+3. 正式安装版提供两个选择：立即安装，或跳过这个版本。免安装版和无更新密钥的本地构建将「立即安装」换成「前往下载页」
 4. 跳过后的版本启动时不再提示，出现更新的版本会再次提示；在关于窗口手动检查时永远强制弹窗，即使该版本已被跳过
 5. 如果没有更新，手动检查会明确显示当前已是最新版本；如果检查失败，界面会显示错误并把底层原因（网络、404、签名等）附在提示里，避免「更新失败」无法排查
 6. 下载过程中，窗口会显示百分比、已下载/总大小和当前速度；下载中关闭窗口只是隐藏，下载与安装继续进行
@@ -145,4 +162,5 @@ GitHub 不会为草稿 Release 的编辑触发工作流，所以草稿状态的 
 - `.github/workflows/release.yml`
 - `.github/workflows/release-json.yml`
 - `scripts/release-version.mjs`
+- `scripts/tauri.mjs`、`scripts/build.ps1`、`scripts/package-portable.mjs`
 - `src-tauri/tauri.conf.json`

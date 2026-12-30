@@ -64,9 +64,14 @@ pnpm tauri dev      # Vite dev server on :11421 + the app
 ### Build for production
 
 ```bash
-pnpm tauri build          # NSIS bundle
-pnpm tauri:build:ps       # signed NSIS + updater artifacts (scripts/build.ps1)
+pnpm tauri build          # Windows: NSIS, MSI, portable ZIP and 7z (also pnpm tauri:build)
+pnpm tauri:build:ps       # same files plus updater signatures for both installers
 ```
+
+Windows packaging requires 7-Zip and network access for Tauri's first WiX download.
+Extract the entire portable archive and run `wingharness.exe`. It uses the same
+AppData or custom data directory as the installed app and requires WebView2.
+See [Windows packaging and updates](./docs/AUTO_UPDATE.md#windows-packaging).
 
 ### Check everything
 
@@ -198,7 +203,7 @@ repository yet.
 clean, that the branch is `main`, and that `package.json`,
 `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml` agree on the version — then
 bumps all three, commits, and tags `vX.Y.Z`. Pushing the tag runs the GitHub
-Actions workflow, which builds the installer into a **draft** release whose body
+Actions workflow, which uploads the installers and portable archives to a **draft** release whose body
 is generated from the commits since the previous tag. Review the draft, then
 publish it — the updater only sees published releases.
 
