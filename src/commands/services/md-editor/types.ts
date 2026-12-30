@@ -118,6 +118,7 @@ export type BehaviorSettings = {
 /** Which panes are open by default, and how much room each gets. */
 export type ViewSettings = {
   defaultMode: ViewMode;
+  reuseFileWindow: boolean;
   splitRatio: number;
   outlineVisible: boolean;
   outlineWidth: number;

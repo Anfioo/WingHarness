@@ -161,6 +161,8 @@
     "view": {
       "title": "Ansicht",
       "defaultMode": "Standardansicht",
+      "reuseFileWindow": "Ein gemeinsames Markdown-Fenster verwenden",
+      "reuseFileWindowHint": "Per Doppelklick geöffnete Dateien erscheinen als Tabs in einem separaten Fenster. Ausgeschaltet erhält jede Datei ein eigenes Fenster. Die Markdown-Seite im Hauptfenster bleibt unverändert.",
       "splitRatio": "Teilungsverhältnis",
       "outlineVisible": "Gliederung anzeigen",
       "outlineWidth": "Breite der Gliederung"

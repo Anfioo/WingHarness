@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-md-launch-drain"
+description = "Enables the md_launch_drain command without any pre-configured scope."
+commands.allow = ["md_launch_drain"]
+
+[[permission]]
+identifier = "deny-md-launch-drain"
+description = "Denies the md_launch_drain command without any pre-configured scope."
+commands.deny = ["md_launch_drain"]

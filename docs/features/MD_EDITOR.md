@@ -150,6 +150,7 @@ Settings are read and written in one shot through `mdEditorSettingsGet` /
 | Key              | Default | Meaning                             |
 | ---------------- | ------- | ----------------------------------- |
 | `defaultMode`    | `split` | Mode new and restored tabs open in. |
+| `reuseFileWindow` | `false` | Group OS launches into one document window. |
 | `splitRatio`     | `0.5`   | Editor share of the split.          |
 | `outlineVisible` | `true`  | Show the outline column.            |
 | `outlineWidth`   | `240`   | Outline column width in px.         |
@@ -190,11 +191,17 @@ The Settings → **Markdown** page ends with a **File association** section
   non-Windows answers `supported: false`.
 
 A launch whose argv contains existing absolute `.md` / `.markdown` paths (from
-the registered command, cold start or the single-instance callback) opens one
-standalone window per file at `/md-file-window?path=...`. The window is built by
-the backend with label `md-file-<FNV-1a hash of the lowercased path>` (listed in
-`capabilities/default.json` as `md-file-*`), so opening the same document again
-focuses its existing window. Document windows render `MdEditorView` inside the
+the registered command, cold start or the single-instance callback) uses the
+**Settings → Markdown → View → Reuse one Markdown window** preference:
+
+- Off (default): one `/md-file-window?path=...` per file. The stable label
+  `md-file-<FNV-1a hash of the lowercased path>` focuses an existing window.
+- On: the separate `md-file-shared` window opens files in tabs, focusing an
+  existing tab without reloading its buffer. It listens for `md-file:launch`
+  before draining queued paths, including launches during startup. Both modes
+  use the existing `md-file-*` capability and leave the main page alone.
+
+Document windows render `MdEditorView` inside the
 frameless `WindowFrame` with a title bar showing the file name; they skip the
 shared session restore and never write `session.json`, while settings, recent
 files, auto-save and save conflict handling work as in the main page. A cold
@@ -215,6 +222,7 @@ forwarded single-instance launch with Markdown paths does not raise `main`.
 | `md_editor_recent_list` / `_add` / `_remove` | Maintain `recent.json`.                                              |
 | `md_editor_session_get` / `_set`             | Load / store `session.json`.                                         |
 | `md_association_status`                      | Read the Markdown registration back from `HKCU\Software\Classes`.    |
+| `md_launch_drain`                            | Consume pending file paths in the shared document window.            |
 | `md_association_set`                         | Turn the `.md` / `.markdown` registration on or off.                 |
 | `md_association_associate`                   | Set WingHarness as the default handler and icon for both extensions. |
 

@@ -132,6 +132,14 @@ fn creates_a_missing_data_directory() {
 }
 
 #[test]
+fn old_view_settings_keep_separate_document_windows() {
+    let settings: MdEditorSettings =
+        serde_json::from_str(r#"{"view":{"defaultMode":"read"}}"#).unwrap();
+    assert!(!settings.view.reuse_file_window);
+    assert_eq!(settings.view.default_mode, ViewMode::Read);
+}
+
+#[test]
 fn settings_default_when_no_file_exists() {
     let _guard = serial();
     reset_config_dir();
@@ -150,6 +158,7 @@ fn settings_clamp_out_of_range_values_and_persist_them() {
     requested.appearance.content_width = 10;
     requested.behavior.tab_size = 0;
     requested.behavior.auto_save_interval_sec = 1;
+    requested.view.reuse_file_window = true;
     requested.view.split_ratio = 0.95;
     requested.view.outline_width = 9_999;
     requested.export.image_scale = 1.6;
@@ -163,6 +172,7 @@ fn settings_clamp_out_of_range_values_and_persist_them() {
     assert_eq!(stored.appearance.content_width, 480);
     assert_eq!(stored.behavior.tab_size, 1);
     assert_eq!(stored.behavior.auto_save_interval_sec, 5);
+    assert!(stored.view.reuse_file_window);
     assert_eq!(stored.view.split_ratio, 0.8);
     assert_eq!(stored.view.outline_width, 400);
     assert_eq!(stored.export.image_scale, 1.5);

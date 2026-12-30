@@ -161,6 +161,8 @@
     "view": {
       "title": "表示",
       "defaultMode": "デフォルトの表示",
+      "reuseFileWindow": "Markdown ファイルを同じ独立ウィンドウで開く",
+      "reuseFileWindowHint": "オンにすると、ダブルクリックしたファイルを同じウィンドウのタブで開きます。オフではファイルごとにウィンドウを開きます。メイン画面の Markdown ページには影響しません。",
       "splitRatio": "分割比率",
       "outlineVisible": "アウトラインを表示",
       "outlineWidth": "アウトラインの幅"

@@ -480,6 +480,21 @@ export function MdEditorSection() {
             )}
           </Row>
 
+          <Row
+            label={t("mdEditor.settings.view.reuseFileWindow")}
+            hint={t("mdEditor.settings.view.reuseFileWindowHint")}
+            control="auto"
+          >
+            {({ id, describedBy }) => (
+              <Switch
+                id={id}
+                aria-describedby={describedBy}
+                checked={draft.view.reuseFileWindow}
+                onCheckedChange={(checked) => updateView({ reuseFileWindow: checked }, true)}
+              />
+            )}
+          </Row>
+
           <Row label={t("mdEditor.settings.view.splitRatio")}>
             {({ id, describedBy, labelId }) => {
               const percent = Math.round(draft.view.splitRatio * 100);

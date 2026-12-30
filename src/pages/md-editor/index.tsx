@@ -273,7 +273,7 @@ function PromptDialog(props: { prompt: MdPromptRequest; onAnswer(choice: MdPromp
  * `/md-file-window` window for a registered `.md` file; a standalone window
  * skips the shared session restore and never writes `session.json`.
  */
-export function MdEditorView({ standalonePath }: { standalonePath?: string | null }) {
+export function MdEditorView({ standalone = false }: { standalone?: boolean }) {
   const tabs = useMdEditorStore((state) => state.tabs);
   const activeId = useMdEditorStore((state) => state.activeId);
   const settings = useMdEditorStore((state) => state.settings);
@@ -468,13 +468,8 @@ export function MdEditorView({ standalonePath }: { standalonePath?: string | nul
   // new set, so a change reaches an already-open editor without a restart.
   useEffect(() => {
     const store = useMdEditorStore.getState();
-    if (standalonePath) {
-      // The document window opens only the file it was started for; the main
-      // page's restored session stays untouched.
-      void store.loadSettings().then(() => store.openFile(standalonePath));
-    } else {
-      void store.bootstrap().then(() => store.loadSettings());
-    }
+    // Standalone windows load settings before consuming their own launch paths.
+    if (!standalone) void store.bootstrap().then(() => store.loadSettings());
 
     let disposed = false;
     let unlisten: (() => void) | undefined;
@@ -490,7 +485,7 @@ export function MdEditorView({ standalonePath }: { standalonePath?: string | nul
       unlisten?.();
       void useMdEditorStore.getState().flushSession();
     };
-  }, [standalonePath]);
+  }, [standalone]);
 
   // Closing the window asks about every dirty tab first; cancelling any of them
   // keeps the window open with all buffers intact.

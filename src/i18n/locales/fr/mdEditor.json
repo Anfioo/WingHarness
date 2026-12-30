@@ -161,6 +161,8 @@
     "view": {
       "title": "Affichage",
       "defaultMode": "Vue par défaut",
+      "reuseFileWindow": "Réutiliser une seule fenêtre Markdown",
+      "reuseFileWindowHint": "Les fichiers ouverts par double-clic apparaissent dans des onglets d’une même fenêtre distincte. Désactivez cette option pour ouvrir une fenêtre par fichier. La page Markdown de la fenêtre principale reste inchangée.",
       "splitRatio": "Proportion du partage",
       "outlineVisible": "Afficher le plan",
       "outlineWidth": "Largeur du plan"

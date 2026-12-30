@@ -161,6 +161,8 @@
     "view": {
       "title": "视图",
       "defaultMode": "默认视图",
+      "reuseFileWindow": "在同一独立窗口打开 Markdown 文件",
+      "reuseFileWindowHint": "开启后，双击文件会在同一窗口中打开新标签；关闭后，每个文件单独开窗。不影响主窗口的 Markdown 页面。",
       "splitRatio": "分屏比例",
       "outlineVisible": "显示大纲",
       "outlineWidth": "大纲宽度"

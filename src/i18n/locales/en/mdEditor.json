@@ -161,6 +161,8 @@
     "view": {
       "title": "View",
       "defaultMode": "Default view",
+      "reuseFileWindow": "Reuse one Markdown window",
+      "reuseFileWindowHint": "Open double-clicked files in tabs in one separate window. Turn off to open a window per file. The Markdown page in the main window is unaffected.",
       "splitRatio": "Split ratio",
       "outlineVisible": "Show outline",
       "outlineWidth": "Outline width"

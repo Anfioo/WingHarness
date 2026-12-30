@@ -135,6 +135,7 @@ codelet 依赖网络的 `markdownPreview` 扩展。阅读者可用标签右上�
 | 键               | 默认值  | 含义                       |
 | ---------------- | ------- | -------------------------- |
 | `defaultMode`    | `split` | 新建与恢复标签的视图模式。 |
+| `reuseFileWindow` | `false` | 系统打开的文档共用一个独立窗口。 |
 | `splitRatio`     | `0.5`   | 编辑区在分屏中的占比。     |
 | `outlineVisible` | `true`  | 显示大纲栏。               |
 | `outlineWidth`   | `240`   | 大纲栏宽度（px）。         |
@@ -172,9 +173,15 @@ codelet 依赖网络的 `markdownPreview` 扩展。阅读者可用标签右上�
   `supported: false`。
 
 启动参数中包含存在的绝对 `.md` / `.markdown` 路径时（来自注册命令、冷启动或
-单实例回调），会为每个文件打开一个独立窗口 `/md-file-window?path=...`。窗口由
-后端创建，标签为 `md-file-<小写路径的 FNV-1a 哈希>`（`capabilities/default.json`
-中以 `md-file-*` 列出），因此再次打开同一文档只会聚焦已有窗口。文档窗口在无边框
+单实例回调），按 **设置 → Markdown → 视图 → 在同一独立窗口打开 Markdown 文件** 处理：
+
+- 关闭（默认）：每个文件一个独立窗口 `/md-file-window?path=...`。稳定的窗口标签
+  `md-file-<小写路径的 FNV-1a 哈希>` 让重复打开的文件聚焦已有窗口。
+- 开启：在独立窗口 `md-file-shared` 中用标签打开文件，再次打开时聚焦已有标签，
+  不重载编辑中的内容。窗口先监听 `md-file:launch`，再读取排队的路径，启动期间
+  的请求也能接收。两种方式共用 `md-file-*` 权限，均不影响主窗口的 Markdown 页面。
+
+文档窗口在无边框
 `WindowFrame` 中渲染 `MdEditorView`，标题栏显示文件名；它跳过共享的会话恢复且
 从不写 `session.json`，而设置、最近文件、自动保存与保存冲突处理与主页面一致。
 冷启动打开文档时 `main` 窗口留在托盘中；单实例转发的 Markdown 路径也不会唤起
@@ -194,6 +201,7 @@ codelet 依赖网络的 `markdownPreview` 扩展。阅读者可用标签右上�
 | `md_editor_recent_list` / `_add` / `_remove` | 维护 `recent.json`。                                |
 | `md_editor_session_get` / `_set`             | 读取 / 写入 `session.json`。                        |
 | `md_association_status`                      | 从 `HKCU\Software\Classes` 回读 Markdown 注册状态。 |
+| `md_launch_drain`                            | 在共用的文档窗口中取走待打开的路径。                |
 | `md_association_set`                         | 开启或关闭 `.md` / `.markdown` 文件注册。           |
 | `md_association_associate`                   | 把 WingHarness 设为两个扩展名的默认处理程序与图标。 |
 

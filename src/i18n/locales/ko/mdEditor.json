@@ -161,6 +161,8 @@
     "view": {
       "title": "보기",
       "defaultMode": "기본 보기",
+      "reuseFileWindow": "Markdown 파일을 하나의 별도 창에서 열기",
+      "reuseFileWindowHint": "켜면 두 번 클릭한 파일을 하나의 창에서 탭으로 엽니다. 끄면 파일마다 새 창을 엽니다. 기본 창의 Markdown 페이지에는 영향을 주지 않습니다.",
       "splitRatio": "분할 비율",
       "outlineVisible": "개요 표시",
       "outlineWidth": "개요 너비"

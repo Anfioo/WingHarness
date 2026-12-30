@@ -1,5 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { mdFilePathFromSearch } from "./md-file-window";
+import { mdFilePathFromSearch, mdLaunchHandler } from "./md-file-window";
+
+it("finishes the initial batch before draining a launch received during a read", async () => {
+  const batches = [
+    ["a.md", "b.markdown"],
+    ["a.md", "c.md"],
+  ];
+  const log: string[] = [];
+  const launch = mdLaunchHandler(
+    async () => {
+      log.push("drain");
+      return batches.shift() ?? [];
+    },
+    async (path) => {
+      await Promise.resolve();
+      log.push(path);
+    }
+  );
+  await Promise.all([launch(), launch()]);
+  expect(log).toEqual(["drain", "a.md", "b.markdown", "drain", "a.md", "c.md"]);
+});
 
 describe("mdFilePathFromSearch", () => {
   it("reads and decodes the path query parameter", () => {

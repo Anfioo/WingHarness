@@ -161,6 +161,8 @@
     "view": {
       "title": "Exibição",
       "defaultMode": "Modo de exibição padrão",
+      "reuseFileWindow": "Reutilizar uma única janela de Markdown",
+      "reuseFileWindowHint": "Abre os arquivos com clique duplo em abas de uma janela separada. Desative para abrir uma janela por arquivo. A página Markdown da janela principal não é afetada.",
       "splitRatio": "Proporção da divisão",
       "outlineVisible": "Mostrar estrutura",
       "outlineWidth": "Largura da estrutura"

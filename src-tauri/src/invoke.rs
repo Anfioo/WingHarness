@@ -453,6 +453,7 @@ macro_rules! all_commands {
                 crate::commands::file_association::md_association_associate,
                 crate::commands::file_association::md_association_set,
                 crate::commands::file_association::md_association_status,
+                crate::commands::file_association::md_launch_drain,
                 md_editor_core::commands::files::md_editor_open_file,
                 md_editor_core::commands::files::md_editor_save_file,
                 md_editor_core::commands::files::md_editor_file_meta,

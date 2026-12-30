@@ -519,6 +519,7 @@
     "allow-md-editor-session-set",
     "allow-md-editor-settings-get",
     "allow-md-editor-settings-set",
+    "allow-md-launch-drain",
     "allow-memory-status",
     "allow-memory-trim",
     "allow-mise-action-run",

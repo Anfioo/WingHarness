@@ -50,6 +50,7 @@ export const DEFAULT_SETTINGS: MdEditorSettings = {
   },
   view: {
     defaultMode: "split",
+    reuseFileWindow: false,
     splitRatio: 0.5,
     outlineVisible: true,
     outlineWidth: 240,

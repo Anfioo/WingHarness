@@ -468,6 +468,7 @@ const COMMANDS: &[&str] = &[
     "md_editor_session_set",
     "md_editor_settings_get",
     "md_editor_settings_set",
+    "md_launch_drain",
     "memory_status",
     "memory_trim",
     "mise_action_run",

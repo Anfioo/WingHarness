@@ -1191,6 +1191,7 @@ export {
   mdAssociationAssociate,
   mdAssociationSet,
   mdAssociationStatus,
+  mdLaunchDrain,
 } from "./services/file-association";
 export type { FileAssociationStatus } from "./services/file-association/types";
 export {

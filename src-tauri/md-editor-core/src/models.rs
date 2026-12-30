@@ -101,6 +101,9 @@ impl Default for BehaviorSettings {
 pub struct ViewSettings {
     #[serde(default)]
     pub default_mode: ViewMode,
+    /// Open files launched by the OS as tabs in a dedicated document window.
+    #[serde(default)]
+    pub reuse_file_window: bool,
     #[serde(default = "default_split_ratio")]
     pub split_ratio: f64,
     #[serde(default = "default_true")]
@@ -113,6 +116,7 @@ impl Default for ViewSettings {
     fn default() -> Self {
         Self {
             default_mode: ViewMode::Split,
+            reuse_file_window: false,
             split_ratio: default_split_ratio(),
             outline_visible: true,
             outline_width: default_outline_width(),

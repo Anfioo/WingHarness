@@ -161,6 +161,8 @@
     "view": {
       "title": "Vista",
       "defaultMode": "Vista predefinita",
+      "reuseFileWindow": "Riutilizza una sola finestra Markdown",
+      "reuseFileWindowHint": "Apri i file con doppio clic in schede di una finestra separata. Disattiva per aprire una finestra per file. La pagina Markdown nella finestra principale non cambia.",
       "splitRatio": "Rapporto di divisione",
       "outlineVisible": "Mostra struttura",
       "outlineWidth": "Larghezza struttura"

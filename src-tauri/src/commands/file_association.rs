@@ -9,12 +9,13 @@
 //! values so disabling can put them back.
 //!
 //! The same module parses Markdown paths out of argv (cold start and forwarded
-//! single-instance launches) and opens one standalone document window per file.
+//! single-instance launches) and opens separate windows or one tabbed window.
 
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 /// The extensions a registered Markdown file can have.
 #[cfg_attr(not(any(windows, test)), allow(dead_code))]
@@ -37,8 +38,10 @@ const ASSOCIATION_BACKUP: &str = "WingHarness.Markdown\\Associations";
 /// own icon is registered.
 #[cfg_attr(not(any(windows, test)), allow(dead_code))]
 const MD_ICON_RELATIVE: &str = "resources\\file-icons\\md.ico";
-/// Window label prefix; the suffix is a hash of the document path.
 const WINDOW_LABEL_PREFIX: &str = "md-file-";
+const SHARED_WINDOW: &str = "md-file-shared";
+// A launch can reach the shared window before its webview starts listening.
+static PENDING_PATHS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 /// A single launch never carries more documents than this.
 const MAX_MD_PATHS: usize = 20;
 
@@ -669,51 +672,75 @@ fn md_window_label(path: &str) -> String {
     format!("{WINDOW_LABEL_PREFIX}{hash:016x}")
 }
 
-/// Opens one standalone Markdown window per path, focusing a window that is
-/// already showing that document.
-pub fn open_md_paths(app: &AppHandle, paths: &[String]) {
-    for path in paths {
-        open_md_window(app, path);
+/// Only the shared document window may consume forwarded file paths.
+#[tauri::command]
+pub fn md_launch_drain(window: WebviewWindow) -> Vec<String> {
+    if window.label() != SHARED_WINDOW {
+        return Vec::new();
     }
+    std::mem::take(&mut *PENDING_PATHS.lock().unwrap_or_else(|e| e.into_inner()))
 }
 
-fn open_md_window(app: &AppHandle, path: &str) {
-    let label = md_window_label(path);
+pub fn open_md_paths(app: &AppHandle, paths: &[String]) {
+    if paths.is_empty() {
+        return;
+    }
     // A second Windows startup forwards argv to the first process through
     // `WM_COPYDATA` on the single-instance message window. That message runs on
     // the main thread's event loop; calling WebviewWindowBuilder::build from
     // inside it would re-enter the Win32 window procedure and hang.
     let handle = app.clone();
-    let dispatch = app.clone();
-    let path = path.to_string();
-    let _ = dispatch.run_on_main_thread(move || {
-        if let Some(window) = handle.get_webview_window(&label) {
-            let _ = window.unminimize();
-            let _ = window.show();
-            let _ = window.set_focus();
-            return;
-        }
-
-        let encoded: String = url::form_urlencoded::byte_serialize(path.as_bytes()).collect();
-        let url = format!("/md-file-window?path={encoded}");
-        match WebviewWindowBuilder::new(&handle, &label, WebviewUrl::App(url.into()))
-            .title("Markdown")
-            .inner_size(1000.0, 760.0)
-            .min_inner_size(560.0, 400.0)
-            .decorations(false)
-            .transparent(true)
-            .shadow(false)
-            .center()
-            .build()
-        {
-            Ok(window) => {
-                let _ = window.set_focus();
-            }
-            Err(error) => {
-                eprintln!("md_file_window_failed path={path} error={error}");
+    let paths = paths.to_vec();
+    let _ = app.run_on_main_thread(move || {
+        let reuse = md_editor_core::settings::get().is_ok_and(|s| s.view.reuse_file_window);
+        if reuse {
+            PENDING_PATHS
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .extend(paths);
+            open_md_window(&handle, SHARED_WINDOW, "/md-file-window".into());
+        } else {
+            for path in paths {
+                let encoded: String =
+                    url::form_urlencoded::byte_serialize(path.as_bytes()).collect();
+                open_md_window(
+                    &handle,
+                    &md_window_label(&path),
+                    format!("/md-file-window?path={encoded}"),
+                );
             }
         }
     });
+}
+
+fn open_md_window(app: &AppHandle, label: &str, url: String) {
+    if let Some(window) = app.get_webview_window(label) {
+        if label == SHARED_WINDOW {
+            let _ = app.emit_to(label, "md-file:launch", ());
+        }
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+        return;
+    }
+
+    match WebviewWindowBuilder::new(app, label, WebviewUrl::App(url.into()))
+        .title("Markdown")
+        .inner_size(1000.0, 760.0)
+        .min_inner_size(560.0, 400.0)
+        .decorations(false)
+        .transparent(true)
+        .shadow(false)
+        .center()
+        .build()
+    {
+        Ok(window) => {
+            let _ = window.set_focus();
+        }
+        Err(error) => {
+            eprintln!("md_file_window_failed label={label} error={error}");
+        }
+    }
 }
 
 #[cfg(test)]

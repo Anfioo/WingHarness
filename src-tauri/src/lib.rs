@@ -417,8 +417,7 @@ pub fn run() {
             // directory and state. The call only schedules the run: it returns
             // immediately and waits out its initial delay on the async runtime.
             autostart::startup::spawn(app.handle().clone());
-            // A document launched from a registered `.md` file gets its own
-            // window; every module it may read is initialised by now.
+            // Document windows can now read the editor's saved launch preference.
             commands::file_association::open_md_paths(app.handle(), &startup_md_paths);
             Ok(())
         })

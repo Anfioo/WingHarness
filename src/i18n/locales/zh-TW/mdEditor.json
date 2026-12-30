@@ -161,6 +161,8 @@
     "view": {
       "title": "檢視",
       "defaultMode": "預設檢視",
+      "reuseFileWindow": "在同一個獨立視窗開啟 Markdown 檔案",
+      "reuseFileWindowHint": "開啟後，連按兩下檔案會在同一個視窗中開啟新分頁；關閉後，每個檔案各自開啟視窗。不影響主視窗的 Markdown 頁面。",
       "splitRatio": "分割比例",
       "outlineVisible": "顯示大綱",
       "outlineWidth": "大綱寬度"
