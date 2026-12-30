@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { toast } from "sonner";
+import { ProfileIcon } from "@/components/terminal/profile-icon";
 import { SchemeSwatch } from "@/components/terminal/scheme-swatch";
 import { useTerminalTheme } from "@/components/terminal/xterm-host";
 import {
@@ -184,6 +185,7 @@ export function TerminalProfiles({
                   <SchemeSwatch theme={theme} />
                   <div className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-1.5">
+                      <ProfileIcon profile={profile} />
                       <span className="truncate text-sm font-medium">
                         {profile.name.trim() || t("settings.terminal.profileNewName")}
                       </span>

@@ -3,6 +3,8 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { toast } from "sonner";
 import { TitleBar } from "@/components/title-bar";
 import { ProfileEditor } from "@/components/terminal/profile-editor";
+import { ProfileIcon } from "@/components/terminal/profile-icon";
+import { profileTabLabel } from "@/lib/terminal/profiles";
 import { ProfilePreview } from "@/components/terminal/profile-preview";
 import { Skeleton } from "@/components/ui/skeleton";
 import { WindowFrame } from "@/components/window-frame";
@@ -190,9 +192,17 @@ export default function TerminalProfileWindow() {
       ) : profile && settings ? (
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden p-4">
           <section className="shrink-0 space-y-1.5">
-            <h2 className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
-              {t("settings.terminal.profilePreview")}
-            </h2>
+            <div className="flex min-w-0 items-center gap-3">
+              <h2 className="text-muted-foreground shrink-0 text-xs font-semibold tracking-wide uppercase">
+                {t("settings.terminal.profilePreview")}
+              </h2>
+              <span className="bg-accent text-accent-foreground flex min-w-0 items-center gap-1.5 rounded px-2 py-1 text-xs">
+                <ProfileIcon profile={profile} />
+                <span className="max-w-40 truncate">
+                  {profileTabLabel(profile, t("localTerminal.defaultShell"))}
+                </span>
+              </span>
+            </div>
             <div className="h-52 overflow-hidden rounded-md border">
               <ProfilePreview profile={profile} prefs={settings.appearance} />
             </div>

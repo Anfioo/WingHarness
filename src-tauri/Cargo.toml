@@ -222,6 +222,10 @@ windows-registry = "0.6"
 # and `SHELLEXECUTEINFOW`'s registry-typed field needs the registry module. A
 # change in a sibling crate's features must not break this build.
 windows = { version = "0.62", features = [
+    # Resolve Windows Terminal icons through the current user's registered packages.
+    "ApplicationModel",
+    "Management_Deployment",
+    "Storage",
     "Win32_Foundation",
     "Win32_Security",
     "Win32_System_Com",

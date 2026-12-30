@@ -1,51 +1,84 @@
 import { useEffect, useState } from "react";
-import { terminalIconData } from "@/commands";
+import { SquareTerminal } from "lucide-react";
+import { terminalDefaultIcon, terminalIconData, type TerminalProfile } from "@/commands";
+import { profileIconSource, TERMINAL_ICONS } from "@/lib/terminal/profiles";
+import { cn } from "@/lib/utils";
 
 const iconCache = new Map<string, Promise<string | null>>();
 
-function looksLikePath(icon: string): boolean {
-  return /[/\\]/.test(icon) || /\.(png|jpe?g|gif|webp|bmp|ico)$/i.test(icon);
-}
-
 function loadIcon(path: string): Promise<string | null> {
-  let pending = iconCache.get(path);
-  if (!pending) {
-    pending = terminalIconData(path).catch(() => null);
-    iconCache.set(path, pending);
-  }
+  const cached = iconCache.get(path);
+  if (cached) return cached;
+
+  const request =
+    path === TERMINAL_ICONS.terminal
+      ? terminalDefaultIcon().then((file) => (file ? terminalIconData(file) : null))
+      : terminalIconData(path);
+  const pending = request
+    .catch(() => null)
+    .then((url) => {
+      // Missing files and incomplete paths typed in the editor must be retryable.
+      if (!url) iconCache.delete(path);
+      return url;
+    });
+  iconCache.set(path, pending);
   return pending;
 }
 
-/**
- * Renders a profile icon: an emoji / short text directly, or an image file path
- * as a cached data URL. Missing, loading and failed icons render nothing.
- */
-export function ProfileIcon({ icon }: { icon: string }) {
-  const trimmed = icon.trim();
-  const isPath = trimmed !== "" && looksLikePath(trimmed);
-  const [loaded, setLoaded] = useState<{ path: string; url: string } | null>(null);
+type ProfileIconProps = {
+  profile?: TerminalProfile | null;
+  /** Show a specific preset rather than inferring the current profile's icon. */
+  icon?: string;
+  large?: boolean;
+  onUnavailable?: (failed: boolean) => void;
+};
+
+/** Keep a visible terminal glyph while loading or if a package/file is missing. */
+export function ProfileIcon({ profile, icon, large, onUnavailable }: ProfileIconProps) {
+  const source = icon ?? profileIconSource(profile);
+  const isImage = /[/\\]/.test(source) || /\.(png|jpe?g|gif|webp|bmp|ico)"?$/i.test(source);
+  const [loaded, setLoaded] = useState<{ path: string; url: string | null } | null>(null);
+  const url = loaded?.path === source ? loaded.url : undefined;
 
   useEffect(() => {
-    if (!isPath) return;
+    if (!isImage) return;
     let alive = true;
-    void loadIcon(trimmed).then((result) => {
-      if (alive && result) setLoaded({ path: trimmed, url: result });
+    void loadIcon(source).then((result) => {
+      if (alive) setLoaded({ path: source, url: result });
     });
     return () => {
       alive = false;
     };
-  }, [isPath, trimmed]);
+  }, [isImage, source]);
 
-  if (!trimmed) return null;
-  if (isPath) {
-    if (loaded?.path !== trimmed) return null;
+  const failed = isImage && url === null;
+  useEffect(() => {
+    onUnavailable?.(failed);
+  }, [failed, onUnavailable]);
+
+  if (!isImage) {
     return (
-      <img src={loaded.url} alt="" draggable={false} className="size-3.5 shrink-0 object-contain" />
+      <span
+        aria-hidden="true"
+        className={cn("truncate leading-none", large ? "max-w-full text-lg" : "max-w-12 text-xs")}
+      >
+        {source}
+      </span>
     );
   }
+  const size = large ? "size-6" : "size-4";
+  if (!url) return <SquareTerminal aria-hidden="true" className={cn(size, "shrink-0")} />;
   return (
-    <span aria-hidden="true" className="text-[11px] leading-none">
-      {icon}
-    </span>
+    <img
+      key={source}
+      src={url}
+      alt=""
+      draggable={false}
+      className={cn(size, "shrink-0 object-contain")}
+      onError={() => {
+        iconCache.delete(source);
+        setLoaded({ path: source, url: null });
+      }}
+    />
   );
 }

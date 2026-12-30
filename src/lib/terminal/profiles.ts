@@ -64,6 +64,51 @@ export function defaultProfile(
   return settings.profiles.find((profile) => profile.id === settings.defaultProfileId) ?? null;
 }
 
+const PROFILE_ICONS = "ms-appx:///ProfileIcons/";
+
+export const TERMINAL_ICONS = {
+  terminal: "ms-appx:///Images/Square44x44Logo.png",
+  windowsPowerShell: `${PROFILE_ICONS}{61c54bbd-c2c6-5271-96e7-009a87ff44bf}.png`,
+  cmd: `${PROFILE_ICONS}{0caa0dad-35be-5f56-a8ff-afceeeaa6101}.png`,
+  pwsh: `${PROFILE_ICONS}pwsh.png`,
+  vsCmd: `${PROFILE_ICONS}vs-cmd.png`,
+  vsPowerShell: `${PROFILE_ICONS}vs-powershell.png`,
+} as const;
+
+/** Older imports had no icon or command line for dynamic VS profiles. */
+export function profileIconSource(profile?: TerminalProfile | null): string {
+  if (!profile) return TERMINAL_ICONS.terminal;
+  const icon = profile.icon.trim();
+  if (icon) return icon;
+
+  const command = profile.commandLine.trim();
+  const name = profile.name.trim();
+  if (
+    /\b(?:VsDevCmd|LaunchDevCmd)\.bat\b/i.test(command) ||
+    /^Developer Command Prompt for VS\b/i.test(name)
+  ) {
+    return TERMINAL_ICONS.vsCmd;
+  }
+  if (
+    /\b(?:Launch-VsDevShell\.ps1|Enter-VsDevShell)\b/i.test(command) ||
+    /^Developer PowerShell for VS\b/i.test(name)
+  ) {
+    return TERMINAL_ICONS.vsPowerShell;
+  }
+  const program = command.match(/^"([^"]+)"/)?.[1] ?? command.split(/\s+/, 1)[0];
+  const shell = program
+    .split(/[\\/]/)
+    .pop()
+    ?.replace(/\.exe$/i, "")
+    .toLowerCase();
+  if (shell === "cmd") return TERMINAL_ICONS.cmd;
+  if (shell === "pwsh" || (!shell && /^(?:pwsh|PowerShell 7)\b/i.test(name)))
+    return TERMINAL_ICONS.pwsh;
+  if (shell === "powershell" || (!shell && /^(?:Windows )?PowerShell$/i.test(name)))
+    return TERMINAL_ICONS.windowsPowerShell;
+  return TERMINAL_ICONS.terminal;
+}
+
 /** profile.tabTitle, else profile.name, else the caller's fallback label. */
 export function profileTabLabel(profile: TerminalProfile | null, fallback: string): string {
   if (!profile) return fallback;

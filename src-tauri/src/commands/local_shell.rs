@@ -18,6 +18,8 @@ use tauri::{AppHandle, Emitter};
 
 use crate::config::terminal::{TerminalAppearancePrefs, TerminalProfile, TerminalSettings};
 
+mod icons;
+
 /// The profiles read from a Windows Terminal `settings.json`.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -371,90 +373,13 @@ where
     output
 }
 
-/// Resolves a Windows Terminal `ms-appx:///ProfileIcons/<name>.png` icon to a
-/// real file under the installed Windows Terminal package, so the profile icon
-/// and the default terminal icon can be loaded by `terminal_icon_data`.
+/// Resolve launch settings separately from the icon: a package resource does
+/// not depend on whether the corresponding Visual Studio tools still exist.
 #[cfg(target_os = "windows")]
-fn resolve_ms_appx_icon(icon: &str) -> Option<String> {
-    let rest = icon.strip_prefix("ms-appx:///")?;
-    let (package, relative) = rest.split_once('/')?;
-    if !package.eq_ignore_ascii_case("ProfileIcons") {
-        return None;
-    }
-    let name = std::path::Path::new(relative).file_name()?.to_str()?;
-    if name.is_empty() || name.contains("..") {
-        return None;
-    }
-    let base = std::env::var_os("ProgramFiles")
-        .or_else(|| std::env::var_os("ProgramFiles(x86)"))
-        .or_else(|| std::env::var_os("ProgramW6432"))?;
-    let root = std::path::PathBuf::from(base).join("WindowsApps");
-    let mut candidates = vec![root.clone()];
-    if let Ok(entries) = std::fs::read_dir(&root) {
-        candidates.extend(entries.flatten().filter_map(|entry| {
-            let name = entry.file_name().to_string_lossy().into_owned();
-            name.starts_with("Microsoft.WindowsTerminal")
-                .then(|| entry.path())
-        }));
-    }
-    for candidate in candidates {
-        let icon_dir = candidate.join("ProfileIcons");
-        let paths = [
-            icon_dir.join(name),
-            icon_dir.join(format!(
-                "{}.scale-100.png",
-                name.strip_suffix(".png").unwrap_or(name)
-            )),
-        ];
-        if let Some(path) = paths.into_iter().find(|path| path.is_file()) {
-            return Some(path.display().to_string());
-        }
-    }
-    // Some installs keep the icons inside the versioned package folder.
-    let entries = std::fs::read_dir(&root).ok()?;
-    for entry in entries.flatten() {
-        let file_name = entry.file_name().to_string_lossy().into_owned();
-        if !file_name.starts_with("Microsoft.WindowsTerminal")
-            || !file_name.contains("_8wekyb3d8bbwe")
-        {
-            continue;
-        }
-        let icon_dir = entry.path().join("ProfileIcons");
-        let candidates = [
-            icon_dir.join(name),
-            icon_dir.join(format!(
-                "{}.scale-100.png",
-                name.strip_suffix(".png").unwrap_or(name)
-            )),
-        ];
-        if let Some(path) = candidates.into_iter().find(|path| path.is_file()) {
-            return Some(path.display().to_string());
-        }
-    }
-    None
-}
-
-#[cfg(not(target_os = "windows"))]
-fn resolve_ms_appx_icon(_icon: &str) -> Option<String> {
-    None
-}
-
-/// Builds the command line, working directory and icon for a Windows Terminal
-/// profile that only declares `source` (and a guid), as the VS Developer shells
-/// do. Returns none for dynamic sources we cannot resolve.
-#[cfg(target_os = "windows")]
-fn resolve_dynamic_profile(object: &serde_json::Map<String, serde_json::Value>) -> Option<(String, String, String)> {
-    let source = object.get("source")?.as_str()?;
-    if !source.eq_ignore_ascii_case("Windows.Terminal.VisualStudio") {
-        return None;
-    }
+fn visual_studio_shell(is_powershell: bool) -> Option<(String, String)> {
     let install_path = visual_studio_install_path()?;
     let tools = install_path.join("Common7").join("Tools");
-    let is_powershell = object
-        .get("name")
-        .and_then(serde_json::Value::as_str)
-        .is_some_and(|name| name.to_ascii_lowercase().contains("powershell"));
-    let (command_line, icon) = if is_powershell {
+    let command_line = if is_powershell {
         let dev_shell = tools.join("Launch-VsDevShell.ps1");
         if !dev_shell.is_file() {
             return None;
@@ -462,31 +387,22 @@ fn resolve_dynamic_profile(object: &serde_json::Map<String, serde_json::Value>) 
         // Windows Terminal's VS Developer PowerShell invokes the DevShell
         // module directly; passing the script through -File reaches the same
         // `Enter-VsDevShell` setup without needing a fixed instance id.
-        (
-            format!(
-                "powershell.exe -NoExit -ExecutionPolicy Bypass -File \"{}\"",
-                dev_shell.display()
-            ),
-            "vs-powershell.scale-100.png",
+        format!(
+            "powershell.exe -NoExit -ExecutionPolicy Bypass -File \"{}\"",
+            dev_shell.display()
         )
     } else {
         let dev_cmd = tools.join("VsDevCmd.bat");
         if !dev_cmd.is_file() {
             return None;
         }
-        (
-            format!("cmd.exe /k \"{}\"", dev_cmd.display()),
-            "vs-cmd.scale-100.png",
-        )
+        format!("cmd.exe /k \"{}\"", dev_cmd.display())
     };
-    let icon_path = resolve_ms_appx_icon(&format!("ms-appx:///ProfileIcons/{icon}")).unwrap_or_default();
-    Some((command_line, install_path.display().to_string(), icon_path))
+    Some((command_line, install_path.display().to_string()))
 }
 
 #[cfg(not(target_os = "windows"))]
-fn resolve_dynamic_profile(
-    _object: &serde_json::Map<String, serde_json::Value>,
-) -> Option<(String, String, String)> {
+fn visual_studio_shell(_is_powershell: bool) -> Option<(String, String)> {
     None
 }
 
@@ -528,7 +444,12 @@ fn visual_studio_install_path() -> Option<std::path::PathBuf> {
             }
         }
     }
-    candidates.into_iter().find(|path| path.join("Common7").join("Tools").join("VsDevCmd.bat").is_file())
+    candidates.into_iter().find(|path| {
+        path.join("Common7")
+            .join("Tools")
+            .join("VsDevCmd.bat")
+            .is_file()
+    })
 }
 
 #[cfg(target_os = "windows")]
@@ -541,13 +462,19 @@ fn expand_env_vars(value: &str) -> String {
     value.to_string()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn terminal_icon_data(path: String) -> Result<String, String> {
     let path = path.trim().trim_matches('"').trim();
-    if path.is_empty() {
-        return Err("unsupported image type".into());
-    }
-    let extension = std::path::Path::new(path)
+    let resolved = if path
+        .split_once(':')
+        .is_some_and(|(scheme, _)| scheme.eq_ignore_ascii_case("ms-appx"))
+    {
+        icons::resolve(path).ok_or_else(|| "Windows Terminal icon not found".to_string())?
+    } else {
+        expand_env_vars(path)
+    };
+    let path = std::path::Path::new(&resolved);
+    let extension = path
         .extension()
         .and_then(|ext| ext.to_str())
         .map(str::to_ascii_lowercase);
@@ -561,12 +488,19 @@ pub fn terminal_icon_data(path: String) -> Result<String, String> {
         _ => return Err("unsupported image type".into()),
     };
 
-    let metadata =
-        std::fs::metadata(path).map_err(|error| format!("failed to read image: {error}"))?;
-    if metadata.len() > MAX_ICON_BYTES {
+    let file = std::fs::File::open(path)
+        .or_else(|error| match icons::updated_package_icon(path) {
+            Some(current) => std::fs::File::open(current),
+            None => Err(error),
+        })
+        .map_err(|error| format!("failed to read image: {error}"))?;
+    let mut bytes = Vec::new();
+    file.take(MAX_ICON_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|error| format!("failed to read image: {error}"))?;
+    if bytes.len() as u64 > MAX_ICON_BYTES {
         return Err("image is too large".into());
     }
-    let bytes = std::fs::read(path).map_err(|error| format!("failed to read image: {error}"))?;
     let encoded = STANDARD.encode(bytes);
     Ok(format!("data:{mime};base64,{encoded}"))
 }
@@ -771,24 +705,34 @@ fn parse_windows_terminal_settings(json: &str) -> Result<Vec<TerminalProfile>, S
             .and_then(serde_json::Value::as_str)
             .map(map_color_scheme)
             .unwrap_or_default();
-        let dynamic = resolve_dynamic_profile(object);
+        let mut command_line = text("commandline");
+        let mut starting_directory = text("startingDirectory");
+        let mut vs_icon = None;
+        if text("source").eq_ignore_ascii_case("Windows.Terminal.VisualStudio") {
+            let powershell = name.to_ascii_lowercase().contains("powershell");
+            vs_icon = Some(if powershell {
+                "vs-powershell"
+            } else {
+                "vs-cmd"
+            });
+            if command_line.is_empty() || starting_directory.is_empty() {
+                if let Some((command, cwd)) = visual_studio_shell(powershell) {
+                    if command_line.is_empty() {
+                        command_line = command;
+                    }
+                    if starting_directory.is_empty() {
+                        starting_directory = cwd;
+                    }
+                }
+            }
+        }
 
         profiles.push(TerminalProfile {
             id: format!("wt-{}", profiles.len() + 1),
             name: name.to_string(),
-            command_line: dynamic
-                .as_ref()
-                .map(|(command, _, _)| command.clone())
-                .unwrap_or_else(|| text("commandline")),
-            starting_directory: dynamic
-                .as_ref()
-                .map(|(_, cwd, _)| cwd.clone())
-                .unwrap_or_else(|| text("startingDirectory")),
-            icon: resolve_ms_appx_icon(&text("icon"))
-                .or_else(|| dynamic.as_ref().and_then(|(_, _, icon)| {
-                    (!icon.is_empty()).then(|| icon.clone())
-                }))
-                .unwrap_or_else(|| text("icon")),
+            command_line,
+            starting_directory,
+            icon: icons::imported(&text("icon"), &text("guid"), vs_icon),
             tab_title: text("tabTitle"),
             tab_color: text("tabColor"),
             hidden: object
@@ -839,15 +783,13 @@ fn windows_terminal_settings_path() -> Option<std::path::PathBuf> {
     candidates.into_iter().find(|path| path.is_file())
 }
 
-/// Path of the Windows Terminal PowerShell icon used for the default shell tab.
-#[tauri::command]
+/// The default shell uses the Windows Terminal application logo.
+#[tauri::command(async)]
 pub fn terminal_default_icon() -> Result<Option<String>, String> {
-    Ok(resolve_ms_appx_icon(
-        "ms-appx:///ProfileIcons/{61c54bbd-c2c6-5271-96e7-009a87ff44bf}.png",
-    ))
+    Ok(icons::resolve(icons::TERMINAL_LOGO))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn terminal_windows_import() -> Result<TerminalWindowsImport, String> {
     #[cfg(target_os = "windows")]
     {
@@ -1034,6 +976,53 @@ mod tests {
         let result = terminal_icon_data(quoted).unwrap();
         let expected = format!("data:image/png;base64,{}", STANDARD.encode(bytes));
         assert_eq!(result, expected);
+    }
+
+    #[test]
+    fn profile_icons_respect_explicit_values_and_vs_defaults() {
+        let json = r#"{"profiles": {"list": [
+            {"name":"Developer Command Prompt for VS 18", "source":"Windows.Terminal.VisualStudio",
+             "commandline":"cmd.exe", "startingDirectory":"D:\\work"},
+            {"name":"Developer PowerShell for VS 18", "source":"Windows.Terminal.VisualStudio",
+             "commandline":"pwsh.exe", "startingDirectory":"D:\\shell", "icon":"custom.png"}
+        ]}}"#;
+        let profiles = parse_windows_terminal_settings(json).unwrap();
+        assert!(profiles[0].icon.contains("vs-cmd"));
+        assert_eq!(profiles[1].icon, "custom.png");
+        assert_eq!(profiles[1].command_line, "pwsh.exe");
+        assert_eq!(profiles[1].starting_directory, r"D:\shell");
+        assert!(terminal_icon_data("ms-appx:///ProfileIcons/../foo.png".into()).is_err());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "requires Windows Terminal with Visual Studio profile icons installed"]
+    fn installed_windows_terminal_icons_load_as_png() {
+        let ps = "ms-appx:///ProfileIcons/{61c54bbd-c2c6-5271-96e7-009a87ff44bf}.png";
+        let json = r#"{"profiles":[
+            {"name":"Windows PowerShell", "guid":"{61c54bbd-c2c6-5271-96e7-009a87ff44bf}"},
+            {"name":"Developer Command Prompt for VS 18", "source":"Windows.Terminal.VisualStudio"},
+            {"name":"Developer PowerShell for VS 18", "source":"Windows.Terminal.VisualStudio"},
+            {"name":"Custom", "icon":"ms-appx:///ProfileIcons/{61c54bbd-c2c6-5271-96e7-009a87ff44bf}.png"}
+        ]}"#;
+        let profiles = parse_windows_terminal_settings(json).unwrap();
+        let png = |icon: &str| {
+            let data = terminal_icon_data(icon.to_string()).unwrap();
+            assert!(data.starts_with("data:image/png;base64,iVBORw0KGgo"));
+            data
+        };
+        assert_eq!(profiles[0].icon, profiles[3].icon);
+        assert_eq!(png(ps), png(&profiles[0].icon));
+        assert_ne!(png(&profiles[1].icon), png(&profiles[2].icon));
+        assert_ne!(png(&terminal_default_icon().unwrap().unwrap()), png(ps));
+        for profile in profiles {
+            assert!(std::path::Path::new(&profile.icon).is_file());
+        }
+        let stale = r"C:\WindowsApps\Microsoft.WindowsTerminal_0.0.0.0_x64__8wekyb3d8bbwe\ProfileIcons\vs-cmd.scale-100.png";
+        assert_eq!(
+            png(stale),
+            png("ms-appx:///ProfileIcons/vs-cmd.scale-100.png")
+        );
     }
 
     #[test]

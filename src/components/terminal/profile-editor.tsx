@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { FontFamilySelect } from "@/components/font-family-select";
+import { ProfileIconField } from "@/components/terminal/profile-icon-field";
 import { SchemeSwatch } from "@/components/terminal/scheme-swatch";
 import { useTerminalTheme } from "@/components/terminal/xterm-host";
 import { Button } from "@/components/ui/button";
@@ -255,6 +256,7 @@ export function ProfileEditor({
   const { t } = useAppTranslation();
   const appTheme = useTerminalTheme();
   const colorSchemeId = useId();
+  const iconId = useId();
   const hiddenId = useId();
   const hiddenHintId = `${hiddenId}-hint`;
   const weightId = useId();
@@ -287,6 +289,14 @@ export function ProfileEditor({
             error={nameError}
             onChange={(name) => onUpdate({ name })}
           />
+          <Row
+            label={t("settings.terminal.profileIcon")}
+            hint={t("settings.terminal.profileIconHint")}
+            hintId={`${iconId}-hint`}
+            htmlFor={iconId}
+          >
+            <ProfileIconField key={profile.id} id={iconId} profile={profile} onUpdate={onUpdate} />
+          </Row>
           <TextField
             label={t("settings.terminal.profileCommandLine")}
             hint={t("settings.terminal.profileCommandLineHint")}
@@ -299,12 +309,6 @@ export function ProfileEditor({
             hint={t("settings.terminal.profileStartingDirectoryHint")}
             value={profile.startingDirectory}
             onChange={(startingDirectory) => onUpdate({ startingDirectory })}
-          />
-          <TextField
-            label={t("settings.terminal.profileIcon")}
-            hint={t("settings.terminal.profileIconHint")}
-            value={profile.icon}
-            onChange={(icon) => onUpdate({ icon })}
           />
           <TextField
             label={t("settings.terminal.profileTabTitle")}

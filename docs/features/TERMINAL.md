@@ -96,7 +96,8 @@ The tab strip has a `+` button and a `▾` menu:
 | `terminal_get_settings`   | —                                                          | `TerminalSettings`            |
 | `terminal_save_settings`  | `settings`                                                 | normalized `TerminalSettings` |
 | `terminal_save_profile`   | `profile`                                                  | normalized `TerminalSettings` |
-| `terminal_icon_data`      | `path`                                                     | `data:` URL                   |
+| `terminal_default_icon`   | —                                                          | Windows Terminal logo path or `null` |
+| `terminal_icon_data`      | `path` (file or `ms-appx` icon URI)                        | `data:` URL                   |
 | `terminal_windows_import` | —                                                          | `{ source, profiles }`        |
 
 | Event                       | Payload                                         |
@@ -162,7 +163,7 @@ Each profile has these fields:
 | `id`, `name`                                                                                                | identity and display name                                                        |
 | `commandLine`                                                                                               | executable and arguments; empty starts the default shell                         |
 | `startingDirectory`                                                                                         | working directory; empty inherits the app directory; `%NAME%` expands on Windows |
-| `icon`                                                                                                      | emoji / short text, or an image file path                                        |
+| `icon`                                                                                                      | emoji, short text, local image path or Windows Terminal `ms-appx` icon URI        |
 | `tabTitle`                                                                                                  | replaces the profile name in the tab                                             |
 | `tabColor`                                                                                                  | `#rrggbb` accent for the active tab underline                                    |
 | `hidden`                                                                                                    | keeps the profile out of the `▾` menu (still usable as the default)              |
@@ -231,12 +232,16 @@ default font stack through `XtermHost`.
   `command line is empty`; the program is spawned directly without a shell.
 - **Starting directory** is passed as `cwd`; `%NAME%` placeholders expand from
   the environment on Windows only.
-- **Icons**: an icon that looks like a path (contains `/` or `\` or ends with an
-  allowed image extension) is loaded through `terminal_icon_data`, which accepts
-  `png`, `jpg`, `jpeg`, `gif`, `webp`, `bmp` and `ico`, rejects files over
-  512 KiB, and returns a `data:` URL. Results are cached per path at module
-  level; a tab with no icon uses the Windows Terminal PowerShell icon
-  (`terminal_default_icon`), while an unreadable icon renders nothing.
+- **Icons**: under the profile name, choose an image or a preset, or enter an
+  emoji, short text, local path or `ms-appx:///ProfileIcons/…` PNG URI. The
+  preview, settings list, new-tab menu and tabs show the same icon. **Automatic**
+  clears the override and matches PowerShell, cmd and VS Developer shells by
+  command or name, including older imports. The default shell uses the Windows
+  Terminal app logo. A missing or invalid image shows a terminal glyph instead;
+  the editor flags unreadable overrides. `terminal_icon_data` returns a `data:`
+  URL for PNG, JPEG, GIF, WebP, BMP and ICO files up to 512 KiB. Windows resolves
+  package icons through the current user's stable or preview registration and
+  retries stale `ProfileIcons` paths after package updates.
 - **Colour schemes** come from seven built-in schemes (Campbell, One Half Dark,
   One Half Light, Solarized Dark, Solarized Light, Tango Dark, Tango Light).
   Lookup ignores case; an empty or unknown id follows the app theme, and a fixed
@@ -251,12 +256,12 @@ default font stack through `XtermHost`.
   `icon`, `tabTitle`, `tabColor`, `hidden`, `colorScheme` (built-in names map to
   their ids, anything else becomes empty) and `font.face` / `font.size` /
   `font.weight` (`normal` / `bold` or a number rounded to hundreds);
-  `fontWeightBold` is imported as `null`. `ms-appx:///ProfileIcons/…` icon
-  URIs are resolved to real files under the installed Windows Terminal package,
-  and dynamic `Windows.Terminal.VisualStudio` profiles get the command line,
-  working directory and icon of the installed VS Developer shell. The result
-  is normalized, then the
-  Settings page deduplicates by trimmed lowercase name and assigns fresh ids.
+  `fontWeightBold` is imported as `null`. Explicit icons take priority. The
+  importer resolves package icons to local paths, including scaled variants,
+  and uses the profile GUID or VS shell type for omitted icons. Dynamic
+  `Windows.Terminal.VisualStudio` profiles get missing launch fields from the
+  installed VS Developer shell. After normalization, Settings deduplicates by
+  trimmed lowercase name and assigns fresh ids.
   Before appending, a dialog asks whether the imported profiles should follow
   the app theme, because imported schemes carry a fixed dark background that
   cannot follow light/dark switching: **Follow app theme** clears `colorScheme`
@@ -306,7 +311,7 @@ a token cannot be parsed.
 ## Wiring this module into another app
 
 1. Add `portable-pty`, `base64` and `font-kit` to `src-tauri/Cargo.toml`.
-2. Register the five `local_shell_*` commands and the five `terminal_*`
+2. Register the five `local_shell_*` commands and the six `terminal_*`
    commands through `invoke.rs`, `build.rs`, `capabilities/default.json` and
    `permissions/autogenerated/*.toml`; the profile editor window label
    `terminal-profile` must be in the capability's window list.
@@ -333,4 +338,4 @@ a token cannot be parsed.
 | Colours are wrong after a theme change   | The theme token was an unsupported colour form and the fallback palette was used, or the profile fixes a colour scheme |
 | Import finds nothing                     | No Windows Terminal `settings.json` exists at the standard `LOCALAPPDATA` paths                                        |
 | Imported profiles are missing            | Their names were blank, `Defaults`, or already present (duplicates are skipped)                                        |
-| A profile's icon does not show           | The path is not one of the six allowed image types, is over 512 KiB, or cannot be read                                 |
+| A generic terminal icon appears instead | Check the image format, 512 KiB limit and file access. For `ms-appx` icons, check the Windows Terminal installation. |
