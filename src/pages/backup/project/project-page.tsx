@@ -6,7 +6,7 @@ import { useBackupProject, PROJECT_MIN_PASSWORD_LENGTH } from "@/hooks/use-backu
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ErrorNote } from "@/components/backup/error-note";
+import { BackupCreateError, ErrorNote } from "@/components/backup/error-note";
 import { ProjectProgress } from "@/components/backup/project/project-progress";
 import { ProjectRootPicker } from "@/components/backup/project/project-root-picker";
 import { formatBytes, projectArchiveName } from "@/components/backup/format";
@@ -110,7 +110,7 @@ export function BackupProjectPage() {
           <PlanWarnings warnings={project.warnings} />
         </div>
       ) : project.error ? (
-        <ErrorNote alert>{t(project.error)}</ErrorNote>
+        <BackupCreateError error={project.error} />
       ) : (
         <div
           role="alert"
@@ -192,7 +192,7 @@ export function BackupProjectPage() {
             )}
           </div>
 
-          {project.error && <ErrorNote alert>{t(project.error)}</ErrorNote>}
+          {project.error && <BackupCreateError error={project.error} />}
 
           {project.busy ? (
             <ProjectProgress

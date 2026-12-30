@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
+import { backupErrorKey, type BackupError } from "@/commands";
+import { useAppTranslation } from "@/hooks/use-app-translation";
 import { cn } from "@/lib/utils";
 
 type ErrorNoteProps = {
@@ -9,6 +11,22 @@ type ErrorNoteProps = {
   className?: string;
   children: ReactNode;
 };
+
+/** Validation errors are translation keys. Keep I/O diagnostics out of the
+ * toast, but show the source and system message where they can be copied. */
+export function BackupCreateError({ error }: { error: string | BackupError }) {
+  const { t } = useAppTranslation();
+  return (
+    <ErrorNote alert>
+      {t(typeof error === "string" ? error : backupErrorKey(error.code))}
+      {typeof error !== "string" && error.code === "io" && (
+        <span className="mt-1 block text-xs break-all select-text">
+          {[error.detail, error.message].filter(Boolean).join(": ")}
+        </span>
+      )}
+    </ErrorNote>
+  );
+}
 
 /** A readable inline error: foreground text with a warning icon, never red-on-dark. */
 export function ErrorNote({ id, alert = false, className, children }: ErrorNoteProps) {

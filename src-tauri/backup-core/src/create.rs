@@ -195,7 +195,14 @@ async fn run_pipeline(
             // manifest so the restore guide can list them.
             continue;
         }
-        let files = collect_item(item, input, plan_input, hooks, cancel, tmp_root).await?;
+        let files = collect_item(item, input, plan_input, hooks, cancel, tmp_root)
+            .await
+            .map_err(|mut error| {
+                if error.code == BackupErrorCode::Io && error.detail.is_none() {
+                    error.detail = item.source.clone();
+                }
+                error
+            })?;
         collected.extend(files);
     }
 

@@ -56,7 +56,8 @@ pub fn prepare(
         check_cancel(cancel)?;
 
         let compress = should_compress(&file.package_path, sizes[index]);
-        let (size, sha256, compressed_raw) = measure_source(&file.source, compress)?;
+        let (size, sha256, compressed_raw) = measure_source(&file.source, compress)
+            .map_err(|error| error.with_detail(&file.package_path))?;
         let (compression, compressed_size) = if compress && compressed_raw < size {
             (Compression::Deflate, compressed_raw)
         } else {
@@ -168,6 +169,7 @@ pub fn write(
     let mut guard = PartGuard::new(part_path.clone());
     let mut out = File::create(&part_path).map_err(|error| {
         BackupError::io(format!("Could not create the backup archive: {error}"))
+            .with_detail(part_path.display().to_string())
     })?;
     out.write_all(&header_bytes)?;
     out.write_all(&manifest_ct)?;
@@ -187,9 +189,10 @@ pub fn write(
             &nonce_prefix,
             &source_file.source,
             cancel,
-        )?;
+        )
+        .map_err(|error| error.with_detail(&manifest_file.path))?;
         if size != manifest_file.size || !sha256.eq_ignore_ascii_case(&manifest_file.sha256) {
-            return Err(source_changed());
+            return Err(source_changed().with_detail(&manifest_file.path));
         }
 
         bytes_done = bytes_done.saturating_add(size);
@@ -209,6 +212,7 @@ pub fn write(
     drop(out);
     fs::rename(&part_path, path).map_err(|error| {
         BackupError::io(format!("Could not finalize the backup archive: {error}"))
+            .with_detail(path.display().to_string())
     })?;
     guard.disarm();
     Ok(())
@@ -286,18 +290,7 @@ fn write_file_inner(
                 *nonce_prefix,
                 cancel,
             );
-            {
-                let mut encoder = DeflateEncoder::new(&mut sink, FlateLevel::default());
-                let mut buffer = [0u8; 64 * 1024];
-                loop {
-                    let read = hashing.read(&mut buffer)?;
-                    if read == 0 {
-                        break;
-                    }
-                    encoder.write_all(&buffer[..read])?;
-                }
-                encoder.finish()?;
-            }
+            deflate(&mut hashing, &mut sink)?;
             let compressed = sink.finish()?;
             let (sha256, size) = hashing.finish();
             if compressed != file.compressed_size || sink.chunk_index != file.chunks {
@@ -415,6 +408,7 @@ fn source_size(source: &Source) -> BackupResult<u64> {
             .map(|metadata| metadata.len())
             .map_err(|error| {
                 BackupError::io(format!("Could not read a backup source file: {error}"))
+                    .with_detail(path.display().to_string())
             }),
         Source::Bytes(bytes) => Ok(bytes.len() as u64),
     }
@@ -431,6 +425,22 @@ fn open_reader(source: &Source) -> BackupResult<Box<dyn Read + '_>> {
     }
 }
 
+/// Both passes must feed DEFLATE identical blocks. In particular, zlib-rs can
+/// produce a different length for the same bytes with different write sizes.
+fn deflate(reader: &mut impl Read, sink: impl Write) -> io::Result<()> {
+    let mut encoder = DeflateEncoder::new(sink, FlateLevel::default());
+    let mut buffer = [0u8; 64 * 1024];
+    loop {
+        let read = reader.read(&mut buffer)?;
+        if read == 0 {
+            break;
+        }
+        encoder.write_all(&buffer[..read])?;
+    }
+    encoder.finish()?;
+    Ok(())
+}
+
 /// Hash and, when asked, measure the compressed size of a source without
 /// keeping either the source or its compressed form in memory.
 fn measure_source(source: &Source, compress: bool) -> BackupResult<(u64, String, u64)> {
@@ -438,9 +448,9 @@ fn measure_source(source: &Source, compress: bool) -> BackupResult<(u64, String,
     let mut hashing = HashingReader::new(reader);
 
     let compressed = if compress {
-        let mut encoder = DeflateEncoder::new(CountingSink::default(), FlateLevel::default());
-        io::copy(&mut hashing, &mut encoder)?;
-        encoder.finish()?.count
+        let mut sink = CountingSink::default();
+        deflate(&mut hashing, &mut sink)?;
+        sink.count
     } else {
         io::copy(&mut hashing, &mut io::sink())?;
         0

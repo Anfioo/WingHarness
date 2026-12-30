@@ -197,6 +197,24 @@ fn reads_files_in_any_order_after_a_seek() {
 }
 
 #[test]
+fn a_large_mixed_database_round_trips_across_compressed_chunks() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("mail.db");
+    let mut data = noise(3 * MIB);
+    for page in data.chunks_mut(4096) {
+        page[2000..].fill(0);
+    }
+    fs::write(&path, &data).unwrap();
+    let mut file = source_file("mail.db", Vec::new());
+    file.source = Source::Path(path);
+    let (archive, manifest) = write_archive(temp.path(), &[file]);
+    let record = &manifest.items[0].files[0];
+    assert_eq!(record.compression, Compression::Deflate);
+    assert!(record.chunks > 1);
+    assert_eq!(read_all(&mut open(&archive).unwrap(), "dir/mail.db"), data);
+}
+
+#[test]
 fn compresses_text_and_skips_already_compressed_extensions() {
     let temp = tempfile::tempdir().expect("tempdir");
     let text = b"hello wingharness\n".repeat(4_000);
@@ -367,6 +385,7 @@ fn a_source_changed_after_prepare_fails_the_write() {
     let error = write(&path, PASSWORD, &manifest, &files, &cancel, &mut |_| {})
         .expect_err("a changed source must fail the write");
     assert_eq!(error.code, BackupErrorCode::Io);
+    assert_eq!(error.detail.as_deref(), Some("dir/source.txt"));
     assert!(!path.exists(), "the archive must not appear");
     assert!(
         !temp.path().join("archive.whz.part").exists(),

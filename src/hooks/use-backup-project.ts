@@ -22,6 +22,7 @@ import {
   isBackupError,
   projectRecentList,
   type BackupDonePayload,
+  type BackupError,
   type BackupFailedPayload,
   type BackupPlan,
   type BackupTaskStatus,
@@ -60,8 +61,8 @@ export interface BackupProjectState {
   cancelling: boolean;
   status: BackupTaskStatus | null;
   progress: Progress | null;
-  error: string | null;
-  setError: (value: string | null) => void;
+  error: string | BackupError | null;
+  setError: (value: string | BackupError | null) => void;
   ready: boolean;
   start: () => Promise<void>;
   cancel: () => Promise<void>;
@@ -89,7 +90,7 @@ export function useBackupProject(): BackupProjectState {
   const [cancelling, setCancelling] = useState(false);
   const [status, setStatus] = useState<BackupTaskStatus | null>(null);
   const [progress, setProgress] = useState<Progress | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | BackupError | null>(null);
 
   // The latest busy value for the folder picker, which does not re-create its
   // callback on every render.
@@ -164,7 +165,7 @@ export function useBackupProject(): BackupProjectState {
       })
       .catch((failure: unknown) => {
         if (!alive) return;
-        setError(isBackupError(failure) ? backupErrorKey(failure.code) : "backup.error.internal");
+        setError(isBackupError(failure) ? failure : "backup.error.internal");
       })
       .finally(() => {
         if (alive) setPlanLoading(false);
@@ -233,7 +234,7 @@ export function useBackupProject(): BackupProjectState {
         if (event.payload.task !== "create") return;
         setBusy(false);
         setCancelling(false);
-        setError(backupErrorKey(event.payload.code));
+        setError(event.payload.code === "cancelled" ? null : event.payload);
       })
     );
 
@@ -300,7 +301,7 @@ export function useBackupProject(): BackupProjectState {
         setError(null);
       } else {
         const key = isBackupError(failure) ? backupErrorKey(failure.code) : "backup.error.internal";
-        setError(key);
+        setError(isBackupError(failure) ? failure : key);
         toast.error(t(key));
       }
     } finally {

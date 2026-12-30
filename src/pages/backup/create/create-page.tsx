@@ -26,7 +26,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CreateProgress } from "@/components/backup/create/create-progress";
-import { ErrorNote } from "@/components/backup/error-note";
+import { BackupCreateError } from "@/components/backup/error-note";
 import { defaultArchiveName } from "@/components/backup/format";
 import { HistoryList } from "@/components/backup/create/history-list";
 import { ItemList } from "@/components/backup/create/item-list";
@@ -83,7 +83,7 @@ export function BackupCreatePage() {
       await relaunch();
     } catch (failure) {
       const key = isBackupError(failure) ? backupErrorKey(failure.code) : "backup.error.internal";
-      create.setError(key);
+      create.setError(isBackupError(failure) ? failure : key);
       toast.error(t(key));
     }
   };
@@ -97,7 +97,7 @@ export function BackupCreatePage() {
       await create.refreshHistory();
     } catch (failure) {
       const key = isBackupError(failure) ? backupErrorKey(failure.code) : "backup.error.internal";
-      create.setError(key);
+      create.setError(isBackupError(failure) ? failure : key);
       toast.error(t(key));
     }
   };
@@ -149,7 +149,7 @@ export function BackupCreatePage() {
         )}
       </div>
 
-      {create.error && <ErrorNote alert>{t(create.error)}</ErrorNote>}
+      {create.error && <BackupCreateError error={create.error} />}
 
       {create.busy ? (
         <CreateProgress

@@ -32,5 +32,7 @@ tokio = { version = "1", features = ["rt", "macros", "time"] }
 windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }
 
 [dev-dependencies]
+# Match the desktop app's ZIP dependency when testing two-pass compression.
+flate2 = { version = "1", features = ["zlib-rs"] }
 tempfile = "3"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }

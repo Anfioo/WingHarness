@@ -140,9 +140,9 @@ modified.
    standard-tier scrubbing, and generated items (the UI settings and the Scoop
    inventory).
 5. The container scans every file once to hash it and choose compression, then
-   writes the manifest and the payload in a second pass. A source file that
-   changed between the two passes fails the create instead of producing a
-   mismatched archive.
+   writes the manifest and the payload in a second pass. Both passes feed
+   DEFLATE the same blocks so the compressed lengths agree. A real change to
+   the source still fails the create instead of producing a mismatched archive.
 6. The `.whz` is renamed into place, an entry is appended to the history, the
    scratch directory is removed, and `backup:resume` and `backup:done` are
    emitted.
@@ -151,7 +151,8 @@ Progress travels as `backup:progress`, at most four times a second plus item
 boundaries; `backup_status` keeps the latest snapshot for a page that remounts.
 Cancelling removes the part file and the scratch directory and records a
 `cancelled` history entry. A failure emits `backup:failed` with an error code
-and message.
+and message. For I/O failures, the application and project backup forms also
+show the technical message and the affected path when available.
 
 The history lives at `<data dir>/backup/history.json`: at most 50 entries,
 newest first, with the archive path, creation time, tier, size and status. It
