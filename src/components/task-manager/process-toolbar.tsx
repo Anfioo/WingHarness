@@ -1,10 +1,9 @@
 // Ported from Argus (https://github.com/Ray-lea/Argus), AGPL-3.0-or-later.
 // See docs/UPSTREAM_PROJECTS.md for the porting record.
 
-// The processes tab toolbar: the three views, search, sorting, pause and
-// refresh, plus the hint that some columns and actions need the service.
+// The processes tab toolbar: views, search, sorting and the service hint.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import {
   ArrowDownWideNarrow,
   ArrowUpDown,
@@ -13,11 +12,7 @@ import {
   LayoutGrid,
   List,
   ListTree,
-  Loader2,
   MonitorCog,
-  Pause,
-  Play,
-  RefreshCw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -56,9 +51,6 @@ export type ProcessToolbarProps = {
   sort: ProcessSort;
   onSortChange: (sort: ProcessSort) => void;
   showNetwork: boolean;
-  paused: boolean;
-  onTogglePaused: () => void;
-  onRefresh: () => Promise<void>;
   overviewOpen: boolean;
   onToggleOverview: () => void;
   processCount: number;
@@ -74,9 +66,6 @@ export function ProcessToolbar({
   sort,
   onSortChange,
   showNetwork,
-  paused,
-  onTogglePaused,
-  onRefresh,
   overviewOpen,
   onToggleOverview,
   processCount,
@@ -84,7 +73,6 @@ export function ProcessToolbar({
 }: ProcessToolbarProps) {
   const { t } = useAppTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
-  const [refreshing, setRefreshing] = useState(false);
 
   // "/" focuses search only while this tab is active and no overlay owns keys.
   useEffect(() => {
@@ -109,16 +97,6 @@ export function ProcessToolbar({
   }, [active]);
 
   const sortKeys = SORT_KEYS.filter((key) => showNetwork || key !== "net");
-
-  const handleRefresh = async () => {
-    if (refreshing) return;
-    setRefreshing(true);
-    try {
-      await onRefresh();
-    } finally {
-      setRefreshing(false);
-    }
-  };
 
   return (
     <div className="flex flex-col gap-2">
@@ -206,39 +184,6 @@ export function ProcessToolbar({
         >
           <MonitorCog />
         </Button>
-
-        {paused ? (
-          <Button variant="outline" size="sm" onClick={onTogglePaused}>
-            <Play />
-            {t("taskManager.actions.resume")}
-          </Button>
-        ) : (
-          <>
-            <Button
-              variant="outline"
-              size="icon-sm"
-              aria-label={t("taskManager.process.pause")}
-              title={t("taskManager.process.pause")}
-              onClick={onTogglePaused}
-            >
-              <Pause />
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={refreshing}
-              aria-busy={refreshing || undefined}
-              onClick={() => void handleRefresh()}
-            >
-              {refreshing ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : (
-                <RefreshCw className="size-4" />
-              )}
-              {t(refreshing ? "taskManager.snapshot.refreshing" : "taskManager.actions.refresh")}
-            </Button>
-          </>
-        )}
 
         <span className="text-muted-foreground shrink-0 text-xs whitespace-nowrap tabular-nums">
           {t("taskManager.process.count", { count: processCount })}

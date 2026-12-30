@@ -74,6 +74,17 @@ export function TaskManagerApp() {
           })}
         </nav>
         <div className="flex flex-wrap items-center gap-2">
+          {showsLiveSnapshot && (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!page.snapshot && !page.paused}
+              onClick={() => page.setPaused(!page.paused)}
+            >
+              {page.paused ? <Play data-icon="inline-start" /> : <Pause data-icon="inline-start" />}
+              {t(page.paused ? "taskManager.actions.resume" : "taskManager.process.pause")}
+            </Button>
+          )}
           <Button variant="outline" size="sm" onClick={() => fileLock.open()}>
             <LockKeyhole className="size-4" />
             {t("taskManager.actions.fileLock")}
@@ -98,10 +109,6 @@ export function TaskManagerApp() {
               <span className="text-muted-foreground">{t("taskManager.paused.body")}</span>
             </span>
           </span>
-          <Button variant="outline" size="sm" onClick={() => page.setPaused(false)}>
-            <Play />
-            {t("taskManager.actions.resume")}
-          </Button>
         </div>
       )}
 

@@ -320,7 +320,7 @@ export function ProcessesTab() {
     [t]
   );
 
-  const { killProcess, killTree, setPriority, setEfficiency, refresh, setPaused, paused } = page;
+  const { killProcess, killTree, setPriority, setEfficiency, refresh } = page;
 
   // A tree kill can end the root and leave protected children alive, so the
   // toast follows the report instead of assuming every child is gone.
@@ -493,9 +493,6 @@ export function ProcessesTab() {
         sort={effectiveSort}
         onSortChange={setSort}
         showNetwork={showNetwork}
-        paused={paused}
-        onTogglePaused={() => setPaused(!paused)}
-        onRefresh={refresh}
         overviewOpen={showOverview}
         onToggleOverview={() => setShowOverview((current) => !current)}
         processCount={processes.length}
@@ -532,7 +529,7 @@ export function ProcessesTab() {
               body={t(argusErrorKey(page.error.code))}
               action={
                 <Button variant="outline" size="sm" onClick={() => void refresh()}>
-                  {t("taskManager.actions.refresh")}
+                  {t("taskManager.settings.retry")}
                 </Button>
               }
             />
