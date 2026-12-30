@@ -20,6 +20,9 @@ use crate::models::ProcOutcome;
 /// `CREATE_NO_WINDOW`: never flash a console window for the child.
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+/// `BELOW_NORMAL_PRIORITY_CLASS`: the child yields CPU to foreground work.
+#[cfg(windows)]
+const BELOW_NORMAL_PRIORITY_CLASS: u32 = 0x0000_4000;
 
 /// How often the main thread checks the child and drains its output.
 const POLL_INTERVAL: Duration = Duration::from_millis(10);
@@ -39,14 +42,25 @@ struct Frame {
     text: String,
 }
 
-/// Run `exe` with `args`, framing stderr into progress and log callbacks.
+/// One parsed update from the child process.
+pub enum ProcUpdate<'a> {
+    /// A monotonic progress percentage (`0..=100`).
+    Progress(f32),
+    /// A line from stdout: usually an extracted file name.
+    Stdout(&'a str),
+    /// A non-progress line from stderr.
+    Stderr(&'a str),
+}
+
+/// Run `exe` with `args`, framing its output into progress and line updates.
+#[allow(clippy::too_many_arguments)]
 pub fn run(
     exe: &Path,
     args: &[String],
     cwd: Option<&Path>,
     cancel: &AtomicBool,
-    on_progress: &mut dyn FnMut(f32, &str),
-    on_line: &mut dyn FnMut(&str),
+    low_priority: bool,
+    on_update: &mut dyn FnMut(ProcUpdate<'_>),
 ) -> ArchiveResult<ProcOutcome> {
     let mut command = Command::new(exe);
     command
@@ -60,8 +74,14 @@ pub fn run(
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        command.creation_flags(CREATE_NO_WINDOW);
+        let mut flags = CREATE_NO_WINDOW;
+        if low_priority {
+            flags |= BELOW_NORMAL_PRIORITY_CLASS;
+        }
+        command.creation_flags(flags);
     }
+    #[cfg(not(windows))]
+    let _ = low_priority;
 
     let mut child = command.spawn().map_err(|error| {
         ArchiveError::new(
@@ -106,7 +126,7 @@ pub fn run(
             }
         }
         match receiver.recv_timeout(POLL_INTERVAL) {
-            Ok(frame) => handle_frame(frame, &mut progress, &mut stderr_tail, on_progress, on_line),
+            Ok(frame) => handle_frame(frame, &mut progress, &mut stderr_tail, on_update),
             Err(RecvTimeoutError::Timeout) => {}
             // Both readers are done; keep polling until the child exits too.
             Err(RecvTimeoutError::Disconnected) => std::thread::sleep(POLL_INTERVAL),
@@ -125,7 +145,7 @@ pub fn run(
     }
     // Collect what the pipes still held when the child exited.
     while let Ok(frame) = receiver.try_recv() {
-        handle_frame(frame, &mut progress, &mut stderr_tail, on_progress, on_line);
+        handle_frame(frame, &mut progress, &mut stderr_tail, on_update);
     }
 
     if let Some(error) = wait_error {
@@ -168,16 +188,16 @@ fn handle_frame(
     frame: Frame,
     progress: &mut f32,
     stderr_tail: &mut Vec<String>,
-    on_progress: &mut dyn FnMut(f32, &str),
-    on_line: &mut dyn FnMut(&str),
+    on_update: &mut dyn FnMut(ProcUpdate<'_>),
 ) {
-    if let Stream::Stderr = frame.stream {
-        match parse_percent(&frame.text) {
+    match frame.stream {
+        Stream::Stdout => on_update(ProcUpdate::Stdout(&frame.text)),
+        Stream::Stderr => match parse_percent(&frame.text) {
             Some(percent) => {
                 let percent = percent.clamp(0.0, 100.0);
                 if percent > *progress {
                     *progress = percent;
-                    on_progress(percent, &frame.text);
+                    on_update(ProcUpdate::Progress(percent));
                 }
             }
             None => {
@@ -185,10 +205,10 @@ fn handle_frame(
                 if stderr_tail.len() > STDERR_TAIL_LINES {
                     stderr_tail.remove(0);
                 }
+                on_update(ProcUpdate::Stderr(&frame.text));
             }
-        }
+        },
     }
-    on_line(&frame.text);
 }
 
 /// Frame stderr on `\r`, `\n` and `\x08`. The latter is the backspace 7-Zip
@@ -294,8 +314,10 @@ mod tests {
 
         let cancel = AtomicBool::new(false);
         let mut lines: Vec<String> = Vec::new();
-        let mut on_progress = |_: f32, _: &str| {};
-        let mut on_line = |line: &str| lines.push(line.to_string());
+        let mut on_update = |update: ProcUpdate<'_>| match update {
+            ProcUpdate::Stdout(line) | ProcUpdate::Stderr(line) => lines.push(line.to_string()),
+            ProcUpdate::Progress(_) => {}
+        };
         let args = vec!["/C".to_string(), "cd".to_string()];
 
         let outcome = run(
@@ -303,8 +325,8 @@ mod tests {
             &args,
             Some(&dir),
             &cancel,
-            &mut on_progress,
-            &mut on_line,
+            false,
+            &mut on_update,
         )
         .unwrap();
 

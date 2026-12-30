@@ -84,6 +84,10 @@ pub struct ArchiveTaskView {
     pub format: Option<String>,
     /// 0..=100.
     pub progress: f32,
+    /// 0..=100 progress inside the current extraction layer.
+    pub current_progress: f32,
+    /// The file the child is writing right now, when known.
+    pub current_file: Option<String>,
     /// The nested layer reached.
     pub depth: u32,
     pub needs_password: bool,
@@ -126,6 +130,16 @@ pub struct ArchiveSettings {
     pub threads: Option<u16>,
     /// The desired state of the Explorer integration.
     pub integration_enabled: bool,
+    /// Open the destination folder once the task succeeds.
+    pub open_after_extract: bool,
+    /// Keep the progress window open after the task finishes.
+    pub keep_window_open: bool,
+    /// Hide the progress window to the tray instead of minimizing it.
+    pub minimize_to_tray: bool,
+    /// Start the 7-Zip child at a below-normal priority (Windows).
+    pub low_priority: bool,
+    /// Move the source archive to the recycle bin after a successful extraction.
+    pub delete_after_extract: bool,
 }
 
 impl Default for ArchiveSettings {
@@ -141,6 +155,11 @@ impl Default for ArchiveSettings {
             compression_level: 5,
             threads: None,
             integration_enabled: false,
+            open_after_extract: false,
+            keep_window_open: false,
+            minimize_to_tray: false,
+            low_priority: false,
+            delete_after_extract: false,
         }
     }
 }
@@ -219,6 +238,8 @@ pub struct ArchiveLaunchRequest {
     pub paths: Vec<String>,
     pub task_ids: Vec<String>,
     pub prompt_destination: bool,
+    /// True when the backend opened a progress window for this launch.
+    pub windowed: bool,
 }
 
 /// The queue's in-memory task record. Never serialized; `to_view` produces the
@@ -234,6 +255,8 @@ pub struct TaskRuntime {
     pub output: Option<String>,
     pub format: Option<String>,
     pub progress: f32,
+    pub current_progress: f32,
+    pub current_file: Option<String>,
     pub depth: u32,
     pub needs_password: bool,
     pub error_code: Option<ArchiveErrorCode>,
@@ -260,6 +283,8 @@ impl TaskRuntime {
             output: self.output.clone(),
             format: self.format.clone(),
             progress: self.progress,
+            current_progress: self.current_progress,
+            current_file: self.current_file.clone(),
             depth: self.depth,
             needs_password: self.needs_password,
             error_code: self.error_code,

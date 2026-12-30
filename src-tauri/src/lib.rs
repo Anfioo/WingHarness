@@ -3,6 +3,7 @@
 // the shared `commands/mod.rs` list.
 #[path = "commands/agent_sync/mod.rs"]
 mod agent_sync;
+mod archive_window;
 pub mod argus;
 pub mod autostart;
 pub mod browser;
@@ -141,6 +142,9 @@ pub fn run() {
             let config_dir = app.path().app_config_dir().ok();
             if let Some(dir) = config_dir {
                 config::init(dir);
+                // The archive settings are read while routing the startup argv, so
+                // the directory has to be published before the main window check.
+                let _ = archive_core::paths::CONFIG_DIR.set(config::dir().join("archive"));
                 // The backup engine resolves its own directory first: a
                 // pending restore marker means this boot hands the data
                 // directory to the restore window and skips every module, so
@@ -158,6 +162,11 @@ pub fn run() {
                     }
                     commands::backup::open_restore_window(app.handle())?;
                     return Ok(());
+                }
+                // A double-clicked archive opens its own progress window and
+                // leaves `main` in the tray, like a `.md` document does.
+                if archive_core::launch::opens_progress_window(&startup_args) {
+                    plugins::system_tray::mark_main_window_start_hidden();
                 }
                 // `main` is declared with `create: false`: it is built here,
                 // in normal mode only, once the restore marker is ruled out.
@@ -268,8 +277,8 @@ pub fn run() {
                 // The archive page keeps `settings.json` under `<data dir>/archive`,
                 // for the same reason. The state owns the task queue and the
                 // settings snapshot; the integration switch is restored below.
-                let _ = archive_core::paths::CONFIG_DIR.set(config::dir().join("archive"));
                 app.manage(archive_core::ArchiveState::new(app.handle().clone()));
+                archive_core::launch::set_progress_window_opener(archive_window::open);
                 // A cold start through a shell verb carries the paths in argv.
                 // The plugin's own args[0] is the executable, so it is dropped.
                 archive_core::launch::accept_args(app.handle().clone(), startup_args.clone());
@@ -423,6 +432,9 @@ pub fn run() {
         .plugin(
             tauri_plugin_window_state::Builder::new()
                 .with_denylist(&["tray-menu", "preview", "browser-credentials"])
+                // Progress windows are one per task; their labels change every
+                // time, so tracking them would only grow the saved state file.
+                .with_filter(|label| !label.starts_with(archive_window::WINDOW_LABEL_PREFIX))
                 .build(),
         )
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
@@ -435,9 +447,10 @@ pub fn run() {
             // plugin forwards argv with the executable at index 0.
             let forwarded: Vec<String> = args.into_iter().skip(1).collect();
             let md_paths = commands::file_association::md_paths_from_args(&forwarded);
-            // Opening a Markdown document should only raise its own window, not
-            // pull the main window in front of it.
-            if md_paths.is_empty() {
+            // Opening a Markdown document or double-clicking an archive should
+            // only raise its own window, not pull the main window in front of it.
+            let archive_open = archive_core::launch::opens_progress_window(&forwarded);
+            if md_paths.is_empty() && !archive_open {
                 // A destroyed window is rebuilt here too: a second launch must
                 // bring the app up even when the tray no longer has a window to
                 // show.

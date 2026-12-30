@@ -41,6 +41,10 @@ export type ArchiveTaskView = {
   format: string | null;
   /** 0..=100. */
   progress: number;
+  /** 0..=100 progress inside the current extraction layer. */
+  currentProgress: number;
+  /** The file the child is writing right now, when known. */
+  currentFile: string | null;
   /** The nested layer reached. */
   depth: number;
   needsPassword: boolean;
@@ -75,6 +79,16 @@ export type ArchiveSettings = {
   /** `null` means one thread per CPU core. */
   threads: number | null;
   integrationEnabled: boolean;
+  /** Open the destination folder once the task succeeds. */
+  openAfterExtract: boolean;
+  /** Keep the progress window open after the task finishes. */
+  keepWindowOpen: boolean;
+  /** Hide the progress window to the tray instead of minimizing it. */
+  minimizeToTray: boolean;
+  /** Start the 7-Zip child at a below-normal priority (Windows). */
+  lowPriority: boolean;
+  /** Recycle the source archive after a successful extraction. */
+  deleteAfterExtract: boolean;
 };
 
 export type ArchiveToolStatus = {
@@ -117,6 +131,8 @@ export type ArchiveLaunchRequest = {
   paths: string[];
   taskIds: string[];
   promptDestination: boolean;
+  /** True when the backend opened a progress window for this launch. */
+  windowed: boolean;
 };
 
 /** Shape of a rejected `archive_*` command. */

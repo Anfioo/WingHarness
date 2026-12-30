@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import "@xterm/xterm/css/xterm.css";
 import { Terminal, type ITheme } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
+import { ImageAddon } from "@xterm/addon-image";
 import { terminalFontStack } from "@/lib/fonts/stack";
 import { terminalThemeFromTokens } from "@/lib/terminal/theme";
 import { cn } from "@/lib/utils";
@@ -139,6 +140,9 @@ export function XtermHost({
     if (!container) return;
 
     const term = new Terminal({
+      // The image addon answers the terminal capability probes programs like
+      // yazi send through the internal parser APIs.
+      allowProposedApi: true,
       fontFamily: terminalFontStack(fontFamily, fallbackFontFamily),
       fontSize,
       lineHeight: Math.max(1, lineHeight),
@@ -153,6 +157,9 @@ export function XtermHost({
     });
     const fit = new FitAddon();
     term.loadAddon(fit);
+    // Inline images (Sixel, iTerm2 and Kitty graphics), as yazi, chafa or
+    // imgcat print them.
+    term.loadAddon(new ImageAddon({ sixelSupport: true, iipSupport: true, kittySupport: true }));
     term.open(container);
     fit.fit();
     termRef.current = term;

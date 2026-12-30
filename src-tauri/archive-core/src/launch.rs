@@ -38,6 +38,17 @@ const FLAG_ENQUEUE_EXTRACT: &str = "--archive-enqueue-extract";
 /// and the single-instance callback may call it from different threads.
 static STATE: OnceLock<State> = OnceLock::new();
 
+/// Opens the standalone progress window for one task. The root crate registers
+/// the builder because the engine crate has no webview feature.
+pub type ProgressWindowOpener = fn(&AppHandle, &str, bool);
+
+static PROGRESS_WINDOW_OPENER: OnceLock<ProgressWindowOpener> = OnceLock::new();
+
+/// Register the callback that opens a task's progress window.
+pub fn set_progress_window_opener(opener: ProgressWindowOpener) {
+    let _ = PROGRESS_WINDOW_OPENER.set(opener);
+}
+
 #[derive(Default)]
 struct State {
     inner: Mutex<Inner>,
@@ -147,6 +158,19 @@ pub fn parse_args(args: &[String]) -> Vec<ArchiveLaunchRequest> {
     requests
 }
 
+/// Whether this argv asks to open an archive in a progress window. A plain
+/// archive path only opens one when the double-click mode starts an
+/// extraction; `enqueue` keeps the queue-only flow.
+pub fn opens_progress_window(args: &[String]) -> bool {
+    let settings = store::load().unwrap_or_else(|_| store::defaults());
+    if matches!(settings.double_click_mode, ArchiveDoubleClickMode::Enqueue) {
+        return false;
+    }
+    parse_args(args)
+        .iter()
+        .any(|request| request.action == ArchiveLaunchAction::Open)
+}
+
 /// The requests the page has not confirmed yet. Staged requests still inside
 /// the debounce window stay parked, so draining cannot steal them before they
 /// are routed.
@@ -235,6 +259,7 @@ fn build_request(action: ArchiveLaunchAction, paths: Vec<String>) -> ArchiveLaun
         paths,
         task_ids: Vec::new(),
         prompt_destination: false,
+        windowed: false,
     }
 }
 
@@ -399,10 +424,13 @@ fn plan_route(
 
 fn route_request(app: &AppHandle, state: &State, mut request: ArchiveLaunchRequest) {
     let settings = settings_snapshot(app);
+    let opens_window = request.action == ArchiveLaunchAction::Open
+        && !matches!(settings.double_click_mode, ArchiveDoubleClickMode::Enqueue);
     match execute(app, &settings, &request) {
         Ok((task_ids, prompt_destination)) => {
             request.task_ids = task_ids;
             request.prompt_destination = prompt_destination;
+            request.windowed = opens_window && !request.task_ids.is_empty();
         }
         Err(error) => {
             log::warn!(
@@ -412,6 +440,7 @@ fn route_request(app: &AppHandle, state: &State, mut request: ArchiveLaunchReque
             );
             request.task_ids.clear();
             request.prompt_destination = false;
+            request.windowed = false;
         }
     }
 
@@ -423,6 +452,14 @@ fn route_request(app: &AppHandle, state: &State, mut request: ArchiveLaunchReque
             .find(|entry| entry.request.request_id == request.request_id)
         {
             entry.request = request.clone();
+        }
+    }
+
+    if request.windowed {
+        if let Some(opener) = PROGRESS_WINDOW_OPENER.get() {
+            for task_id in &request.task_ids {
+                opener(app, task_id, request.prompt_destination);
+            }
         }
     }
 
@@ -564,6 +601,7 @@ mod tests {
             assert_eq!(requests[0].paths, vec![path.clone()]);
             assert!(requests[0].task_ids.is_empty());
             assert!(!requests[0].prompt_destination);
+            assert!(!requests[0].windowed);
         }
     }
 

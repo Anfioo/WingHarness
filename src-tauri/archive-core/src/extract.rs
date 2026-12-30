@@ -35,6 +35,7 @@ pub struct ArchiveExtractOptions {
     pub flatten: bool,
     pub in_place: bool,
     pub collision: ArchiveCollision,
+    pub low_priority: bool,
 }
 
 /// Run one extraction task, reporting progress and logs through `sink`.
@@ -96,6 +97,7 @@ pub fn run(
         task,
         layer,
         options.collision,
+        options.low_priority,
         &sink,
     )?;
 
@@ -170,7 +172,16 @@ pub fn run(
                         parent.display()
                     ),
                 );
-                extract_layer(exe, &archive, &parent, task, layer, nested_collision, &sink)?;
+                extract_layer(
+                    exe,
+                    &archive,
+                    &parent,
+                    task,
+                    layer,
+                    nested_collision,
+                    options.low_priority,
+                    &sink,
+                )?;
                 processed.insert(canonical(&archive));
 
                 match trash::move_to_trash(&archive) {
@@ -228,6 +239,7 @@ fn extract_layer(
     task: &mut TaskRuntime,
     layer: u32,
     collision: ArchiveCollision,
+    low_priority: bool,
     sink: &TaskSink<'_>,
 ) -> ArchiveResult<()> {
     let (base, span) = layer_band(layer);
@@ -239,6 +251,7 @@ fn extract_layer(
         "-bso1".to_string(),
         "-bse1".to_string(),
         "-bsp2".to_string(),
+        "-bb1".to_string(),
     ];
     if let Some(password) = task.password.as_deref().filter(|value| !value.is_empty()) {
         args.push(format!("-p{password}"));
@@ -256,21 +269,41 @@ fn extract_layer(
     // Clone the flag so the progress closure can borrow the task mutably while
     // the child still reads the same cancellation bit.
     let cancel = std::sync::Arc::clone(&task.cancel);
-    let mut on_progress = |percent: f32, _line: &str| {
-        let clamped = percent.clamp(0.0, 100.0);
-        task.progress = base + clamped / 100.0 * span;
-        task.depth = layer;
-        (sink.task)(&task.to_view());
+    task.current_progress = 0.0;
+    task.current_file = None;
+    let mut on_update = |update: proc::ProcUpdate<'_>| match update {
+        proc::ProcUpdate::Progress(percent) => {
+            let clamped = percent.clamp(0.0, 100.0);
+            task.current_progress = clamped;
+            task.progress = base + clamped / 100.0 * span;
+            task.depth = layer;
+            (sink.task)(&task.to_view());
+        }
+        proc::ProcUpdate::Stdout(line) => {
+            // `-bb1` lists each processed entry as `- <path>` on stdout;
+            // directories end with a separator and are skipped.
+            let line = line.trim();
+            let Some(name) = line.strip_prefix("- ") else {
+                return;
+            };
+            let name = name.trim_end();
+            if name.is_empty() || name.ends_with('\\') || name.ends_with('/') {
+                return;
+            }
+            task.current_file = Some(name.to_string());
+            task.depth = layer;
+            (sink.task)(&task.to_view());
+        }
+        proc::ProcUpdate::Stderr(_) => {}
     };
-    let mut on_line = |_line: &str| {};
 
     let outcome = proc::run(
         exe,
         &args,
         None,
         cancel.as_ref(),
-        &mut on_progress,
-        &mut on_line,
+        low_priority,
+        &mut on_update,
     )?;
     if cancel.load(Ordering::SeqCst) {
         return Err(cancelled_error());

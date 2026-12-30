@@ -157,5 +157,27 @@
     "integrationOn": "檔案總管整合已開啟。",
     "integrationOff": "檔案總管整合已關閉。",
     "associated": "封存格式現已與 WingHarness 關聯。"
+  },
+  "progress": {
+    "extractTitle": "解壓縮",
+    "compressTitle": "壓縮",
+    "pending": "等待開始",
+    "running": "正在解壓縮…",
+    "succeeded": "解壓縮完成",
+    "cancelled": "已取消解壓縮操作。",
+    "failed": "解壓縮失敗",
+    "total": "總進度",
+    "current": "目前進度",
+    "close": "關閉",
+    "start": "開始",
+    "taskNotFound": "此工作已不存在。",
+    "openArchiveLocation": "開啟壓縮檔所在位置",
+    "openDestination": "開啟解壓縮後檔案所在位置",
+    "openAfterExtract": "解壓縮後開啟檔案所在位置",
+    "keepWindowOpen": "解壓縮後不要關閉此視窗",
+    "misc": "雜項設定",
+    "minimizeToTray": "最小化至系統匣",
+    "lowPriority": "低優先順序",
+    "deleteAfterExtract": "解壓縮後刪除壓縮檔"
   }
 }

@@ -24,7 +24,8 @@
     "backup",
     "preview",
     "terminal-profile",
-    "md-file-*"
+    "md-file-*",
+    "archive-progress-*"
   ],
   "permissions": [
     "core:default",

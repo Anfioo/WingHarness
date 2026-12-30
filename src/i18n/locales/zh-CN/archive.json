@@ -157,5 +157,27 @@
     "integrationOn": "资源管理器集成已开启。",
     "integrationOff": "资源管理器集成已关闭。",
     "associated": "已将归档格式关联到 WingHarness。"
+  },
+  "progress": {
+    "extractTitle": "解压",
+    "compressTitle": "压缩",
+    "pending": "等待开始",
+    "running": "正在解压…",
+    "succeeded": "解压完成",
+    "cancelled": "已取消解压操作。",
+    "failed": "解压失败",
+    "total": "总进度",
+    "current": "当前进度",
+    "close": "关闭",
+    "start": "开始",
+    "taskNotFound": "该任务已不存在。",
+    "openArchiveLocation": "打开压缩文件所在位置",
+    "openDestination": "打开解压后文件所在位置",
+    "openAfterExtract": "解压后打开文件所在位置",
+    "keepWindowOpen": "解压后不要关闭此窗口",
+    "misc": "杂项设置",
+    "minimizeToTray": "最小化至系统托盘",
+    "lowPriority": "低优先级",
+    "deleteAfterExtract": "解压后删除压缩文件"
   }
 }

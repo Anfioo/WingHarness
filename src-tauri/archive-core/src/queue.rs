@@ -168,6 +168,10 @@ struct TaskMeta {
     /// Whether the destination existed before this attempt created it. Read
     /// again at the start of every attempt, never at enqueue time.
     destination_existed: bool,
+    /// Start the 7-Zip children at a below-normal priority.
+    low_priority: bool,
+    /// Recycle the top-level source archive after a successful extraction.
+    delete_source: bool,
     compress: Option<ArchiveCompressRequest>,
 }
 
@@ -336,6 +340,8 @@ impl ArchiveQueue {
                 retry: false,
                 queued: false,
                 destination_existed: false,
+                low_priority: settings.low_priority,
+                delete_source: settings.delete_after_extract,
                 compress: None,
             };
             planned.push((task, meta));
@@ -386,6 +392,7 @@ impl ArchiveQueue {
             .map(|parent| parent.to_string_lossy().into_owned())
             .unwrap_or_default();
         let output_string = output.to_string_lossy().into_owned();
+        let settings = store::load().unwrap_or_else(|_| store::defaults());
 
         let task = new_task(
             ArchiveTaskKind::Compress,
@@ -405,6 +412,8 @@ impl ArchiveQueue {
             retry: false,
             queued: false,
             destination_existed: false,
+            low_priority: settings.low_priority,
+            delete_source: false,
             compress: Some(request),
         };
         let view = task.to_view();
@@ -476,6 +485,8 @@ impl ArchiveQueue {
             task.password = Some(password.clone());
             task.status = ArchiveTaskStatus::Pending;
             task.progress = 0.0;
+            task.current_progress = 0.0;
+            task.current_file = None;
             task.depth = 0;
             task.error_code = None;
             task.error_message = None;
@@ -737,6 +748,8 @@ impl QueueInner {
             };
             let task = &mut table.tasks[index];
             task.progress = view.progress;
+            task.current_progress = view.current_progress;
+            task.current_file = view.current_file.clone();
             task.depth = view.depth;
             task.to_view()
         };
@@ -777,6 +790,7 @@ impl QueueInner {
                     flatten: meta.flatten,
                     in_place: meta.in_place,
                     collision: collision_for(meta),
+                    low_priority: meta.low_priority,
                 };
                 let task_view = Arc::clone(self);
                 let task_sink = move |view: &ArchiveTaskView| task_view.update_from_view(view);
@@ -804,19 +818,34 @@ impl QueueInner {
 
                 let cancel = Arc::clone(&task.cancel);
                 let sink = Arc::clone(self);
-                let mut on_progress = |percent: f32, _line: &str| {
-                    task.progress = percent.clamp(0.0, 100.0);
-                    sink.update_from_view(&task.to_view());
+                let mut on_update = |update: proc::ProcUpdate<'_>| match update {
+                    proc::ProcUpdate::Progress(percent) => {
+                        let clamped = percent.clamp(0.0, 100.0);
+                        task.progress = clamped;
+                        task.current_progress = clamped;
+                        sink.update_from_view(&task.to_view());
+                    }
+                    proc::ProcUpdate::Stdout(line) => {
+                        let line = line.trim();
+                        if line.is_empty()
+                            || line.starts_with("ERROR")
+                            || line.starts_with("WARNING")
+                        {
+                            return;
+                        }
+                        task.current_file = Some(line.to_string());
+                        sink.update_from_view(&task.to_view());
+                    }
+                    proc::ProcUpdate::Stderr(_) => {}
                 };
-                let mut on_line = |_line: &str| {};
 
                 let outcome = proc::run(
                     &exe,
                     &args,
                     Some(&cwd),
                     cancel.as_ref(),
-                    &mut on_progress,
-                    &mut on_line,
+                    meta.low_priority,
+                    &mut on_update,
                 )?;
                 if cancel.load(Ordering::SeqCst) {
                     return Err(cancelled_error());
@@ -838,6 +867,7 @@ impl QueueInner {
     ) {
         let mut rollback: Option<PathBuf> = None;
         let mut delete_output: Option<PathBuf> = None;
+        let mut recycle_source: Option<PathBuf> = None;
         let (view, level, message) = {
             let mut table = lock(&self.tasks);
             let Some(index) = table.index.get(task_id).copied() else {
@@ -845,13 +875,20 @@ impl QueueInner {
             };
             let record = &mut table.tasks[index];
             record.progress = task.progress;
+            record.current_progress = task.current_progress;
+            record.current_file = task.current_file.clone();
             record.depth = task.depth;
 
             match result {
                 Ok(()) if !record.cancel.load(Ordering::SeqCst) => {
                     record.status = ArchiveTaskStatus::Succeeded;
                     record.progress = 100.0;
+                    record.current_progress = 100.0;
+                    record.current_file = None;
                     record.finished_at_ms = Some(now_ms());
+                    if record.kind == ArchiveTaskKind::Extract && meta.delete_source {
+                        recycle_source = record.inputs.first().map(PathBuf::from);
+                    }
                     record.password = None;
                     record.needs_password = false;
                     record.error_code = None;
@@ -956,6 +993,23 @@ impl QueueInner {
                 ),
             }
         }
+        if let Some(source) = recycle_source {
+            match trash::move_to_trash(&source) {
+                Ok(()) => self.append_log(
+                    task_id,
+                    ArchiveLogLevel::Info,
+                    format!(
+                        "Moved the source archive to the recycle bin: {}.",
+                        source.display()
+                    ),
+                ),
+                Err(error) => self.append_log(
+                    task_id,
+                    ArchiveLogLevel::Error,
+                    format!("The source archive could not be removed: {error}"),
+                ),
+            }
+        }
     }
 }
 
@@ -987,6 +1041,8 @@ fn run_worker(inner: Arc<QueueInner>, task_id: String) {
             task.started_at_ms = Some(now_ms());
             task.finished_at_ms = None;
             task.progress = 0.0;
+            task.current_progress = 0.0;
+            task.current_file = None;
             task.depth = 0;
             task.needs_password = false;
             task.error_code = None;
@@ -1089,6 +1145,8 @@ fn new_task(
         output,
         format,
         progress: 0.0,
+        current_progress: 0.0,
+        current_file: None,
         depth: 0,
         needs_password: false,
         error_code: None,
@@ -1673,6 +1731,8 @@ mod tests {
             retry: false,
             queued: false,
             destination_existed: false,
+            low_priority: false,
+            delete_source: false,
             compress: None,
         };
         assert_eq!(collision_for(&meta), ArchiveCollision::Overwrite);
@@ -1704,6 +1764,8 @@ mod tests {
             retry: false,
             queued: false,
             destination_existed: false,
+            low_priority: false,
+            delete_source: false,
             compress: None,
         };
         assert!(rollback_allowed(ArchiveTaskKind::Extract, &meta, 1, false));

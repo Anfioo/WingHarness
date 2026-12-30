@@ -157,5 +157,27 @@
     "integrationOn": "Explorer integration is on.",
     "integrationOff": "Explorer integration is off.",
     "associated": "Archive formats are now associated with WingHarness."
+  },
+  "progress": {
+    "extractTitle": "Extracting",
+    "compressTitle": "Compressing",
+    "pending": "Waiting to start",
+    "running": "Extracting…",
+    "succeeded": "Extraction complete",
+    "cancelled": "Extraction was cancelled.",
+    "failed": "Extraction failed",
+    "total": "Total progress",
+    "current": "Current progress",
+    "close": "Close",
+    "start": "Start",
+    "taskNotFound": "This task is no longer available.",
+    "openArchiveLocation": "Open archive location",
+    "openDestination": "Open destination folder",
+    "openAfterExtract": "Open destination after extraction",
+    "keepWindowOpen": "Keep this window open after extraction",
+    "misc": "Miscellaneous settings",
+    "minimizeToTray": "Minimize to system tray",
+    "lowPriority": "Low priority",
+    "deleteAfterExtract": "Delete archive after extraction"
   }
 }

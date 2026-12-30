@@ -157,5 +157,27 @@
     "integrationOn": "تكامل مستكشف الملفات مفعّل.",
     "integrationOff": "تكامل مستكشف الملفات متوقف.",
     "associated": "أصبحت صيغ الأرشيف مرتبطة بـ WingHarness."
+  },
+  "progress": {
+    "extractTitle": "استخراج",
+    "compressTitle": "ضغط",
+    "pending": "في انتظار البدء",
+    "running": "جارٍ الاستخراج…",
+    "succeeded": "اكتمل الاستخراج",
+    "cancelled": "تم إلغاء الاستخراج.",
+    "failed": "فشل الاستخراج",
+    "total": "التقدم الإجمالي",
+    "current": "التقدم الحالي",
+    "close": "إغلاق",
+    "start": "بدء",
+    "taskNotFound": "لم تعد هذه المهمة متاحة.",
+    "openArchiveLocation": "فتح موقع الأرشيف",
+    "openDestination": "فتح مجلد الوجهة",
+    "openAfterExtract": "فتح الوجهة بعد الاستخراج",
+    "keepWindowOpen": "إبقاء هذه النافذة مفتوحة بعد الاستخراج",
+    "misc": "إعدادات متنوعة",
+    "minimizeToTray": "التصغير إلى شريط النظام",
+    "lowPriority": "أولوية منخفضة",
+    "deleteAfterExtract": "حذف الأرشيف بعد الاستخراج"
   }
 }

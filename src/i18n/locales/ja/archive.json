@@ -157,5 +157,27 @@
     "integrationOn": "エクスプローラー統合がオンになりました。",
     "integrationOff": "エクスプローラー統合がオフになりました。",
     "associated": "アーカイブ形式が WingHarness に関連付けられました。"
+  },
+  "progress": {
+    "extractTitle": "展開",
+    "compressTitle": "圧縮",
+    "pending": "開始待ち",
+    "running": "展開中…",
+    "succeeded": "展開完了",
+    "cancelled": "展開はキャンセルされました。",
+    "failed": "展開に失敗しました",
+    "total": "全体の進捗",
+    "current": "現在の進捗",
+    "close": "閉じる",
+    "start": "開始",
+    "taskNotFound": "このタスクは利用できません。",
+    "openArchiveLocation": "アーカイブの場所を開く",
+    "openDestination": "展開先を開く",
+    "openAfterExtract": "展開後に展開先を開く",
+    "keepWindowOpen": "展開後もこのウィンドウを閉じない",
+    "misc": "その他の設定",
+    "minimizeToTray": "システムトレイに最小化",
+    "lowPriority": "低優先度",
+    "deleteAfterExtract": "展開後にアーカイブを削除"
   }
 }

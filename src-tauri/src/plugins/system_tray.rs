@@ -102,8 +102,10 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
                             button_state: MouseButtonState::Up,
                             ..
                         } => {
-                            // Left click to show main window
+                            // Left click to show main window and any progress
+                            // windows minimized to the tray.
                             let app = tray.app_handle();
+                            crate::archive_window::show_hidden(app);
                             if let Err(error) = crate::show_or_create_main_window(app) {
                                 eprintln!("main_window_show_failed error={error}");
                             }
@@ -125,6 +127,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
                 })
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "show" => {
+                        crate::archive_window::show_hidden(app);
                         if let Err(error) = crate::show_or_create_main_window(app) {
                             eprintln!("main_window_show_failed error={error}");
                         }

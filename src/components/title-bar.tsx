@@ -22,6 +22,8 @@ interface TitleBarProps {
   closeOnEscape?: boolean;
   leftActions?: ReactNode;
   rightActions?: ReactNode;
+  /** Override the minimize button (for example, hide to the tray instead). */
+  onMinimize?: () => void;
   onDoubleClick?: () => void;
 }
 
@@ -35,6 +37,7 @@ export function TitleBar({
   closeOnEscape = true,
   leftActions,
   rightActions,
+  onMinimize,
   onDoubleClick,
 }: TitleBarProps) {
   const { t } = useAppTranslation();
@@ -48,6 +51,10 @@ export function TitleBar({
   }, [showPin]);
 
   const handleMinimize = async () => {
+    if (onMinimize) {
+      onMinimize();
+      return;
+    }
     const appWindow = getCurrentWebviewWindow();
     await appWindow.minimize();
   };

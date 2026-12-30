@@ -848,16 +848,15 @@ mod tests {
         let args = build_args(&request, &output, &[input.clone()]).expect("build args");
         let cwd = workdir(&[input]);
         let cancel = std::sync::atomic::AtomicBool::new(false);
-        let mut on_progress = |_: f32, _: &str| {};
-        let mut on_line = |_: &str| {};
+        let mut on_update = |_: crate::proc::ProcUpdate<'_>| {};
 
         let outcome = crate::proc::run(
             Path::new(&exe),
             &args,
             Some(&cwd),
             &cancel,
-            &mut on_progress,
-            &mut on_line,
+            false,
+            &mut on_update,
         )
         .expect("run 7-Zip");
 

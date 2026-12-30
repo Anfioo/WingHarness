@@ -157,5 +157,27 @@
     "integrationOn": "Integrazione con Explorer attiva.",
     "integrationOff": "Integrazione con Explorer disattivata.",
     "associated": "I formati di archivio sono ora associati a WingHarness."
+  },
+  "progress": {
+    "extractTitle": "Estrazione",
+    "compressTitle": "Compressione",
+    "pending": "In attesa di avvio",
+    "running": "Estrazione…",
+    "succeeded": "Estrazione completata",
+    "cancelled": "L'estrazione è stata annullata.",
+    "failed": "Estrazione non riuscita",
+    "total": "Avanzamento totale",
+    "current": "Avanzamento attuale",
+    "close": "Chiudi",
+    "start": "Avvia",
+    "taskNotFound": "Questa attività non è più disponibile.",
+    "openArchiveLocation": "Apri posizione dell'archivio",
+    "openDestination": "Apri cartella di destinazione",
+    "openAfterExtract": "Apri destinazione dopo l'estrazione",
+    "keepWindowOpen": "Mantieni questa finestra aperta dopo l'estrazione",
+    "misc": "Impostazioni varie",
+    "minimizeToTray": "Riduci a icona nella barra di sistema",
+    "lowPriority": "Priorità bassa",
+    "deleteAfterExtract": "Elimina archivio dopo l'estrazione"
   }
 }

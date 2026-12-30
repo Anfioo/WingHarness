@@ -3,6 +3,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { ClipboardPaste, Copy, Eraser, TextSelect, X } from "lucide-react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
+import { ImageAddon } from "@xterm/addon-image";
 import "@xterm/xterm/css/xterm.css";
 import {
   TERMINAL_SETTINGS_CHANGED_EVENT,
@@ -54,6 +55,9 @@ function newSession(appearance: TerminalAppearancePrefs): TerminalSession {
   container.style.width = "100%";
   container.style.height = "100%";
   const terminal = new Terminal({
+    // The image addon answers the terminal capability probes programs like
+    // yazi send through the internal parser APIs.
+    allowProposedApi: true,
     fontFamily: terminalFontStack(appearance.fontFamily, appearance.fallbackFontFamily),
     fontSize: TERMINAL_FONT_SIZE,
     lineHeight: Math.max(1, appearance.lineHeight),
@@ -66,6 +70,9 @@ function newSession(appearance: TerminalAppearancePrefs): TerminalSession {
   });
   const fit = new FitAddon();
   terminal.loadAddon(fit);
+  // Inline images (Sixel, iTerm2 and Kitty graphics), as yazi, chafa or
+  // imgcat print them.
+  terminal.loadAddon(new ImageAddon({ sixelSupport: true, iipSupport: true, kittySupport: true }));
   return {
     requestId: newRequestId(),
     terminal,

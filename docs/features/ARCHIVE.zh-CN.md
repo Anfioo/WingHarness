@@ -1,8 +1,8 @@
 # 归档
 
-**归档**（Archive）页在本机解压与压缩归档。它是主窗口里的一个页面——
-不单独开窗口——全新布局会把入口放在侧栏的 **工作台** 分组。它驱动本机的
-7-Zip 可执行文件；既不内置、也不下载或替换 7-Zip。
+**归档**（Archive）页在本机解压与压缩归档。它是主窗口里的一个页面，而双击
+归档时会另开一个独立进度窗口。全新布局会把入口放在侧栏的 **工作台** 分组。
+它驱动本机的 7-Zip 可执行文件；既不内置、也不下载或替换 7-Zip。
 
 引擎是 [`src-tauri/archive-core`](../../src-tauri/archive-core)（crate
 `archive-core`，库 `archive_core`）。nest-unzip（无许可证）与 Zinnia
@@ -15,10 +15,13 @@
 | 路由 | 渲染内容 |
 | --- | --- |
 | `/archive` | 页面：工具栏、拖放区、任务列表、控制台、压缩对话框 |
+| `/archive-progress` | 单个双击归档的独立进度窗口 |
 
 | 路径 | 职责 |
 | --- | --- |
 | `src/pages/archive/index.tsx` | 页面壳；组装工具栏、拖放区、任务列表与控制台，以及压缩对话框 |
+| `src/pages/archive/progress-window.tsx` | 独立进度窗口：两条进度条、时间估算、当前文件名、密码输入、快捷开关与杂项设置菜单 |
+| `src-tauri/src/archive_window.rs` | 在主线程为每个任务创建 `archive-progress-<taskId>` 窗口，并恢复隐藏到托盘的窗口 |
 | `src/windows/settings/archive-section.tsx` | 系统设置窗口中的归档分节；渲染同一份设置表单 |
 | `src/components/archive/` | `add-toolbar`、`drop-zone`、`task-list`、`task-card`、`console-panel`、`settings-panel`、`compress-dialog`、`integration-section` |
 | `src/hooks/use-archive-tasks.ts` | 模块级任务 store：快照、三个事件订阅、唤起补拉与任务动作 |
@@ -30,8 +33,9 @@
 | `src-tauri/resources/archive-icons/` | 每种归档格式一个 `.ico`，随安装包用于资源管理器的文件图标 |
 | `src-tauri/windows/installer-hooks.nsh` | `NSIS_HOOK_PREUNINSTALL`：删除集成写入的全部 HKCU 键 |
 
-没有 `standalonePaths` 条目，也没有窗口记录：一切都发生在主窗口，侧栏分组是
-既有的 `workspace`。
+`/archive` 是主窗口页面，没有窗口记录。`/archive-progress` 是独立路由，也没有
+`tauri.conf.json` 记录：根 crate 按需创建标签为 `archive-progress-<taskId>` 的
+窗口，能力表通过 `archive-progress-*` 放行。侧栏分组是既有的 `workspace`。
 
 ## 页面结构
 
@@ -66,6 +70,33 @@
 - **压缩对话框**——源列表及其自带的添加文件/添加文件夹、格式、级别、线程、
   可选密码与确认、输出路径。对话框本地校验（复合后缀、输出后缀、流格式输入
   数量、密码支持），引擎再校验一次。
+
+## 进度窗口
+
+双击归档会为每个任务打开一个独立的无边框窗口；主窗口留在托盘。窗口读取
+`?task=<id>&prompt=<0|1>`，并只订阅自己任务的 `archive:task`。
+
+- **进度条**——上条是任务总进度（`progress`，按嵌套层级加权）；下条是当前层
+  的进度（`currentProgress`，每层 0–100）。两条都显示百分比与
+  `已用时 / 预计总时长`；剩余时间按已用时与总进度估算。
+- **当前文件**——7-Zip `-bb1` 写到 stdout 的文件名进入 `currentFile`；进度条
+  下方的一行显示它，未知时回退到任务标签。
+- **状态区**——等待、进行中、已完成、已取消或失败；失败时显示翻译后的错误码。
+  加密归档显示密码输入与**解锁**。
+- **左下控件**——打开压缩文件所在位置（在资源管理器中定位源文件）、打开目标
+  目录、切换**解压后打开文件所在位置**与**解压后不要关闭此窗口**，以及杂项设置
+  菜单：**最小化至系统托盘**、**低优先级**、**解压后删除压缩文件**。每个开关都
+  立即写入 `archive/settings.json` 的对应字段。
+- **关闭**——任务处于等待或运行中时关闭窗口会取消任务并关闭。成功后若
+  `openAfterExtract` 开启则打开目标目录，若未开启 `keepWindowOpen` 则 600 ms
+  后自动销毁窗口；失败或取消的任务保持窗口打开。
+- **最小化至托盘**——`minimizeToTray` 开启时，最小化按钮隐藏窗口而不是最小化；
+  左键点击托盘图标（或托盘的显示项）会把隐藏的进度窗口与主窗口一起恢复。
+- **`extract-to` 提示**——窗口自己弹出目标目录选择器，把结果写回
+  `extractToDirectory`、设置任务目标并启动任务；取消选择器时待执行任务上会
+  保留一个**开始**按钮。
+- **`enqueue` 模式**——`doubleClickMode = enqueue` 时的 `Open` 唤起不开进度
+  窗口，仍像以前一样显示主窗口的归档页。
 
 ## 任务队列
 
@@ -102,6 +133,10 @@ pending ──开始──> running ──> succeeded
   - `in-place`——归档自身所在文件夹。除非请求要求覆盖，同名文件用 `-aou`
     改名。
   - `custom`——单个归档的一个明确绝对目录。同名文件改名，不覆盖。
+- **源文件删除**——`deleteAfterExtract` 会在解压成功后把顶层源归档移入回收站
+  （嵌套归档本来就会回收）；失败只记 `io` 日志，不改变任务结果。
+- **优先级**——`lowPriority` 让 7-Zip 子进程在 Windows 上以
+  `BELOW_NORMAL_PRIORITY_CLASS` 启动；其他平台忽略。设置值在任务入队时捕获。
 - **碰撞策略**
 
   | 目标 | 目标已存在？ | 策略 |
@@ -134,7 +169,8 @@ pending ──开始──> running ──> succeeded
 - 就地目标、已存在的 `custom` 目标、嵌套失败（深度 > 1）与密码失败都保留已写
   出的内容；任务报告错误，半成品留在原处。
 - 取消的压缩会把未完成的输出归档移入回收站。
-- 除此之外不删除任何内容：解压与压缩都不会在上述规则之外移除已有文件。
+- 除此之外不删除任何内容：解压与压缩都不会在上述规则之外移除已有文件，除了
+  `deleteAfterExtract` 开启且解压成功时源归档会被移入回收站。
 
 ## 压缩
 
@@ -255,15 +291,22 @@ EnqueueExtract 14。
 
 - `extract-sibling`——解压到同级文件夹；
 - `extract-to`——解压到 `extractToDirectory`（首次为同级文件夹），任务留在
-  队列并请页面选择目录。选择器会预填；改了就写回 `extractToDirectory` 并启动
-  任务；取消则任务仍在队列；
+  队列直到选定目标目录；
 - `enqueue`——只把归档加入队列。
+
+前两种模式下，后端为每个任务打开一个进度窗口并让主窗口留在托盘：冷启动时
+（`opens_progress_window` 在创建 `main` 之前把它标记为隐藏）和转发的单实例
+唤起都是如此。已路由的请求带 `windowed: true`，因此归档页（若被缓存且仍挂载）
+只刷新快照，不再跳转或重复询问目录。`enqueue` 不开窗口，沿用旧的页面流程。
+
+`extract-to` 的目录选择器由进度窗口弹出：选择的目录写回 `extractToDirectory`
+并启动任务；取消选择器时任务保持待执行，窗口里显示**开始**按钮。
 
 资源管理器会为每个选中的文件启动一个进程。单实例回调丢弃 `argv[0]` 并转发其
 余参数；同一动词的调用在 400 ms 内合并，路径按大小写不敏感去重，单个请求上限
 100 个路径。`CompressZip`、`Compress7z` 与 `EnqueueCompress` 合并成一个压缩；
 `EnqueueExtract` 每个归档一个任务。`Open` 请求不跨调用合并，因此每次双击都保留
-自己的目录提示。
+自己的目录提示与进度窗口。
 
 `archive_launch_drain` 返回页面尚未 drain 的已路由请求；页面还会按
 `requestId` 对同一请求的事件与 drain 去重。仍处在防抖窗口内的请求不会被
@@ -300,7 +343,7 @@ drain，页面无法在它被路由之前取走。
 | --- | --- | --- |
 | `archive:task` | 后端 → 页面 | 完整的 `ArchiveTaskView` |
 | `archive:log` | 后端 → 页面 | `ArchiveLogLine`（`taskId`、`seq`、`level`、`message`、`atMs`） |
-| `archive:launch` | 后端 → 页面 | `ArchiveLaunchRequest`（`requestId`、`action`、`paths`、`taskIds`、`promptDestination`） |
+| `archive:launch` | 后端 → 页面 | `ArchiveLaunchRequest`（`requestId`、`action`、`paths`、`taskIds`、`promptDestination`、`windowed`） |
 
 ### 错误
 
@@ -339,7 +382,12 @@ drain，页面无法在它被路由之前取走。
   "concurrency": 2,
   "compressionLevel": 5,
   "threads": null,
-  "integrationEnabled": false
+  "integrationEnabled": false,
+  "openAfterExtract": false,
+  "keepWindowOpen": false,
+  "minimizeToTray": false,
+  "lowPriority": false,
+  "deleteAfterExtract": false
 }
 ```
 
@@ -347,6 +395,9 @@ drain，页面无法在它被路由之前取走。
 - `extractToDirectory` 是 `extract-to` 的默认目录；`null` 时首次从归档自身所在
   目录开始。提示里选择的目录会写回这里。
 - `integrationEnabled` 是期望状态，不是注册表的缓存读数。
+- `openAfterExtract` 与 `keepWindowOpen` 是进度窗口的两个快捷开关；
+  `minimizeToTray`、`lowPriority` 与 `deleteAfterExtract` 是杂项设置菜单项。
+  五项默认都是 `false`。
 - 新增字段一律 `#[serde(default)]`；来自更高 `version` 的文件只读，保存会被
   拒绝而不是降级。
 - 写入先暂存为 `settings.json.tmp`，`sync_all` 落盘后在进程级锁下重命名覆盖
@@ -364,6 +415,8 @@ drain，页面无法在它被路由之前取走。
 - **只有经典右键菜单。** 不支持 Windows 11 现代菜单（sparse MSIX、原生 shell
   DLL 与 Authenticode 签名不在范围内）。
 - **只用外部 7-Zip。** 不内置、不下载；不识别 `.001` 分卷；不支持 Bandizip。
+- **剩余时间是估算。** 7-Zip 只报告百分比，因此总时长按已用时与进度估算；
+  起步时为 0，只是近似值。
 - **不记忆密码。** 没有字典；加密归档每个任务只问一次密码。
 - **不浏览归档内容。** 读取归档内容是文件预览功能的职责，不是本页的。
 - **不跨重启恢复。** 应用退出时仍在运行的任务会消失；没有断点续解。

@@ -157,5 +157,27 @@
     "integrationOn": "탐색기 통합이 켜졌습니다.",
     "integrationOff": "탐색기 통합이 꺼졌습니다.",
     "associated": "보관 형식이 이제 WingHarness와 연결되었습니다."
+  },
+  "progress": {
+    "extractTitle": "압축 풀기",
+    "compressTitle": "압축하기",
+    "pending": "시작 대기 중",
+    "running": "압축 푸는 중…",
+    "succeeded": "압축 풀기 완료",
+    "cancelled": "압축 풀기가 취소되었습니다.",
+    "failed": "압축 풀기 실패",
+    "total": "전체 진행률",
+    "current": "현재 진행률",
+    "close": "닫기",
+    "start": "시작",
+    "taskNotFound": "이 작업은 더 이상 사용할 수 없습니다.",
+    "openArchiveLocation": "압축 파일 위치 열기",
+    "openDestination": "압축 해제 위치 열기",
+    "openAfterExtract": "압축 해제 후 대상 폴더 열기",
+    "keepWindowOpen": "압축 해제 후 이 창을 닫지 않음",
+    "misc": "기타 설정",
+    "minimizeToTray": "시스템 트레이로 최소화",
+    "lowPriority": "낮은 우선순위",
+    "deleteAfterExtract": "압축 해제 후 압축 파일 삭제"
   }
 }

@@ -1,9 +1,10 @@
 # Archive
 
 The **归档** (Archive) page extracts and compresses archives on this machine. It
-is one page in the main window — it opens no window of its own — and a fresh
-layout places it in the sidebar under **工作台** (Workbench). It drives the local
-7-Zip binary; it never bundles, downloads or replaces one.
+is one page in the main window, and a double-clicked archive opens its own
+standalone progress window. A fresh layout places the page in the sidebar under
+**工作台** (Workbench). It drives the local 7-Zip binary; it never bundles,
+downloads or replaces one.
 
 The engine is [`src-tauri/archive-core`](../../src-tauri/archive-core) (crate
 `archive-core`, library `archive_core`). nest-unzip (no licence) and Zinnia
@@ -17,10 +18,13 @@ Both are listed as reference-only in
 | Route | Renders |
 | --- | --- |
 | `/archive` | The page: toolbar, drop zone, task list, console and compression dialog |
+| `/archive-progress` | The standalone progress window of one double-clicked archive |
 
 | Path | Responsibility |
 | --- | --- |
 | `src/pages/archive/index.tsx` | Page shell; assembles the toolbar, the drop zone, the task list and console, and the compression dialog |
+| `src/pages/archive/progress-window.tsx` | The standalone progress window: two progress bars, time estimate, current file, password prompt, quick toggles and the miscellaneous settings menu |
+| `src-tauri/src/archive_window.rs` | Builds one `archive-progress-<taskId>` window per task on the main thread and restores windows hidden to the tray |
 | `src/windows/settings/archive-section.tsx` | The archive partition of the Settings window; renders the same settings form |
 | `src/components/archive/` | `add-toolbar`, `drop-zone`, `task-list`, `task-card`, `console-panel`, `settings-panel`, `compress-dialog`, `integration-section` |
 | `src/hooks/use-archive-tasks.ts` | Module-level task store: snapshot, the three event subscriptions, launch drain and the task actions |
@@ -32,8 +36,11 @@ Both are listed as reference-only in
 | `src-tauri/resources/archive-icons/` | One `.ico` per archive format, bundled into the installer for the Explorer file icons |
 | `src-tauri/windows/installer-hooks.nsh` | `NSIS_HOOK_PREUNINSTALL`: removes every HKCU key the integration writes |
 
-There is no `standalonePaths` entry and no window record: everything happens in
-the main window, and the sidebar group is the existing `workspace`.
+`/archive` is the main-window page and has no window record. `/archive-progress`
+is a standalone route with no `tauri.conf.json` record: the root crate builds
+its window on demand with the label `archive-progress-<taskId>`, which the
+capability grants through `archive-progress-*`. The sidebar group is the
+existing `workspace`.
 
 ## Page structure
 
@@ -79,6 +86,41 @@ the main window, and the sidebar group is the existing `workspace`.
   The dialog validates locally (compound suffix, output suffix, stream input
   count, password support) and the engine validates again.
 
+## Progress window
+
+A double-clicked archive opens one frameless standalone window per task; the
+main window stays in the tray. The window reads `?task=<id>&prompt=<0|1>` and
+subscribes to `archive:task` for its own task.
+
+- **Bars** — the top bar is the task's overall progress (`progress`, weighted
+  across nested layers); the bottom bar is the current layer's progress
+  (`currentProgress`, 0–100 per layer). Each shows its percentage and
+  `elapsed / estimated total`; the remaining time is estimated from elapsed
+  time and the overall progress.
+- **Current file** — 7-Zip's `-bb1` stdout file names land in `currentFile`;
+  the line below the bars shows it, falling back to the task label.
+- **Status area** — pending, running, succeeded, cancelled or failed; a failed
+  task shows the translated error code. An encrypted archive shows the password
+  field with **Unlock**.
+- **Left controls** — open the archive location (reveals the source file in
+  Explorer), open the destination folder, toggle **Open destination after
+  extraction** and **Keep this window open after extraction**, and the
+  miscellaneous menu: **Minimize to system tray**, **Low priority** and
+  **Delete archive after extraction**. Every toggle writes the matching field
+  in `archive/settings.json` immediately.
+- **Close** — closing while the task is pending or running cancels the task and
+  closes the window. On success the window opens the destination when
+  `openAfterExtract` is set and destroys itself after 600 ms unless
+  `keepWindowOpen` is set. A failed or cancelled task stays open.
+- **Minimize to tray** — with `minimizeToTray` on, the minimize button hides the
+  window instead of minimizing it; a left click on the tray icon (or the tray's
+  Show item) restores hidden progress windows together with the main window.
+- **`extract-to` prompt** — the window asks for the destination folder itself,
+  writes it back to `extractToDirectory`, sets the task destination and starts
+  the task; cancelling the picker leaves a **Start** button on the pending task.
+- **`enqueue` mode** — an `Open` launch with `doubleClickMode = enqueue` opens
+  no window and shows the main window on the archive page as before.
+
 ## Task queue
 
 ```
@@ -122,6 +164,12 @@ A task extracts its own archive first, then optionally expands nested archives.
     `-aou` unless the request asked to overwrite.
   - `custom` — one explicit absolute folder for a single archive. Existing
     files are renamed, not overwritten.
+- **Source deletion** — `deleteAfterExtract` moves the top-level source archive
+  to the recycle bin after a successful extraction (nested archives are already
+  recycled); a failure is logged as `io` and never changes the task result.
+- **Priority** — `lowPriority` starts every 7-Zip child with
+  `BELOW_NORMAL_PRIORITY_CLASS` on Windows; other platforms ignore it. The
+  setting is captured when the task is enqueued.
 - **Collision policy**
 
   | Target | Destination existed? | Policy |
@@ -163,7 +211,8 @@ Deleting only ever goes through the recycle bin (`trash`), never
 - A cancelled compression moves the unfinished output archive to the recycle
   bin.
 - Nothing else is deleted: extraction and compression remove no existing file
-  outside the rules above.
+  outside the rules above, except the source archive recycled on a successful
+  extraction when `deleteAfterExtract` is on.
 
 ## Compression
 
@@ -302,10 +351,20 @@ A plain image path (no flag) is a double click. It is routed by
 
 - `extract-sibling` — extract into a sibling folder;
 - `extract-to` — extract into `extractToDirectory` (or the sibling folder the
-  first time), keeping the task queued and asking the page for a folder. The
-  picker is prefilled; a changed folder is written back to `extractToDirectory`
-  and the task starts; cancelling leaves the task queued;
+  first time), keeping the task queued until the destination is chosen;
 - `enqueue` — only add the archive to the queue.
+
+For the first two modes the backend opens one progress window per task and
+leaves the main window in the tray, both on a cold start
+(`opens_progress_window` marks `main` hidden before it is built) and on a
+forwarded single-instance launch. The routed request carries `windowed: true`,
+so the archive page (when cached and still mounted) only refreshes its snapshot
+instead of navigating or asking for the destination again. `enqueue` opens no
+window and keeps the old page flow.
+
+The `extract-to` folder picker is shown by the progress window. The chosen
+folder is written back to `extractToDirectory` and the task starts; cancelling
+the picker leaves the task pending with a **Start** button in the window.
 
 Explorer starts one process per selected file. The single-instance callback
 drops `argv[0]` and forwards the rest; invocations of the same verb are merged
@@ -313,7 +372,7 @@ for 400 ms, paths are deduplicated case-insensitively, and a request is capped
 at 100 paths. `CompressZip`, `Compress7z` and `EnqueueCompress` merge into one
 compression; `EnqueueExtract` makes one task per archive. `Open` requests are
 not merged across invocations, so every double click keeps its own destination
-prompt.
+prompt and its own progress window.
 
 `archive_launch_drain` returns routed requests the page has not drained yet; the
 page also deduplicates an event and a drain of the same request by `requestId`.
@@ -351,7 +410,7 @@ in `src/invoke.rs`, `COMMANDS` in `build.rs`, `capabilities/default.json`, and
 | --- | --- | --- |
 | `archive:task` | backend → page | The whole `ArchiveTaskView` |
 | `archive:log` | backend → page | `ArchiveLogLine` (`taskId`, `seq`, `level`, `message`, `atMs`) |
-| `archive:launch` | backend → page | `ArchiveLaunchRequest` (`requestId`, `action`, `paths`, `taskIds`, `promptDestination`) |
+| `archive:launch` | backend → page | `ArchiveLaunchRequest` (`requestId`, `action`, `paths`, `taskIds`, `promptDestination`, `windowed`) |
 
 ### Errors
 
@@ -390,7 +449,12 @@ page translates by `code`.
   "concurrency": 2,
   "compressionLevel": 5,
   "threads": null,
-  "integrationEnabled": false
+  "integrationEnabled": false,
+  "openAfterExtract": false,
+  "keepWindowOpen": false,
+  "minimizeToTray": false,
+  "lowPriority": false,
+  "deleteAfterExtract": false
 }
 ```
 
@@ -399,6 +463,9 @@ page translates by `code`.
   archive's own folder the first time. A folder chosen in the prompt is written
   back here.
 - `integrationEnabled` is the desired state, not a cached read of the registry.
+- `openAfterExtract` and `keepWindowOpen` are the progress window's two quick
+  toggles; `minimizeToTray`, `lowPriority` and `deleteAfterExtract` are its
+  miscellaneous menu items. All five default to `false`.
 - New fields are `#[serde(default)]`; a file from a newer `version` is
   read-only and a save is refused rather than downgrading it.
 - The write is staged as `settings.json.tmp`, flushed with `sync_all`, then
@@ -421,6 +488,9 @@ page translates by `code`.
   native shell DLL and Authenticode signing are out of scope).
 - **External 7-Zip only.** Nothing is bundled or downloaded; `.001` split
   volumes are not recognised; Bandizip is not supported.
+- **Estimated remaining time.** 7-Zip reports only a percentage, so the total
+  time is estimated from elapsed time and progress; it starts at zero and is
+  approximate.
 - **No password memory.** There is no dictionary; an encrypted archive asks for
   its password once per task.
 - **No archive browsing.** Reading archive contents is the File Preview

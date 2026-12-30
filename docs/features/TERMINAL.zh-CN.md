@@ -40,6 +40,9 @@ tab closed / page unmounts ──▶ local_shell_kill { sessionId }
   把退出视为最终状态。
 - **终止**移除会话、杀死子进程并回收。关闭标签页与离开页面都走这条路径，
   因此没有 shell 会活过它的标签页。
+- **内联图片**由 `@xterm/addon-image` 绘制（Sixel、iTerm2 与 Kitty 图形），
+  由 `XtermHost` 与 Git 终端加载。该 addon 会应答 yazi 这类程序发出的终端
+  能力探测；终端因此启用 `allowProposedApi`，因为它驱动 xterm 的内部解析器。
 
 ## 页面
 
@@ -252,7 +255,7 @@ xterm 主题，接受 `hsl` 三元组、`oklch` 和 hex。`<html>` 类上的
    `terminal_*` 命令；配置编辑窗口的标签 `terminal-profile` 必须列入
    capability 的窗口列表。
 3. 前端需要 `src/components/terminal/xterm-host.tsx`（`@xterm/xterm` +
-   `@xterm/addon-fit`）、`src/lib/fonts/stack.ts`、
+   `@xterm/addon-fit` + `@xterm/addon-image`）、`src/lib/fonts/stack.ts`、
    `src/lib/terminal/{settings,schemes,profiles,theme,profile-window}.ts`、
    各页面以及 `windows/terminal-profile` 编辑窗口。
 4. 持久化状态属于 `config::dir()/terminal/terminal.json`；设置窗口与配置编辑

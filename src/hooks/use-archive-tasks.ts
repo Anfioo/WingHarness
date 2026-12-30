@@ -272,6 +272,13 @@ async function handleLaunch(request: ArchiveLaunchRequest): Promise<void> {
   if (processedRequests.has(request.requestId)) return;
   processedRequests.add(request.requestId);
 
+  // A windowed open belongs to its own progress window: the page only refreshes
+  // its snapshot and must not ask for the destination a second time.
+  if (request.action === "open" && request.windowed) {
+    await useArchiveTaskStore.getState().reload();
+    return;
+  }
+
   navigateApp("/archive");
   await useArchiveTaskStore.getState().reload();
 
