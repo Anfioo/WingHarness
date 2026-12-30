@@ -222,8 +222,9 @@ default font stack through `XtermHost`.
 
 ### Profiles
 
-- **Command line** is parsed in Rust with the Windows `CommandLineToArgvW`
-  rules: whitespace separates arguments, `"` toggles quoting, `2n` backslashes
+- **Command line** expands `%NAME%` placeholders on Windows, then parses the
+  result in Rust with the Windows `CommandLineToArgvW` rules: whitespace
+  separates arguments, `"` toggles quoting, `2n` backslashes
   before a quote produce `n` backslashes and toggle quoting, `2n + 1` backslashes
   produce `n` backslashes plus a literal `"`, and an unclosed quote runs to the
   end of the line. A line with no program (blank or `""`) fails with
@@ -234,7 +235,8 @@ default font stack through `XtermHost`.
   allowed image extension) is loaded through `terminal_icon_data`, which accepts
   `png`, `jpg`, `jpeg`, `gif`, `webp`, `bmp` and `ico`, rejects files over
   512 KiB, and returns a `data:` URL. Results are cached per path at module
-  level; loading failures and a missing icon render nothing.
+  level; a tab with no icon uses the Windows Terminal PowerShell icon
+  (`terminal_default_icon`), while an unreadable icon renders nothing.
 - **Colour schemes** come from seven built-in schemes (Campbell, One Half Dark,
   One Half Light, Solarized Dark, Solarized Light, Tango Dark, Tango Light).
   Lookup ignores case; an empty or unknown id follows the app theme, and a fixed
@@ -249,7 +251,11 @@ default font stack through `XtermHost`.
   `icon`, `tabTitle`, `tabColor`, `hidden`, `colorScheme` (built-in names map to
   their ids, anything else becomes empty) and `font.face` / `font.size` /
   `font.weight` (`normal` / `bold` or a number rounded to hundreds);
-  `fontWeightBold` is imported as `null`. The result is normalized, then the
+  `fontWeightBold` is imported as `null`. `ms-appx:///ProfileIcons/…` icon
+  URIs are resolved to real files under the installed Windows Terminal package,
+  and dynamic `Windows.Terminal.VisualStudio` profiles get the command line,
+  working directory and icon of the installed VS Developer shell. The result
+  is normalized, then the
   Settings page deduplicates by trimmed lowercase name and assigns fresh ids.
   Before appending, a dialog asks whether the imported profiles should follow
   the app theme, because imported schemes carry a fixed dark background that

@@ -191,8 +191,9 @@ Scoop 运行终端保留自己的固定字号，仅通过 `XtermHost` 获得默�
 
 ### 配置
 
-- **命令行**在 Rust 端按 Windows `CommandLineToArgvW` 规则解析：空白分隔
-  参数，`"` 切换引号，引号前 `2n` 个反斜杠产生 `n` 个反斜杠并切换引号，
+- **命令行**在 Windows 上先展开 `%NAME%` 占位符，再在 Rust 端按 Windows
+  `CommandLineToArgvW` 规则解析：空白分隔参数，`"` 切换引号，引号前 `2n`
+  个反斜杠产生 `n` 个反斜杠并切换引号，
   `2n + 1` 个反斜杠产生 `n` 个反斜杠加一个字面 `"`，未闭合引号延续到行尾。
   没有程序名的行（空白或 `""`）报 `command line is empty`；程序被直接启动，
   不经过 shell。
@@ -200,7 +201,8 @@ Scoop 运行终端保留自己的固定字号，仅通过 `XtermHost` 获得默�
 - **图标**：形似路径的图标（含 `/` 或 `\`，或以允许的图片扩展名结尾）通过
   `terminal_icon_data` 加载，接受 `png`、`jpg`、`jpeg`、`gif`、`webp`、`bmp`
   与 `ico`，拒绝超过 512 KiB 的文件，返回 `data:` URL。结果按路径在模块级
-  缓存；加载失败或没有图标时不渲染任何内容。
+  缓存；没有图标的标签页使用 Windows Terminal 的 PowerShell 图标
+  （`terminal_default_icon`），加载失败的图标不渲染。
 - **配色方案**来自七个内置方案（Campbell、One Half Dark、One Half Light、
   Solarized Dark、Solarized Light、Tango Dark、Tango Light）。查找忽略大小写；
   空或未知 id 跟随应用主题，固定方案不受明暗切换影响。配色选择器为每个选项
@@ -213,7 +215,10 @@ Scoop 运行终端保留自己的固定字号，仅通过 `XtermHost` 获得默�
   `startingDirectory`、`icon`、`tabTitle`、`tabColor`、`hidden`、
   `colorScheme`（内置名称映射到 id，其他为空）以及 `font.face` /
   `font.size` / `font.weight`（`normal` / `bold` 或按 100 取整的数字）；
-  `fontWeightBold` 导入为 `null`。结果先归一化，再由设置页按去空白、转小写
+  `fontWeightBold` 导入为 `null`。`ms-appx:///ProfileIcons/…` 图标 URI 解析为
+  已安装 Windows Terminal 包下的真实文件；动态 `Windows.Terminal.VisualStudio`
+  配置会获得本机 VS Developer shell 的命令行、工作目录与图标。结果先归一化，
+  再由设置页按去空白、转小写
   的名称去重并分配新 id。追加之前会弹出对话框，询问导入的配置是否适配应用
   主题——导入的方案带有固定的深色背景，无法跟随明暗切换：**跟随应用主题**
   会清空新配置的 `colorScheme`，**保留导入配色**保留映射得到的方案，取消则
