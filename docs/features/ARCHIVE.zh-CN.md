@@ -65,8 +65,8 @@
   隐藏已显示的最高序号之前的行；引擎的环不受影响，下一行仍会出现。
 - **设置**——位于系统设置窗口的归档分节，从工具栏的设置按钮或设置侧栏进入。
   包含 7-Zip 路径（留空即自动探测）、**重新探测**、双击模式、
-  `extract-to` 默认目录、嵌套解压、单层子目录提升、并发数、压缩级别、线程数，
-  以及资源管理器集成开关。集成切换失败会把开关回滚并显示错误。
+  `extract-to` 默认目录、嵌套解压、单层子目录提升、并发数、压缩级别、线程数、
+  五个进度窗口选项，以及资源管理器集成开关。集成切换失败会把开关回滚并显示错误。
 - **压缩对话框**——源列表及其自带的添加文件/添加文件夹、格式、级别、线程、
   可选密码与确认、输出路径。对话框本地校验（复合后缀、输出后缀、流格式输入
   数量、密码支持），引擎再校验一次。
@@ -384,7 +384,7 @@ drain，页面无法在它被路由之前取走。
   "threads": null,
   "integrationEnabled": false,
   "openAfterExtract": false,
-  "keepWindowOpen": false,
+  "keepWindowOpen": true,
   "minimizeToTray": false,
   "lowPriority": false,
   "deleteAfterExtract": false
@@ -397,7 +397,8 @@ drain，页面无法在它被路由之前取走。
 - `integrationEnabled` 是期望状态，不是注册表的缓存读数。
 - `openAfterExtract` 与 `keepWindowOpen` 是进度窗口的两个快捷开关；
   `minimizeToTray`、`lowPriority` 与 `deleteAfterExtract` 是杂项设置菜单项。
-  五项默认都是 `false`。
+  五项也都可以在归档设置页里修改。`keepWindowOpen` 默认为 `true`，其余四项
+  默认为 `false`。
 - 新增字段一律 `#[serde(default)]`；来自更高 `version` 的文件只读，保存会被
   拒绝而不是降级。
 - 写入先暂存为 `settings.json.tmp`，`sync_all` 落盘后在进程级锁下重命名覆盖

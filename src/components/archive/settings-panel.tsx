@@ -42,6 +42,11 @@ type SettingsDraft = {
   extractToDirectory: string;
   nestedExtraction: boolean;
   flattenSingleSubdir: boolean;
+  openAfterExtract: boolean;
+  keepWindowOpen: boolean;
+  minimizeToTray: boolean;
+  lowPriority: boolean;
+  deleteAfterExtract: boolean;
   /** Numeric fields stay strings so a half-typed value never reaches state. */
   concurrency: string;
   compressionLevel: string;
@@ -55,6 +60,11 @@ function draftFrom(settings: ArchiveSettings): SettingsDraft {
     extractToDirectory: settings.extractToDirectory ?? "",
     nestedExtraction: settings.nestedExtraction,
     flattenSingleSubdir: settings.flattenSingleSubdir,
+    openAfterExtract: settings.openAfterExtract,
+    keepWindowOpen: settings.keepWindowOpen,
+    minimizeToTray: settings.minimizeToTray,
+    lowPriority: settings.lowPriority,
+    deleteAfterExtract: settings.deleteAfterExtract,
     concurrency: String(settings.concurrency),
     compressionLevel: String(settings.compressionLevel),
     threads: settings.threads === null ? "" : String(settings.threads),
@@ -81,6 +91,11 @@ export function ArchiveSettingsPanel() {
   const directoryId = useId();
   const nestedId = useId();
   const flattenId = useId();
+  const openAfterExtractId = useId();
+  const keepWindowOpenId = useId();
+  const minimizeToTrayId = useId();
+  const lowPriorityId = useId();
+  const deleteAfterExtractId = useId();
   const concurrencyId = useId();
   const levelId = useId();
   const threadsId = useId();
@@ -109,6 +124,11 @@ export function ArchiveSettingsPanel() {
       current.extractToDirectory.trim() === "" ? null : current.extractToDirectory.trim(),
     nestedExtraction: current.nestedExtraction,
     flattenSingleSubdir: current.flattenSingleSubdir,
+    openAfterExtract: current.openAfterExtract,
+    keepWindowOpen: current.keepWindowOpen,
+    minimizeToTray: current.minimizeToTray,
+    lowPriority: current.lowPriority,
+    deleteAfterExtract: current.deleteAfterExtract,
     concurrency: clampField(
       current.concurrency,
       settings?.concurrency ?? 2,
@@ -326,6 +346,53 @@ export function ArchiveSettingsPanel() {
                 checked={draft.flattenSingleSubdir}
                 onCheckedChange={(checked) => update({ flattenSingleSubdir: checked })}
               />
+            </div>
+
+            <Separator />
+
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <Label htmlFor={openAfterExtractId}>{t("archive.progress.openAfterExtract")}</Label>
+                <Switch
+                  id={openAfterExtractId}
+                  checked={draft.openAfterExtract}
+                  onCheckedChange={(checked) => update({ openAfterExtract: checked })}
+                />
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <Label htmlFor={keepWindowOpenId}>{t("archive.progress.keepWindowOpen")}</Label>
+                <Switch
+                  id={keepWindowOpenId}
+                  checked={draft.keepWindowOpen}
+                  onCheckedChange={(checked) => update({ keepWindowOpen: checked })}
+                />
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <Label htmlFor={minimizeToTrayId}>{t("archive.progress.minimizeToTray")}</Label>
+                <Switch
+                  id={minimizeToTrayId}
+                  checked={draft.minimizeToTray}
+                  onCheckedChange={(checked) => update({ minimizeToTray: checked })}
+                />
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <Label htmlFor={lowPriorityId}>{t("archive.progress.lowPriority")}</Label>
+                <Switch
+                  id={lowPriorityId}
+                  checked={draft.lowPriority}
+                  onCheckedChange={(checked) => update({ lowPriority: checked })}
+                />
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <Label htmlFor={deleteAfterExtractId}>
+                  {t("archive.progress.deleteAfterExtract")}
+                </Label>
+                <Switch
+                  id={deleteAfterExtractId}
+                  checked={draft.deleteAfterExtract}
+                  onCheckedChange={(checked) => update({ deleteAfterExtract: checked })}
+                />
+              </div>
             </div>
 
             <Separator />

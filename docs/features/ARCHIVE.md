@@ -79,8 +79,9 @@ existing `workspace`.
   the toolbar's gear or from the Settings sidebar. It holds 7-Zip path (empty
   means auto-detect), **Detect again**, double-click mode, the default
   `extract-to` directory, nested extraction, single-subfolder flatten,
-  concurrency, compression level, threads, and the Explorer integration switch.
-  A failed integration toggle rolls the switch back and shows the error.
+  concurrency, compression level, threads, the five progress-window options,
+  and the Explorer integration switch. A failed integration toggle rolls the
+  switch back and shows the error.
 - **Compression dialog** — source list with its own Add files / Add folder,
   format, level, threads, optional password with confirmation, and output path.
   The dialog validates locally (compound suffix, output suffix, stream input
@@ -451,7 +452,7 @@ page translates by `code`.
   "threads": null,
   "integrationEnabled": false,
   "openAfterExtract": false,
-  "keepWindowOpen": false,
+  "keepWindowOpen": true,
   "minimizeToTray": false,
   "lowPriority": false,
   "deleteAfterExtract": false
@@ -465,7 +466,8 @@ page translates by `code`.
 - `integrationEnabled` is the desired state, not a cached read of the registry.
 - `openAfterExtract` and `keepWindowOpen` are the progress window's two quick
   toggles; `minimizeToTray`, `lowPriority` and `deleteAfterExtract` are its
-  miscellaneous menu items. All five default to `false`.
+  miscellaneous menu items. All five are also editable in the Archive settings
+  form. `keepWindowOpen` defaults to `true`; the other four default to `false`.
 - New fields are `#[serde(default)]`; a file from a newer `version` is
   read-only and a save is refused rather than downgrading it.
 - The write is staged as `settings.json.tmp`, flushed with `sync_all`, then

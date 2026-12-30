@@ -156,7 +156,7 @@ impl Default for ArchiveSettings {
             threads: None,
             integration_enabled: false,
             open_after_extract: false,
-            keep_window_open: false,
+            keep_window_open: true,
             minimize_to_tray: false,
             low_priority: false,
             delete_after_extract: false,
