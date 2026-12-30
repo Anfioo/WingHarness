@@ -903,6 +903,7 @@
     "allow-term-kill",
     "allow-term-resize",
     "allow-term-write",
+    "allow-terminal-default-icon",
     "allow-terminal-get-settings",
     "allow-terminal-icon-data",
     "allow-terminal-save-profile",

@@ -27,3 +27,7 @@ export function terminalWindowsImport(): Promise<TerminalWindowsImport> {
 export function terminalIconData(path: string): Promise<string> {
   return invokeCommand<{ path: string }, string>("terminal_icon_data", { path });
 }
+
+export function terminalDefaultIcon(): Promise<string | null> {
+  return invokeCommand<Record<string, never>, string | null>("terminal_default_icon", {});
+}

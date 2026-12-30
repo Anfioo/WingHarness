@@ -244,6 +244,7 @@ export {
 } from "./services/local-shell";
 export {
   TERMINAL_SETTINGS_CHANGED_EVENT,
+  terminalDefaultIcon,
   terminalGetSettings,
   terminalIconData,
   terminalSaveProfile,

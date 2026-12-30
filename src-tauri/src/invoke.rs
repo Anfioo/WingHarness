@@ -614,6 +614,7 @@ macro_rules! all_commands {
                 crate::commands::local_shell::local_shell_resize,
                 crate::commands::local_shell::local_shell_start,
                 crate::commands::local_shell::local_shell_write,
+                crate::commands::local_shell::terminal_default_icon,
                 crate::commands::local_shell::terminal_icon_data,
                 crate::commands::local_shell::terminal_windows_import,
                 crate::commands::terminal::terminal_get_settings,

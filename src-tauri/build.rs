@@ -851,6 +851,7 @@ const COMMANDS: &[&str] = &[
     "term_kill",
     "term_resize",
     "term_write",
+    "terminal_default_icon",
     "terminal_get_settings",
     "terminal_icon_data",
     "terminal_save_profile",

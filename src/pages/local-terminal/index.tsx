@@ -8,6 +8,7 @@ import { SessionTabStrip } from "@/components/terminal/session-tab-strip";
 import { Button } from "@/components/ui/button";
 import {
   TERMINAL_SETTINGS_CHANGED_EVENT,
+  terminalDefaultIcon,
   terminalGetSettings,
   type TerminalSettings,
 } from "@/commands";
@@ -47,6 +48,21 @@ export default function LocalTerminalPage() {
   const [tabs, setTabs] = useState<Tab[]>(() => [makeTab(1, `tab-${Date.now()}-1`, null)]);
   const [activeTabId, setActiveTabId] = useState<string | null>(tabs[0]?.id ?? null);
   const [settings, setSettings] = useState<TerminalSettings | null>(null);
+  const [defaultIcon, setDefaultIcon] = useState<string | null>(null);
+
+  // The default shell tab uses the Windows Terminal PowerShell icon, matching
+  // the ms-appx icons imported from Windows Terminal profiles.
+  useEffect(() => {
+    let alive = true;
+    void terminalDefaultIcon()
+      .then((icon) => {
+        if (alive && icon) setDefaultIcon(icon);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   // Settings are edited in the global settings window; reload when it broadcasts
   // a save. The local page only reads them.
@@ -164,7 +180,11 @@ export default function LocalTerminalPage() {
             return {
               id: tab.id,
               label: profileTabLabel(profile, t("localTerminal.tabLabel", { number: tab.seq })),
-              leading: profile?.icon ? <ProfileIcon icon={profile.icon} /> : undefined,
+              leading: profile?.icon ? (
+                <ProfileIcon icon={profile.icon} />
+              ) : defaultIcon ? (
+                <ProfileIcon icon={defaultIcon} />
+              ) : undefined,
               accentColor: profile?.tabColor || undefined,
               closeLabel: t("localTerminal.closeTab", { number: tab.seq }),
               controlsId: `local-terminal-pane-${tab.id}`,
