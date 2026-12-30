@@ -28,8 +28,10 @@ tab closed / page unmounts ──▶ local_shell_kill { sessionId }
 - **Spawn** opens a pty with `NativePtySystem::openpty` at the size the xterm
   grid reports. On Windows `portable-pty` uses ConPTY. Without `commandLine` the
   shell is `COMSPEC` or `cmd.exe` on Windows and `$SHELL` or `/bin/sh` elsewhere,
-  started with **no arguments, no working-directory override and no environment
-  changes** — the child inherits exactly what the app process has. With
+  started with **no arguments and no working-directory override** — the child
+  inherits the app process environment plus Windows terminal identity variables
+  (`TERM`, `COLORTERM`, `TERM_PROGRAM`, `WT_SESSION`) so programs like yazi
+  recognise ConPTY's Sixel support. With
   `commandLine` the line is parsed with the Windows `CommandLineToArgvW` rules
   and the program is spawned directly, without a shell. With `command` it runs
   that line through the shell and exits (the Scoop installer uses this).

@@ -25,8 +25,10 @@ tab closed / page unmounts ──▶ local_shell_kill { sessionId }
 - **启动**以 xterm 网格报告的尺寸，通过 `NativePtySystem::openpty` 打开
   pty。Windows 上 `portable-pty` 使用 ConPTY。没有 `commandLine` 时，shell 在
   Windows 上是 `COMSPEC` 或 `cmd.exe`，其他平台是 `$SHELL` 或 `/bin/sh`，以
-  **无参数、不覆盖工作目录、不修改环境**的方式启动——子进程继承应用进程的
-  一切。有 `commandLine` 时，按 Windows `CommandLineToArgvW` 规则解析该行并
+  **无参数、不覆盖工作目录**的方式启动——子进程继承应用进程的环境，并在
+  Windows 上附加终端身份变量（`TERM`、`COLORTERM`、`TERM_PROGRAM`、
+  `WT_SESSION`），让 yazi 这类程序识别 ConPTY 的 Sixel 能力。有
+  `commandLine` 时，按 Windows `CommandLineToArgvW` 规则解析该行并
   直接启动程序，不经过 shell。有 `command` 时，通过 shell 运行该行并退出
   （Scoop 安装器使用这条路）。
 - **工作目录**：非空 `cwd` 设置子进程目录。Windows 上 `%NAME%` 占位符从进程
