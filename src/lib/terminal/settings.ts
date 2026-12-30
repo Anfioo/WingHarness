@@ -53,15 +53,16 @@ function legacyStorage(): Storage | null {
 }
 
 /**
- * One-shot migration: reads legacy `local-terminal-prefs` from localStorage,
- * merges into `settings.appearance`, and returns `{ settings, migrated }`.
- * Caller persists via `terminalSaveSettings` and calls `clearLegacyTerminalPrefs`.
+ * Migrate legacy `local-terminal-prefs` from an older archive or localStorage.
+ * The caller persists the merged appearance and clears the key for local migrations.
  */
-export function migrateLegacyTerminalPrefs(settings: TerminalSettings): {
+export function migrateLegacyTerminalPrefs(
+  settings: TerminalSettings,
+  raw = legacyStorage()?.getItem(LEGACY_TERMINAL_PREFS_KEY) ?? null
+): {
   settings: TerminalSettings;
   migrated: boolean;
 } {
-  const raw = legacyStorage()?.getItem(LEGACY_TERMINAL_PREFS_KEY) ?? null;
   if (!raw) return { settings, migrated: false };
 
   let parsed: unknown;

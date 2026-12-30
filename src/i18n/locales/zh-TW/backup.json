@@ -63,6 +63,10 @@
         "title": "側邊欄配置",
         "note": "與自訂圖示一起保留。"
       },
+      "browser": {
+        "title": "瀏覽器書籤與應用程式",
+        "note": "保留書籤與本機應用程式項目，不包含瀏覽器工作階段。"
+      },
       "icons": {
         "title": "自訂圖示",
         "note": "與側邊欄配置一起保留。"
@@ -90,6 +94,14 @@
       "mdSettings": {
         "title": "Markdown 編輯器設定",
         "note": "僅編輯器偏好設定；文件位於您自己的資料夾。"
+      },
+      "fileAssociation": {
+        "title": "Markdown 檔案關聯",
+        "note": "保留註冊開關，不變更 Windows 預設開啟方式。"
+      },
+      "terminal": {
+        "title": "終端機外觀與設定檔",
+        "note": "保留外觀、設定檔與預設選擇。命令參數可能含認證資訊，僅完整備份保留。"
       },
       "archive": {
         "title": "封存設定",
@@ -149,7 +161,7 @@
       },
       "git": {
         "title": "Git 工作區",
-        "note": "儲存庫、帳號與草稿。Token 保存在 Windows 鑰匙圈。"
+        "note": "儲存庫、帳號、草稿與專案圖示偏好。權杖保留在 Windows 認證管理員中。"
       },
       "svn": {
         "title": "SVN 工作區",

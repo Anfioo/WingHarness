@@ -36,6 +36,9 @@ pub(crate) fn plan(plan: &mut RewritePlan) {
     if item_applied(plan, "core.browser") {
         rewrite_browser_apps(plan, &machine);
     }
+    if item_applied(plan, "core.terminal") {
+        rewrite_terminal(plan, &machine);
+    }
     if item_applied(plan, "core.projects") {
         rewrite_projects(plan, &old_home, &new_home);
     }
@@ -265,6 +268,54 @@ fn rewrite_archive(plan: &mut RewritePlan, machine: &MachinePaths) {
         value,
         "archive-settings",
         "rewrote the archive tool path and extract folder",
+    );
+}
+
+// ---------------------------------------------------------------------------
+// terminal/terminal.json
+// ---------------------------------------------------------------------------
+
+fn rewrite_terminal(plan: &mut RewritePlan, machine: &MachinePaths) {
+    let path = plan.paths.data_dir.join("terminal/terminal.json");
+    let Some(mut value) = load(plan, &path) else {
+        return;
+    };
+    let before = value.clone();
+    let Some(Value::Array(profiles)) = value.get_mut("profiles") else {
+        return;
+    };
+    for profile in profiles.iter_mut().filter_map(Value::as_object_mut) {
+        rewrite_string_field(profile, "icon", machine);
+        if let Some(Value::String(directory)) = profile.get_mut("startingDirectory") {
+            // Environment references and relative paths resolve at launch.
+            if Path::new(directory.as_str()).is_absolute() && !directory.contains('%') {
+                let rewritten = machine.rewrite(directory);
+                *directory = if Path::new(&rewritten).is_dir() {
+                    rewritten
+                } else {
+                    String::new()
+                };
+            }
+        }
+        if let Some(Value::String(line)) = profile.get_mut("commandLine") {
+            let (executable, args) = crate::sanitize::terminal_command(line);
+            let rewritten = machine.rewrite(executable.trim_matches('"'));
+            if rewritten != executable.trim_matches('"') {
+                *line = if executable.starts_with('"') || rewritten.contains(char::is_whitespace) {
+                    format!("\"{rewritten}\"{args}")
+                } else {
+                    format!("{rewritten}{args}")
+                };
+            }
+        }
+    }
+    commit(
+        plan,
+        &path,
+        before,
+        value,
+        "terminal-settings",
+        "rewrote terminal program, icon and working directory paths",
     );
 }
 
@@ -595,6 +646,35 @@ fn rewrite_git(plan: &mut RewritePlan, machine: &MachinePaths) {
     rewrite_git_drafts(plan, &dir, old_home, new_home);
     rewrite_git_ai(plan, &dir, machine);
     rewrite_recent_repositories(plan, &dir, old_home, new_home);
+    rewrite_project_icons(plan, &dir, machine);
+}
+
+fn rewrite_project_icons(plan: &mut RewritePlan, dir: &Path, machine: &MachinePaths) {
+    let path = dir.join("project-icons.json");
+    let Some(mut value) = load(plan, &path) else {
+        return;
+    };
+    let before = value.clone();
+    if let Some(Value::Object(entries)) = value.get_mut("entries") {
+        for (root, entry) in std::mem::take(entries) {
+            entries.entry(machine.rewrite(&root)).or_insert(entry);
+        }
+    }
+    if let Some(Value::Array(roots)) = value.get_mut("suppressed") {
+        for root in roots {
+            if let Value::String(raw) = root {
+                *raw = machine.rewrite(raw);
+            }
+        }
+    }
+    commit(
+        plan,
+        &path,
+        before,
+        value,
+        "project-icons",
+        "rewrote project icon paths and hidden icons",
+    );
 }
 
 fn rewrite_git_settings(plan: &mut RewritePlan, dir: &Path, old_home: &str, new_home: &str) {

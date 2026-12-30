@@ -100,19 +100,6 @@ fn default_for(spec: &ItemSpec, tier: BackupTier) -> bool {
 
 fn build_item(spec: &ItemSpec, input: &PlanInput, warnings: &mut Vec<BackupWarning>) -> PlanItem {
     let filters = item_filters(spec);
-    let sqlite_files = spec
-        .sqlite
-        .iter()
-        .map(|relative_path| SqliteFile {
-            relative_path: (*relative_path).to_string(),
-            sanitize: if spec.id == "content.moinDb" && input.tier != BackupTier::Full {
-                SqliteSanitize::MoinHeaders
-            } else {
-                SqliteSanitize::None
-            },
-        })
-        .collect();
-
     let mut item = PlanItem {
         id: spec.id.to_string(),
         group: spec.group.to_string(),
@@ -120,7 +107,13 @@ fn build_item(spec: &ItemSpec, input: &PlanInput, warnings: &mut Vec<BackupWarni
         source: Some(spec.source.to_string()),
         target: Some(spec.target.to_string()),
         action: spec.action,
-        sensitivity: spec.sensitivity,
+        // Full terminal profiles include arbitrary command arguments, so
+        // exporting them requires the same consent as other secrets.
+        sensitivity: if spec.id == "core.terminal" && input.tier == BackupTier::Full {
+            Sensitivity::Secret
+        } else {
+            spec.sensitivity
+        },
         required: spec.required,
         default_selected: false,
         selectable: false,
@@ -130,7 +123,7 @@ fn build_item(spec: &ItemSpec, input: &PlanInput, warnings: &mut Vec<BackupWarni
         note: spec.note.to_string(),
         warning: None,
         filters,
-        sqlite_files,
+        sqlite_files: Vec::new(),
     };
 
     if spec.root == RootKind::Generated {
@@ -164,7 +157,15 @@ fn build_item(spec: &ItemSpec, input: &PlanInput, warnings: &mut Vec<BackupWarni
     let base = root.join(spec.walk);
     match scan::walk(&base, item.filters.as_ref()) {
         Ok(output) => {
-            item.selectable = true;
+            // Modules create their databases lazily. A settings-only directory
+            // is not a database, but a mixed item may still have files to save.
+            if !spec.sqlite.is_empty() {
+                item.sqlite_files = sqlite_files(spec, &output.files, input.tier);
+            }
+            item.selectable = spec.sqlite.is_empty() || output.file_count > 0;
+            if !item.selectable {
+                warnings.push(missing_warning(spec.id, &base.display().to_string()));
+            }
             item.size = output.bytes;
             item.file_count = output.file_count;
             if output.file_count > MAX_FILES {
@@ -255,6 +256,26 @@ fn skip_item(spec: &items::SkipSpec) -> PlanItem {
     }
 }
 
+fn sqlite_files(spec: &ItemSpec, files: &[scan::WalkedFile], tier: BackupTier) -> Vec<SqliteFile> {
+    let sanitize = if spec.id == "content.moinDb" && tier != BackupTier::Full {
+        SqliteSanitize::MoinHeaders
+    } else {
+        SqliteSanitize::None
+    };
+    files
+        .iter()
+        .filter(|file| {
+            spec.sqlite
+                .iter()
+                .any(|db| file.relative.eq_ignore_ascii_case(db))
+        })
+        .map(|file| SqliteFile {
+            relative_path: file.relative.clone(),
+            sanitize,
+        })
+        .collect()
+}
+
 fn item_filters(spec: &ItemSpec) -> Option<ItemFilters> {
     match spec.mode {
         ItemMode::Single => None,
@@ -335,6 +356,18 @@ pub fn collect(
         ItemMode::Directory | ItemMode::Files | ItemMode::Sqlite => {
             let base = directory_base(item, input)?;
             let output = scan::walk(&base, item.filters.as_ref())?;
+            // Never stream a newly appeared database as a raw file without its WAL.
+            if let Some(spec) = ITEMS
+                .iter()
+                .find(|spec| spec.id == item.id && !spec.sqlite.is_empty())
+            {
+                if sqlite_files(spec, &output.files, input.tier) != item.sqlite_files {
+                    return Err(BackupError::io(
+                        "The database list changed during collection. Retry the backup.",
+                    )
+                    .with_detail(source_prefix));
+                }
+            }
             let mut files = Vec::with_capacity(output.files.len());
             for (index, file) in output.files.into_iter().enumerate() {
                 if index % 256 == 0 && cancel.is_cancelled() {

@@ -1,6 +1,6 @@
 //! The authority table behind the module catalog.
 //!
-//! The authority table defines 47 file items, 25 external (skip) records and the
+//! The authority table defines 49 file items, 25 external (skip) records and the
 //! project-only database workspace. Every tier preset, filter and default is
 //! read from this table; nothing outside this file decides what is offered.
 
@@ -71,6 +71,7 @@ const GIT_JSON: &[&str] = &[
     "git-ui.json",
     "git-commit-history.json",
     "recent-repositories.json",
+    "project-icons.json",
     "accounts.json",
 ];
 
@@ -344,6 +345,48 @@ pub(crate) const ITEMS: &[ItemSpec] = &[
         full: true,
         full_default: true,
         note: "Markdown editor preferences.",
+        include: &[],
+        exclude: &[],
+        sqlite: &[],
+    },
+    ItemSpec {
+        id: "core.fileAssociation",
+        group: "core",
+        scope: BackupScope::DataDir,
+        root: RootKind::DataDir,
+        source: "file-association.json",
+        target: "file-association.json",
+        walk: "",
+        mode: ItemMode::Single,
+        action: RestoreAction::Copy,
+        sensitivity: Sensitivity::Normal,
+        required: false,
+        light: true,
+        standard: true,
+        full: true,
+        full_default: true,
+        note: "Markdown registration preference, not the Windows default application.",
+        include: &[],
+        exclude: &[],
+        sqlite: &[],
+    },
+    ItemSpec {
+        id: "core.terminal",
+        group: "core",
+        scope: BackupScope::DataDir,
+        root: RootKind::DataDir,
+        source: "terminal/terminal.json",
+        target: "terminal/terminal.json",
+        walk: "",
+        mode: ItemMode::Single,
+        action: RestoreAction::Copy,
+        sensitivity: Sensitivity::Normal,
+        required: false,
+        light: true,
+        standard: true,
+        full: true,
+        full_default: true,
+        note: "Terminal appearance and profiles. Only full backups include command arguments, which may contain credentials.",
         include: &[],
         exclude: &[],
         sqlite: &[],

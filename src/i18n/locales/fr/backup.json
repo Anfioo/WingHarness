@@ -63,6 +63,10 @@
         "title": "Disposition de la barre latérale",
         "note": "Conservée avec les icônes personnalisées."
       },
+      "browser": {
+        "title": "Favoris et applications du navigateur",
+        "note": "Favoris et applications locales, sans les sessions de navigation."
+      },
       "icons": {
         "title": "Icônes personnalisées",
         "note": "Conservées avec la disposition de la barre latérale."
@@ -90,6 +94,14 @@
       "mdSettings": {
         "title": "Paramètres de l'éditeur Markdown",
         "note": "Préférences de l'éditeur uniquement ; les documents vivent dans vos propres dossiers."
+      },
+      "fileAssociation": {
+        "title": "Association des fichiers Markdown",
+        "note": "Conserve le choix d’enregistrement sans modifier l’application par défaut de Windows."
+      },
+      "terminal": {
+        "title": "Apparence et profils du terminal",
+        "note": "Inclut le profil par défaut. Les arguments des commandes peuvent contenir des identifiants et ne sont conservés que dans les sauvegardes complètes."
       },
       "archive": {
         "title": "Préférences d'archive",
@@ -149,7 +161,7 @@
       },
       "git": {
         "title": "Espace de travail Git",
-        "note": "Dépôts, comptes et brouillons. Les jetons restent dans le trousseau Windows."
+        "note": "Dépôts, comptes, brouillons et préférences des icônes de projet. Les jetons restent dans le trousseau Windows."
       },
       "svn": {
         "title": "Espace de travail SVN",

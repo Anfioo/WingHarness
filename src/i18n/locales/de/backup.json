@@ -63,6 +63,10 @@
         "title": "Sidebar-Layout",
         "note": "Wird zusammen mit den benutzerdefinierten Symbolen beibehalten."
       },
+      "browser": {
+        "title": "Browser-Lesezeichen und Apps",
+        "note": "Lesezeichen und lokale App-Einträge, keine Browsersitzungen."
+      },
       "icons": {
         "title": "Benutzerdefinierte Symbole",
         "note": "Wird zusammen mit dem Sidebar-Layout beibehalten."
@@ -90,6 +94,14 @@
       "mdSettings": {
         "title": "Markdown-Editor-Einstellungen",
         "note": "Nur Editor-Präferenzen; Dokumente liegen in deinen eigenen Ordnern."
+      },
+      "fileAssociation": {
+        "title": "Markdown-Dateizuordnung",
+        "note": "Behält die Registrierungseinstellung bei, ändert aber nicht die Windows-Standard-App."
+      },
+      "terminal": {
+        "title": "Terminaldarstellung und Profile",
+        "note": "Enthält das Standardprofil. Befehlsargumente können Anmeldedaten enthalten und werden nur bei einer vollständigen Sicherung gespeichert."
       },
       "archive": {
         "title": "Archiveinstellungen",
@@ -149,7 +161,7 @@
       },
       "git": {
         "title": "Git-Workspace",
-        "note": "Repositories, Konten und Entwürfe. Tokens bleiben im Windows-Schlüsselbund."
+        "note": "Repositories, Konten, Entwürfe und Einstellungen für Projektsymbole. Tokens bleiben im Windows-Schlüsselbund."
       },
       "svn": {
         "title": "SVN-Workspace",

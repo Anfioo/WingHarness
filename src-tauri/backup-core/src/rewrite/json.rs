@@ -37,7 +37,7 @@ pub fn load(path: &Path) -> Loaded {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Loaded::Missing,
         Err(_) => return Loaded::Invalid,
     };
-    match serde_json::from_slice(&bytes) {
+    match serde_json::from_slice(bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&bytes)) {
         Ok(value) => Loaded::Value(value),
         Err(_) => Loaded::Invalid,
     }
@@ -243,6 +243,14 @@ fn normalize_prefix(value: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn accepts_terminal_settings_with_a_utf8_bom() {
+        let temp = tempfile::tempdir().unwrap();
+        let file = temp.path().join("terminal.json");
+        fs::write(&file, b"\xef\xbb\xbf{\"profiles\":[]}").unwrap();
+        assert!(read_json(&file).unwrap()["profiles"].is_array());
+    }
 
     #[test]
     fn rewrites_the_home_prefix_case_insensitively() {

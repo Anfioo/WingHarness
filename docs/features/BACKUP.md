@@ -84,14 +84,14 @@ carries the first three.
 | **Standard** | Default. User data including private content, but no credentials                |
 | **Full**     | Adds every credential item, after a typed confirmation. Scoop persist stays off |
 
-The catalog has 47 packable items in seven groups, plus 25 external/system
+The catalog has 49 packable items in seven groups, plus 25 external/system
 records that are written to the manifest but never packed.
 
 | Group        | Covers                                                                                                                  |
 | ------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| `core`       | `config.json`, projects list, sidebar, icons, tray, plugins, browser (bookmarks and local apps), preview, system tools, Markdown settings, archive preferences, keyboard statistics settings, UI preferences |
+| `core`       | `config.json`, projects list, sidebar, icons, tray, plugins, browser (bookmarks and local apps), preview, system tools, Markdown settings and file registration preference, terminal appearance and profiles, archive preferences, keyboard statistics settings, UI preferences |
 | `content`    | Notes, mail database and settings, moin database/settings/categories, Claude history, Markdown recent and session files, keyboard statistics |
-| `workspace`  | Databases workspace, Git, Subversion and API client stores                                                              |
+| `workspace`  | Databases workspace, Git (including project icons and hidden-icon preferences), Subversion and API client stores                                                              |
 | `dev`        | mise configuration, Scoop inventory, Scoop persist, plugin persist, Scoop config                                        |
 | `connection` | Server profiles, SSH host keys, FRP profiles, manual port forwarding rules, AI terminal rules                          |
 | `platform`   | Task manager, Clash, Clash profiles, Codeg                                                                              |
@@ -112,10 +112,13 @@ The standard archive scrubs credentials before the bytes enter the package:
   emptied; sensitive headers, params and body rows are cleared; JSON body text
   and response examples have sensitive keys emptied; URL userinfo is stripped
   and sensitive query values are blanked.
-- moin settings: the aria2 RPC token is cleared; the moin SQLite snapshot has
-  its headers table stripped.
+- moin settings: the RPC token is cleared; the moin SQLite snapshot clears the `tasks.headers` column.
+- `terminal/terminal.json`: light and standard keep the executable but omit all
+  command arguments, which can contain credentials. Choose full to preserve
+  complete command lines, including arguments required by developer shells.
 
-A file that does not parse stays untouched rather than failing the backup.
+Malformed terminal settings stop a non-full backup rather than leaking an
+unparsed command. Other unparseable files keep their original bytes.
 
 ### SQLite snapshots
 
@@ -123,7 +126,9 @@ The mail, moin, CCS and Codeg databases are copied through `VACUUM INTO`, not
 file-by-file, so the package holds a consistent database without WAL sidecars.
 Codeg's server is stopped before its snapshot through a hook in the root
 command layer; the rest uses a busy timeout. The source databases are never
-modified.
+modified. A module with only settings and no database still backs up its
+settings. A database that appears or disappears during collection requires a
+new backup rather than a raw copy of a live database.
 
 ## Creating a backup
 
@@ -239,6 +244,9 @@ report is written, so the next normal boot starts with valid paths:
 | Git stores       | Worktree paths, tabs, shortcuts, clone root and SSH key path rewritten and filtered; Git AI CLI paths rewritten and missing agents dropped |
 | `core.archive`   | 7-Zip tool path and extract folder rewritten; missing targets cleared                                |
 | `core.browser`   | Local app paths rewritten; working folders kept only when they exist                                |
+| `core.terminal`  | Program, icon and working directory paths remapped; missing absolute working directories cleared; environment references preserved |
+| `core.fileAssociation` | Restores the Markdown registration preference, not Windows default apps. Enabled registrations are refreshed at normal startup. |
+| Project icons | Both `entries` keys and `suppressed` paths in `.git-repo/project-icons.json` remapped |
 | SVN stores       | `svnPath` cleared; recent workspaces and stashes rewritten; missing paths filtered                  |
 | Markdown stores  | Recent files and session tabs filtered to files that exist                                          |
 | mise             | `scan_dirs.json` rewritten and filtered                                                             |
@@ -278,8 +286,9 @@ through `backup_take_ui_settings`, writes only the whitelisted
 `localStorage` keys, and the backend deletes the file. A second start finds
 nothing. The whitelist is `tauri-ui-theme`, `tauri-ui-theme-preset`,
 `i18nextLng`, `global-shortcut-show-main`, `editor-prefs`,
-`local-terminal-prefs`, `scoop-page-prefs`, `moin.sort`, `claude-chat-model`
-and `claude-chat-permission`.
+`scoop-page-prefs`, `moin.sort`, `claude-chat-model` and `claude-chat-permission`.
+Old archives with `local-terminal-prefs` migrate the appearance directly to
+`terminal/terminal.json` without replacing profiles or writing the retired key.
 
 ## Project database workspace
 

@@ -63,6 +63,10 @@
         "title": "Sidebar layout",
         "note": "Kept together with the custom icons."
       },
+      "browser": {
+        "title": "Browser bookmarks and apps",
+        "note": "Bookmarks and local app entries, not browsing sessions."
+      },
       "icons": {
         "title": "Custom icons",
         "note": "Kept together with the sidebar layout."
@@ -90,6 +94,14 @@
       "mdSettings": {
         "title": "Markdown editor settings",
         "note": "Editor preferences only; documents live in your own folders."
+      },
+      "fileAssociation": {
+        "title": "Markdown file association",
+        "note": "Keeps the registration preference, not the Windows default app."
+      },
+      "terminal": {
+        "title": "Terminal appearance and profiles",
+        "note": "Includes the default profile. Command arguments may contain credentials and are saved only in full backups."
       },
       "archive": {
         "title": "Archive preferences",
@@ -149,7 +161,7 @@
       },
       "git": {
         "title": "Git workspace",
-        "note": "Repositories, accounts and drafts. Tokens stay in the Windows keychain."
+        "note": "Repositories, accounts, drafts and project icon preferences. Tokens stay in the Windows keychain."
       },
       "svn": {
         "title": "SVN workspace",

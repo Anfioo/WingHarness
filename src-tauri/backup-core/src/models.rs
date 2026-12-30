@@ -241,7 +241,7 @@ pub struct ItemFilters {
 }
 
 /// One SQLite database inside a `sqlite` item.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SqliteFile {
     pub relative_path: String,

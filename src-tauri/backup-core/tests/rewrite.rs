@@ -928,6 +928,45 @@ fn archive_settings_rewrite_tool_and_extract_directory() {
 }
 
 #[test]
+fn terminal_profiles_and_project_icons_follow_the_restored_paths() {
+    let fixture = Fixture::new(BackupTier::Full);
+    fs::create_dir_all(fixture.new_path("work")).unwrap();
+    fixture.write_json("terminal/terminal.json", &json!({
+        "profiles": [
+            {"commandLine": format!("\"{}\" --arg value", fixture.old_path("My Tools/shell.exe")),
+             "startingDirectory": fixture.old_path("work"), "icon": fixture.old_data_path("icons/shell.png")},
+            {"commandLine":"cmd.exe /k start", "startingDirectory":fixture.old_path("missing"), "icon":"ms-appx:///icon.png"},
+            {"commandLine":"%SystemRoot%/cmd.exe", "startingDirectory":"%USERPROFILE%"}
+        ]
+    }));
+    let old = fixture.old_path("work");
+    let new = fixture.new_path("work");
+    fixture.write_json(".git-repo/project-icons.json", &json!({
+        "version": 1, "entries": {(&old): {"savedAt":42}}, "suppressed":[fixture.old_path("other")]
+    }));
+    fixture.run(&["core.terminal", "workspace.git"], None);
+    let terminal = fixture.read("terminal/terminal.json");
+    let profiles = &terminal["profiles"];
+    assert_eq!(
+        profiles[0]["commandLine"],
+        format!("\"{}\" --arg value", fixture.new_path("My Tools/shell.exe"))
+    );
+    assert_eq!(profiles[0]["startingDirectory"], new);
+    assert_eq!(
+        profiles[0]["icon"],
+        fixture.new_data_path("icons/shell.png")
+    );
+    assert_eq!(profiles[1]["startingDirectory"], "");
+    assert_eq!(profiles[1]["commandLine"], "cmd.exe /k start");
+    assert_eq!(profiles[1]["icon"], "ms-appx:///icon.png");
+    assert_eq!(profiles[2]["startingDirectory"], "%USERPROFILE%");
+    let icons = fixture.read(".git-repo/project-icons.json");
+    assert_eq!(icons["entries"][&new]["savedAt"], 42);
+    assert!(icons["entries"].get(&old).is_none());
+    assert_eq!(icons["suppressed"][0], fixture.new_path("other"));
+}
+
+#[test]
 fn browser_apps_rewrite_paths_and_clear_missing_workdirs() {
     let fixture = Fixture::new(BackupTier::Standard);
     fs::create_dir_all(fixture.new_path("work")).expect("workdir");

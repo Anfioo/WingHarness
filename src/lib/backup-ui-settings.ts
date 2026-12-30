@@ -7,7 +7,8 @@
 // the first render so the restored theme and language are the ones the window
 // paints with.
 
-import { backupTakeUiSettings } from "@/commands";
+import { backupTakeUiSettings, terminalGetSettings, terminalSaveSettings } from "@/commands";
+import { LEGACY_TERMINAL_PREFS_KEY, migrateLegacyTerminalPrefs } from "@/lib/terminal/settings";
 
 /** The whitelist of localStorage keys a backup exports. */
 export const BACKUP_UI_SETTING_KEYS = [
@@ -55,6 +56,13 @@ export async function applyRestoredUiSettings(): Promise<void> {
       if (!WHITELIST.has(key)) continue;
       const value = settings[key];
       if (typeof value === "string") window.localStorage.setItem(key, value);
+    }
+    // Older archives kept terminal appearance in the UI bundle. Import it
+    // directly into terminal.json without reintroducing the retired storage key.
+    const legacy = settings[LEGACY_TERMINAL_PREFS_KEY];
+    if (legacy) {
+      const result = migrateLegacyTerminalPrefs(await terminalGetSettings(), legacy);
+      if (result.migrated) await terminalSaveSettings(result.settings);
     }
   } catch (error) {
     console.error("Failed to apply restored UI settings:", error);

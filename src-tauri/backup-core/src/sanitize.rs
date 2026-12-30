@@ -6,12 +6,12 @@
 //! of each file stays intact. The full tier keeps everything: the archive is
 //! encrypted, so the credentials stay inside the package.
 //!
-//! A file that does not parse as JSON is returned untouched rather than failing
-//! the whole backup; one broken document must not block the remaining items.
+//! Malformed JSON is normally preserved. Terminal settings are the exception:
+//! a non-full backup must not include unparsed command arguments.
 
 use serde_json::Value;
 
-use crate::error::BackupResult;
+use crate::error::{BackupError, BackupResult};
 use crate::models::BackupTier;
 
 /// The JSON keys an API client's `auth` object may hold a credential in.
@@ -51,12 +51,42 @@ pub fn sanitize_file(
     }
     match item_id {
         "core.config" => sanitize_config(bytes),
+        "core.terminal" => sanitize_terminal(bytes),
         "workspace.api" if package_path.to_ascii_lowercase().ends_with(".json") => {
             sanitize_api_file(bytes)
         }
         "content.moinSettings" => sanitize_moin_settings(bytes),
         _ => Ok(bytes),
     }
+}
+
+/// Split off the executable without interpreting or expanding user arguments.
+/// A quoted Windows program path may contain spaces, but never a quote.
+pub(crate) fn terminal_command(line: &str) -> (&str, &str) {
+    let line = line.trim_start();
+    let end = if let Some(quoted) = line.strip_prefix('"') {
+        let Some(end) = quoted.find('"') else {
+            return ("", line);
+        };
+        end + 2
+    } else {
+        line.find(char::is_whitespace).unwrap_or(line.len())
+    };
+    line.split_at(end)
+}
+
+fn sanitize_terminal(bytes: Vec<u8>) -> BackupResult<Vec<u8>> {
+    // Never fall back to copying an unparsed command line into a non-secret tier.
+    let mut value: Value = serde_json::from_slice(bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&bytes))
+        .map_err(|_| BackupError::io("Cannot remove command arguments from invalid terminal settings. Repair the file or deselect this item."))?;
+    if let Some(Value::Array(profiles)) = value.get_mut("profiles") {
+        for profile in profiles {
+            if let Some(Value::String(line)) = profile.get_mut("commandLine") {
+                *line = terminal_command(line).0.to_string();
+            }
+        }
+    }
+    Ok(serde_json::to_vec(&value)?)
 }
 
 /// Strip the `user:password@` part of a URL's authority. Returns the input
@@ -315,6 +345,23 @@ fn sanitize_moin_settings(bytes: Vec<u8>) -> BackupResult<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn terminal_commands_only_keep_the_program_without_full_confirmation() {
+        for (command, program) in [
+            ("pwsh.exe -NoLogo", "pwsh.exe"),
+            (
+                r#""C:\My Shell\cmd.exe" /k startup.cmd"#,
+                r#""C:\My Shell\cmd.exe""#,
+            ),
+            ("  %SystemRoot%\\cmd.exe\t/k echo", "%SystemRoot%\\cmd.exe"),
+            ("\"unterminated --token hidden", ""),
+            ("", ""),
+        ] {
+            assert_eq!(terminal_command(command).0, program);
+        }
+        assert!(sanitize_terminal(b"{broken".to_vec()).is_err());
+    }
 
     #[test]
     fn strips_user_and_password() {

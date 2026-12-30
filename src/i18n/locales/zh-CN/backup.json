@@ -63,6 +63,10 @@
         "title": "侧栏布局",
         "note": "与自定义图标成对保存。"
       },
+      "browser": {
+        "title": "浏览器书签与应用",
+        "note": "保存书签和本地应用条目，不包含浏览器会话。"
+      },
       "icons": {
         "title": "自定义图标",
         "note": "与侧栏布局成对保存。"
@@ -90,6 +94,14 @@
       "mdSettings": {
         "title": "Markdown 编辑器设置",
         "note": "只包含编辑器偏好；文档保存在你自己的目录中。"
+      },
+      "fileAssociation": {
+        "title": "Markdown 文件关联",
+        "note": "保留注册开关，不更改 Windows 默认打开方式。"
+      },
+      "terminal": {
+        "title": "终端外观与配置文件",
+        "note": "保存外观、配置文件和默认选择。命令参数可能含凭据，仅完整档保留。"
       },
       "archive": {
         "title": "归档偏好",
@@ -149,7 +161,7 @@
       },
       "git": {
         "title": "Git 工作区",
-        "note": "仓库、账号与草稿。token 保存在 Windows 凭据管理器。"
+        "note": "仓库、账号、草稿与项目图标偏好。令牌保留在 Windows 凭据管理器中。"
       },
       "svn": {
         "title": "SVN 工作区",

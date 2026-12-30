@@ -70,14 +70,14 @@ header
 | **标准** | 默认。含用户数据与私有内容，但不含凭据                 |
 | **完整** | 增加全部凭据项，需要输入确认。Scoop persist 默认仍不选 |
 
-清单包含 7 个分组共 47 个可打包条目，另有 25 条外部/系统记录写入 manifest，但从不
+清单包含 7 个分组共 49 个可打包条目，另有 25 条外部/系统记录写入 manifest，但从不
 打包。
 
 | 分组         | 内容                                                                                     |
 | ------------ | ---------------------------------------------------------------------------------------- |
-| `core`       | `config.json`、项目列表、侧栏、图标、托盘、插件、浏览器（书签与本地应用）、预览、系统工具、Markdown 设置、归档偏好、键盘统计设置、界面偏好 |
+| `core`       | `config.json`、项目列表、侧栏、图标、托盘、插件、浏览器（书签与本地应用）、预览、系统工具、Markdown 设置与文件注册偏好、终端外观与配置文件、归档偏好、键盘统计设置、界面偏好 |
 | `content`    | 笔记、邮件数据库与设置、moin 数据库/设置/分类、Claude 历史、Markdown 最近与会话文件、键盘统计 |
-| `workspace`  | 数据库工作区、Git、Subversion、API 客户端存储                                            |
+| `workspace`  | 数据库工作区、Git（含项目图标及隐藏偏好）、Subversion、API 客户端存储                                            |
 | `dev`        | mise 配置、Scoop 清单、Scoop persist、插件 persist、Scoop 配置                           |
 | `connection` | 服务器档案、SSH 主机密钥、FRP 档案、手动端口转发规则、AI 终端规则                        |
 | `platform`   | 任务管理器、Clash、Clash 档案、Codeg                                                     |
@@ -95,15 +95,18 @@ header
 - API 客户端文件：每个 `auth` 对象替换为 `kind: "none"` 并清空秘密字段；环境变量与请求变量
   清空取值；敏感请求头、参数与表单行清空；JSON 请求体文本与响应示例中的敏感键清空；
   URL 去除用户信息并清空敏感查询参数的值。
-- moin 设置：清空 aria2 RPC token；moin 的 SQLite 快照移除 headers 表内容。
+- moin 设置：清空 RPC token；moin 的 SQLite 快照清空 `tasks.headers` 列。
+- `terminal/terminal.json`：轻量和标准档保留启动程序，移除可能含凭据的所有命令参数。
+  需要保留完整命令行（包括开发者终端依赖的启动参数）时，请选择完整档。
 
-无法解析的文件保持原样，而不是让整个备份失败。
+为避免泄露未解析的命令，终端设置损坏时非完整档会停止备份。其他无法解析的文件保持原样。
 
 ### SQLite 快照
 
 邮件、moin、CCS 与 Codeg 数据库通过 `VACUUM INTO` 复制，而不是逐文件拷贝，因此包内
 得到一致的单文件数据库且没有 WAL 侧车。Codeg 在快照前由根命令层的钩子停掉服务；
-其余使用 busy 超时。源数据库不会被修改。
+其余使用 busy 超时。源数据库不会被修改。只有设置、还没有数据库的模块仍可备份设置。
+若数据库在收集期间出现或消失，需要重新备份，不会直接复制运行中的数据库文件。
 
 ## 创建备份
 
@@ -194,6 +197,9 @@ header
 | Git 存储        | 改写并过滤 worktree 路径、页签、快捷方式、clone 根与 SSH 密钥路径；改写 Git AI CLI 路径并丢弃缺失的检测项 |
 | `core.archive`  | 改写 7-Zip 工具路径与解压目录；缺失目标清空                                    |
 | `core.browser`  | 改写本地应用路径；工作目录仅在存在时保留                                       |
+| `core.terminal` | 改写启动程序、图标和工作目录路径；清空不存在的绝对工作目录，保留环境变量占位符 |
+| `core.fileAssociation` | 恢复 Markdown 注册偏好，不改 Windows 默认应用。启用的注册会在正常启动时刷新。 |
+| 项目图标 | 同时改写 `.git-repo/project-icons.json` 的 `entries` 键和 `suppressed` 隐藏路径 |
 | SVN 存储        | 清空 `svnPath`；改写最近工作区与 stash；缺失路径过滤                           |
 | Markdown 存储   | 最近文件与会话页签过滤为仍存在的文件                                           |
 | mise            | 改写并过滤 `scan_dirs.json`                                                    |
@@ -226,8 +232,9 @@ Scoop 清单被重建为命令，而不是复制安装树：`scoop bucket add <n
 `<数据目录>/backup/restored-ui-settings.json`；前端通过 `backup_take_ui_settings`
 一次性取走，只写入白名单内的 `localStorage` 键，后端随后删除该文件。再次启动时
 文件已不存在。白名单为 `tauri-ui-theme`、`tauri-ui-theme-preset`、`i18nextLng`、
-`global-shortcut-show-main`、`editor-prefs`、`local-terminal-prefs`、
-`scoop-page-prefs`、`moin.sort`、`claude-chat-model` 与 `claude-chat-permission`。
+`global-shortcut-show-main`、`editor-prefs`、`scoop-page-prefs`、`moin.sort`、
+`claude-chat-model` 与 `claude-chat-permission`。旧包中的 `local-terminal-prefs`
+会直接迁移到 `terminal/terminal.json` 的外观设置，不替换配置文件列表，也不写回旧键。
 
 ## 项目数据库工作区
 

@@ -63,6 +63,10 @@
         "title": "Layout da barra lateral",
         "note": "Mantido junto com os ícones personalizados."
       },
+      "browser": {
+        "title": "Favoritos e aplicativos do navegador",
+        "note": "Favoritos e aplicativos locais, sem as sessões de navegação."
+      },
       "icons": {
         "title": "Ícones personalizados",
         "note": "Mantidos junto com o layout da barra lateral."
@@ -90,6 +94,14 @@
       "mdSettings": {
         "title": "Configurações do editor Markdown",
         "note": "Apenas preferências do editor; os documentos ficam em suas próprias pastas."
+      },
+      "fileAssociation": {
+        "title": "Associação de arquivos Markdown",
+        "note": "Mantém a preferência de registro sem alterar o aplicativo padrão do Windows."
+      },
+      "terminal": {
+        "title": "Aparência e perfis do terminal",
+        "note": "Inclui o perfil padrão. Os argumentos dos comandos podem conter credenciais e são salvos apenas em backups completos."
       },
       "archive": {
         "title": "Preferências de arquivamento",
@@ -149,7 +161,7 @@
       },
       "git": {
         "title": "Espaço de trabalho do Git",
-        "note": "Repositórios, contas e rascunhos. Os tokens ficam no cofre de chaves do Windows."
+        "note": "Repositórios, contas, rascunhos e preferências de ícones dos projetos. Os tokens ficam no cofre de chaves do Windows."
       },
       "svn": {
         "title": "Espaço de trabalho do SVN",

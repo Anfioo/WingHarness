@@ -121,9 +121,9 @@ fn tiers_offer_the_expected_item_counts_and_defaults() {
     };
 
     assert_eq!(light.scope, ArchiveScope::App);
-    assert_eq!(file_items(&light.items).len(), 15);
-    assert_eq!(file_items(&standard.items).len(), 36);
-    assert_eq!(file_items(&full.items).len(), 47);
+    assert_eq!(file_items(&light.items).len(), 17);
+    assert_eq!(file_items(&standard.items).len(), 38);
+    assert_eq!(file_items(&full.items).len(), 49);
     assert_eq!(full_with_inventory.items.len(), full.items.len());
 
     // Skip records are present in every tier and never selectable.
@@ -161,7 +161,7 @@ fn tiers_offer_the_expected_item_counts_and_defaults() {
                     && item.sensitivity == Sensitivity::Secret
             })
             .count(),
-        11
+        12
     );
 
     // Light and standard select everything they offer; the full tier follows
@@ -193,6 +193,18 @@ fn missing_sources_are_unavailable_and_warn() {
     assert!(!config.selectable);
     assert!(!config.default_selected);
     assert!(!warnings_for(&plan.warnings, "core.config").is_empty());
+}
+
+#[test]
+fn a_database_created_after_planning_cannot_be_collected_as_an_ordinary_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let input = input(dir.path(), BackupTier::Full);
+    write(&input.paths.ccs_dir, "official-seeded", b"done");
+    let plan = backup_core::catalog::plan(&input).unwrap();
+    let item = find(&plan.items, "ai.ccs");
+    assert!(item.sqlite_files.is_empty());
+    write(&input.paths.ccs_dir, "ccs.db", b"db");
+    assert!(backup_core::catalog::collect(item, &input, &CancelToken::new()).is_err());
 }
 
 #[test]
@@ -290,6 +302,7 @@ fn git_workspace_only_collects_the_whitelisted_files() {
         "git-ui.json",
         "git-commit-history.json",
         "recent-repositories.json",
+        "project-icons.json",
         "accounts.json",
     ];
     for name in names {
@@ -299,7 +312,7 @@ fn git_workspace_only_collects_the_whitelisted_files() {
 
     let plan = backup_core::catalog::plan(&input(dir.path(), BackupTier::Standard)).unwrap();
     let item = find(&plan.items, "workspace.git");
-    assert_eq!(item.file_count, 11);
+    assert_eq!(item.file_count, names.len() as u64);
 
     let collected = backup_core::catalog::collect(
         item,
@@ -481,6 +494,8 @@ fn new_items_have_the_expected_tiers_defaults_and_filters() {
     let dir = tempfile::tempdir().unwrap();
     let data = dir.path().join("data");
     write(&data, "archive/settings.json", b"{}");
+    write(&data, "terminal/terminal.json", b"{}");
+    write(&data, "file-association.json", b"{}");
     write(&data, "keyboard-view/settings.json", b"{}");
     write(&data, "keyboard-view/stats.json", b"{}");
     write(&data, "server/forwards.json", b"{}");
@@ -497,6 +512,17 @@ fn new_items_have_the_expected_tiers_defaults_and_filters() {
         .iter()
         .map(|item| item.id.as_str())
         .collect();
+    for plan in [&light, &standard, &full] {
+        for id in ["core.terminal", "core.fileAssociation"] {
+            let item = find(&plan.items, id);
+            assert!(item.default_selected && item.selectable);
+            assert_eq!(item.file_count, 1);
+        }
+    }
+    assert_eq!(
+        find(&full.items, "core.terminal").sensitivity,
+        Sensitivity::Secret
+    );
     assert!(light_ids.contains(&"core.archive"));
     assert!(light_ids.contains(&"core.keyboardSettings"));
     assert!(!light_ids.contains(&"content.keyboardStats"));

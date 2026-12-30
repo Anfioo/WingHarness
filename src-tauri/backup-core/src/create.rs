@@ -285,19 +285,21 @@ async fn collect_item(
         return Err(cancelled());
     }
 
-    let sqlite_files = sqlite_targets(item);
-    if !sqlite_files.is_empty() {
+    if !item.sqlite_files.is_empty() {
         hooks.before_sqlite(&item.id);
-        for (relative, sanitize) in sqlite_files {
+        for db in &item.sqlite_files {
             if cancel.is_cancelled() {
                 return Err(cancelled());
             }
-            let relative = normalize_path(&relative);
+            let relative = normalize_path(&db.relative_path);
             let Some(index) = match_source_index(&files, item, &relative) else {
-                return Err(BackupError::internal(format!(
-                    "The database source for {} was not collected.",
-                    item.id
-                )));
+                return Err(BackupError::new(
+                    BackupErrorCode::NotFound,
+                    format!(
+                        "The database for {} disappeared during collection.",
+                        item.id
+                    ),
+                ));
             };
             let source_path = match &files[index].source {
                 Source::Path(path) => path.clone(),
@@ -316,7 +318,7 @@ async fn collect_item(
                 fs::remove_file(&destination)?;
             }
             sqlite::vacuum_into(&source_path, &destination).await?;
-            if sanitize == SqliteSanitize::MoinHeaders || item.id == "content.moinDb" {
+            if db.sanitize == SqliteSanitize::MoinHeaders {
                 sqlite::sanitize_moin_snapshot(&destination, input.tier == BackupTier::Full)
                     .await?;
             }
@@ -326,37 +328,6 @@ async fn collect_item(
 
     sanitize_item_files(item, &mut files, input.tier)?;
     Ok(files)
-}
-
-/// The databases to snapshot for an item. `PlanItem.sqlite_files` is the
-/// authority; a `files` item whose include whitelist names a `.db` file is
-/// snapshotted too, so a plan that omits the metadata still yields a consistent
-/// copy instead of a raw live file.
-fn sqlite_targets(item: &PlanItem) -> Vec<(String, SqliteSanitize)> {
-    if !item.sqlite_files.is_empty() {
-        return item
-            .sqlite_files
-            .iter()
-            .map(|file| (file.relative_path.clone(), file.sanitize))
-            .collect();
-    }
-    match item.mode {
-        ItemMode::Files | ItemMode::Sqlite => item
-            .filters
-            .as_ref()
-            .map(|filters| {
-                filters
-                    .include
-                    .iter()
-                    .filter(|pattern| {
-                        !pattern.contains('*') && pattern.to_ascii_lowercase().ends_with(".db")
-                    })
-                    .map(|pattern| (pattern.clone(), SqliteSanitize::None))
-                    .collect()
-            })
-            .unwrap_or_default(),
-        ItemMode::Single | ItemMode::Directory => Vec::new(),
-    }
 }
 
 /// The generated items are produced in memory: the root layer has already
@@ -398,7 +369,7 @@ fn generated_files(item: &PlanItem, input: &CreateInput) -> BackupResult<Vec<Sou
 }
 
 /// Read the small sensitive JSON documents into memory and apply the field
-/// scrub. Only the three item ids with a rule are read; everything else stays a
+/// scrub. Only the item ids with a rule are read; everything else stays a
 /// path and the container streams it.
 fn sanitize_item_files(
     item: &PlanItem,
@@ -410,7 +381,7 @@ fn sanitize_item_files(
     }
     let applies = matches!(
         item.id.as_str(),
-        "core.config" | "workspace.api" | "content.moinSettings"
+        "core.config" | "core.terminal" | "workspace.api" | "content.moinSettings"
     );
     if !applies {
         return Ok(());

@@ -90,6 +90,14 @@ async fn setup() -> (TempDir, BackupPaths) {
     );
     write(&paths.data_dir.join("notes/a.md"), b"# note\n");
     write(
+        &paths.data_dir.join("file-association.json"),
+        br#"{"md":true}"#,
+    );
+    write(
+        &paths.data_dir.join("terminal/terminal.json"),
+        br#"{"appearance":{"fontSize":16},"profiles":[{"id":"p1","commandLine":"\"C:\\Program Files\\demo.exe\" --token example"}],"defaultProfileId":"p1"}"#,
+    );
+    write(
         &paths.data_dir.join("projects.json"),
         br#"{"active":"","recent":[]}"#,
     );
@@ -388,6 +396,10 @@ async fn full_create_keeps_every_credential() {
             .unwrap();
     connection.close().await.unwrap();
     assert_eq!(with_headers, 1, "the full tier keeps moin headers");
+    assert_eq!(
+        archive_file(&mut archive, "terminal/terminal.json"),
+        fs::read(paths.data_dir.join("terminal/terminal.json")).unwrap()
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -415,7 +427,15 @@ async fn light_create_packs_settings_and_standard_carries_no_secrets() {
     )
     .await
     .unwrap();
-    let standard = container::Archive::open(&standard_output, PASSWORD).unwrap();
+    let mut standard = container::Archive::open(&standard_output, PASSWORD).unwrap();
+    let terminal: serde_json::Value =
+        serde_json::from_slice(&archive_file(&mut standard, "terminal/terminal.json")).unwrap();
+    assert_eq!(terminal["appearance"]["fontSize"], 16);
+    assert_eq!(terminal["defaultProfileId"], "p1");
+    assert_eq!(
+        terminal["profiles"][0]["commandLine"],
+        r#""C:\Program Files\demo.exe""#
+    );
     assert!(
         standard.manifest().items.iter().all(|item| {
             item.restore_action != backup_core::models::RestoreAction::Copy
@@ -446,7 +466,17 @@ async fn light_create_packs_settings_and_standard_carries_no_secrets() {
     .await
     .unwrap();
 
-    let light = container::Archive::open(&light_output, PASSWORD).unwrap();
+    let mut light = container::Archive::open(&light_output, PASSWORD).unwrap();
+    assert_eq!(
+        archive_file(&mut light, "file-association.json"),
+        br#"{"md":true}"#
+    );
+    let terminal: serde_json::Value =
+        serde_json::from_slice(&archive_file(&mut light, "terminal/terminal.json")).unwrap();
+    assert_eq!(
+        terminal["profiles"][0]["commandLine"],
+        r#""C:\Program Files\demo.exe""#
+    );
     let ids: Vec<&str> = light
         .manifest()
         .items
@@ -458,6 +488,115 @@ async fn light_create_packs_settings_and_standard_carries_no_secrets() {
     assert!(!ids.contains(&"content.notes"));
     assert!(!ids.contains(&"content.mailDb"));
     assert!(!ids.contains(&"vault.file"));
+}
+
+#[tokio::test]
+async fn desktop_settings_round_trip_into_another_data_directory() {
+    let root = tempfile::tempdir().unwrap();
+    let paths = build_paths(root.path());
+    let files = [
+        ("file-association.json", r#"{"md":true}"#),
+        (
+            "md-editor/settings.json",
+            r#"{"view":{"defaultMode":"read","reuseFileWindow":true}}"#,
+        ),
+        (
+            "terminal/terminal.json",
+            r#"{"profiles":[{"id":"p1","commandLine":"pwsh.exe -NoLogo"}],"defaultProfileId":"p1"}"#,
+        ),
+        (
+            ".git-repo/project-icons.json",
+            r#"{"version":1,"entries":{},"suppressed":["D:/repo"]}"#,
+        ),
+        ("browser/links.json", r#"{"links":[]}"#),
+    ];
+    for (name, data) in files {
+        write(&paths.data_dir.join(name), data.as_bytes());
+    }
+    let selected: Vec<String> = [
+        "core.fileAssociation",
+        "core.mdSettings",
+        "core.terminal",
+        "workspace.git",
+        "core.browser",
+    ]
+    .into_iter()
+    .map(String::from)
+    .collect();
+    let output = root.path().join("desktop.whz");
+    let input = create_input(output.clone(), BackupTier::Full, selected.clone(), true);
+    create::run(
+        input,
+        &paths,
+        &app_info(),
+        &mut NoopHooks,
+        &CancelToken::new(),
+        &mut |_| {},
+    )
+    .await
+    .unwrap();
+
+    let target = backup_core::RestorePaths {
+        data_dir: root.path().join("restored"),
+        default_dir: paths.default_dir,
+        backup_dir: paths.backup_dir,
+        home: paths.home,
+        scoop_root: None,
+        scoop_global_root: None,
+        project_root: None,
+    };
+    fs::create_dir_all(&target.data_dir).unwrap();
+    let report = backup_core::restore::apply(
+        &output,
+        PASSWORD,
+        &selected,
+        &target,
+        &app_info(),
+        &CancelToken::new(),
+        &mut |_| {},
+    )
+    .await
+    .unwrap();
+    assert_eq!(report.applied.len(), selected.len());
+    for (name, data) in files {
+        assert_eq!(
+            fs::read_to_string(target.data_dir.join(name)).unwrap(),
+            data
+        );
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn settings_only_modules_do_not_require_database_snapshots() {
+    let root = tempfile::tempdir().unwrap();
+    let paths = build_paths(root.path());
+    write(&paths.data_dir.join("one-mail/settings.json"), b"{}");
+    write(&paths.data_dir.join("moin/settings.json"), b"{}");
+    write(&paths.codeg_data_dir.join("tokens.json"), b"{}");
+    write(&paths.ccs_dir.join("official-seeded"), b"done");
+    let plan = catalog::plan(&plan_input(&paths, BackupTier::Full)).unwrap();
+    let selected = selectable_ids(&plan);
+    assert!(!selected
+        .iter()
+        .any(|id| id == "content.mailDb" || id == "content.moinDb"));
+    let mut hooks = CountingHooks::default();
+    let output = root.path().join("settings-only.whz");
+    create::run(
+        create_input(output.clone(), BackupTier::Full, selected, true),
+        &paths,
+        &app_info(),
+        &mut hooks,
+        &CancelToken::new(),
+        &mut |_| {},
+    )
+    .await
+    .unwrap();
+    assert!(hooks.calls.is_empty());
+    let mut archive = container::Archive::open(&output, PASSWORD).unwrap();
+    assert_eq!(archive_file(&mut archive, "codeg/tokens.json"), b"{}");
+    assert_eq!(archive_file(&mut archive, "ccs/official-seeded"), b"done");
+    assert_eq!(archive_file(&mut archive, "one-mail/settings.json"), b"{}");
+    assert_eq!(archive_file(&mut archive, "moin/settings.json"), b"{}");
 }
 
 #[tokio::test(flavor = "multi_thread")]
