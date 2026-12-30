@@ -673,33 +673,47 @@ fn md_window_label(path: &str) -> String {
 /// already showing that document.
 pub fn open_md_paths(app: &AppHandle, paths: &[String]) {
     for path in paths {
-        if let Err(error) = open_md_window(app, path) {
-            eprintln!("md_file_window_failed path={path} error={error}");
-        }
+        open_md_window(app, path);
     }
 }
 
-fn open_md_window(app: &AppHandle, path: &str) -> tauri::Result<()> {
+fn open_md_window(app: &AppHandle, path: &str) {
     let label = md_window_label(path);
-    if let Some(window) = app.get_webview_window(&label) {
-        let _ = window.unminimize();
-        let _ = window.show();
-        let _ = window.set_focus();
-        return Ok(());
-    }
+    // A second Windows startup forwards argv to the first process through
+    // `WM_COPYDATA` on the single-instance message window. That message runs on
+    // the main thread's event loop; calling WebviewWindowBuilder::build from
+    // inside it would re-enter the Win32 window procedure and hang.
+    let handle = app.clone();
+    let dispatch = app.clone();
+    let path = path.to_string();
+    let _ = dispatch.run_on_main_thread(move || {
+        if let Some(window) = handle.get_webview_window(&label) {
+            let _ = window.unminimize();
+            let _ = window.show();
+            let _ = window.set_focus();
+            return;
+        }
 
-    let encoded: String = url::form_urlencoded::byte_serialize(path.as_bytes()).collect();
-    let url = format!("/md-file-window?path={encoded}");
-    WebviewWindowBuilder::new(app, &label, WebviewUrl::App(url.into()))
-        .title("Markdown")
-        .inner_size(1000.0, 760.0)
-        .min_inner_size(560.0, 400.0)
-        .decorations(false)
-        .transparent(true)
-        .shadow(false)
-        .center()
-        .build()?;
-    Ok(())
+        let encoded: String = url::form_urlencoded::byte_serialize(path.as_bytes()).collect();
+        let url = format!("/md-file-window?path={encoded}");
+        match WebviewWindowBuilder::new(&handle, &label, WebviewUrl::App(url.into()))
+            .title("Markdown")
+            .inner_size(1000.0, 760.0)
+            .min_inner_size(560.0, 400.0)
+            .decorations(false)
+            .transparent(true)
+            .shadow(false)
+            .center()
+            .build()
+        {
+            Ok(window) => {
+                let _ = window.set_focus();
+            }
+            Err(error) => {
+                eprintln!("md_file_window_failed path={path} error={error}");
+            }
+        }
+    });
 }
 
 #[cfg(test)]
