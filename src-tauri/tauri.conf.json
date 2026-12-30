@@ -100,8 +100,8 @@
 			"icons/icon.icns",
 			"icons/icon.ico"
 		],
-		"resources": [
-			"resources/archive-icons/*.ico"
-		]
+		"resources": {
+			"resources/archive-icons/*.ico": "resources/archive-icons"
+		}
 	}
 }

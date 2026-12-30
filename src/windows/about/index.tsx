@@ -93,6 +93,12 @@ const UPSTREAMS: { name: string; license: string; url: string; module: string }[
     module: "src-tauri/src/mcphub",
   },
   {
+    name: "Microsoft.Windows.Console.ConPTY",
+    license: "MIT",
+    url: "https://www.nuget.org/packages/Microsoft.Windows.Console.ConPTY/1.25.260930003",
+    module: "src-tauri/resources/conpty",
+  },
+  {
     name: "moin",
     license: "MIT",
     url: "https://github.com/exxvius/moin",

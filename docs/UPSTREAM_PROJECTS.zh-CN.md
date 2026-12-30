@@ -69,6 +69,7 @@ WingHarness 源自作者自己的私有工作流应用
 | [OneMail](https://github.com/zhihui-hu/one-mail) | AGPL-3.0-only | `one-mail-core`、`one-mail` 页面 | 0.1.0，提交 `181ccb6`；引擎按本仓的存储与命令层重写，界面用本仓组件重建，邮件 HTML 预处理器与 HTML 转文本直接移植；`one-mail-core/UPSTREAM.md` |
 | [mise_gui](https://github.com/likaia/mise_gui) | MIT | `src-tauri/mise-core`、`mise` 页面（`src/pages/mise`） | 1.0.8，提交 `db111d7`；Dart 服务层重写为 Rust，Flutter 界面重写为 React，无相同文件；`mise-core/UPSTREAM.md` |
 | [devdeck](https://github.com/n0t4u404/tauri-plugin-devdeck) | MIT | `src-tauri/vendor/tauri-plugin-devdeck` | 1.0.0，crate 及其仓库被撤下后于 2026-12-01 从 registry 缓存原样内置；仅用于开发调试；`vendor/tauri-plugin-devdeck/UPSTREAM.md` |
+| [Microsoft ConPTY](https://www.nuget.org/packages/Microsoft.Windows.Console.ConPTY/1.25.260930003) | MIT | `src-tauri/resources/conpty` | 1.25.260930003，通过 OpenIDEA 获取的微软签名 DLL 与配套控制台宿主，未经修改；`resources/conpty/UPSTREAM.md` |
 | [Kivo](https://github.com/TrisH0x2A/Kivo) | MIT | `src-tauri/api-core/src/kivo`、`src/lib/api-core/kivo` | 0.4.1，提交 `10a6e48`（2026-10-09）；4 个文件带 MIT 声明头直拷，仅改模块导入路径；`api-core/UPSTREAM.md`、`licenses/Kivo-LICENSE.txt` |
 
 **这一组的说明**

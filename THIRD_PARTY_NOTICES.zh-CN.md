@@ -105,6 +105,16 @@ Claude 聊天页与 `src-tauri/src/commands/claude_history.rs` 是 jetbrains-cc-
 
 `src-tauri/src/mcphub` 改编自 McpHub；每个源文件都保留了归属声明。
 
+### Microsoft Windows Console ConPTY
+
+- 包：[Microsoft.Windows.Console.ConPTY 1.25.260930003](https://www.nuget.org/packages/Microsoft.Windows.Console.ConPTY/1.25.260930003)
+- Copyright (c) Microsoft Corporation. All rights reserved.
+- 许可证：[MIT](./licenses/Microsoft-ConPTY-LICENSE.txt)
+
+Windows 版本在 `resources/conpty` 下随附未经修改的 `conpty.dll`、对应的
+`OpenConsole.exe` 和 `LICENSE.txt`。来源见
+[`UPSTREAM.md`](./src-tauri/resources/conpty/UPSTREAM.md)。
+
 ### mise_gui
 
 - 项目：[mise_gui](https://github.com/likaia/mise_gui)

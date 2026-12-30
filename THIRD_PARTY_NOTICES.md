@@ -152,6 +152,16 @@ Windows-only; macOS and Linux code paths were not carried over.
 `src-tauri/src/mcphub` is adapted from McpHub; every source file keeps its
 attribution header.
 
+### Microsoft Windows Console ConPTY
+
+- Package: [Microsoft.Windows.Console.ConPTY 1.25.260930003](https://www.nuget.org/packages/Microsoft.Windows.Console.ConPTY/1.25.260930003)
+- Copyright (c) Microsoft Corporation. All rights reserved.
+- License: [MIT](./licenses/Microsoft-ConPTY-LICENSE.txt)
+
+Windows builds include the unmodified `conpty.dll` and `OpenConsole.exe` pairs
+and `LICENSE.txt` under `resources/conpty`. See
+[`UPSTREAM.md`](./src-tauri/resources/conpty/UPSTREAM.md) for provenance.
+
 ### mise_gui
 
 - Project: [mise_gui](https://github.com/likaia/mise_gui)

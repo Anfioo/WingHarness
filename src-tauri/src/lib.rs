@@ -11,6 +11,8 @@ pub mod ccs;
 mod codeg;
 mod commands;
 pub mod config;
+#[cfg(windows)]
+mod conpty;
 mod invoke;
 pub mod logging;
 mod mcphub;
@@ -125,6 +127,9 @@ pub fn run() {
 
     let builder = builder
         .setup(|app| {
+            // Both local and Git terminals share portable-pty's first DLL lookup.
+            #[cfg(windows)]
+            conpty::initialize(app.handle());
             // Click handling must be registered before any module can show a
             // notification: the plugin only reports clicks for notifications
             // shown while a listener exists.

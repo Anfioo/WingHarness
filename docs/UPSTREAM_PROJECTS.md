@@ -76,6 +76,7 @@ for the project name (2026-11-05).
 | [OneMail](https://github.com/zhihui-hu/one-mail) | AGPL-3.0-only | `one-mail-core`, `one-mail` page | 0.1.0 at `181ccb6`; engine rewritten for this app's storage and command layers, UI rebuilt on this app's components, and the mail-HTML preparer / HTML-to-text conversion ported directly; `one-mail-core/UPSTREAM.md` |
 | [mise_gui](https://github.com/likaia/mise_gui) | MIT | `src-tauri/mise-core`, `mise` page (`src/pages/mise`) | 1.0.8 at `db111d7`; the Dart service layer rewritten in Rust and the Flutter UI in React, no identical files; `mise-core/UPSTREAM.md` |
 | [devdeck](https://github.com/n0t4u404/tauri-plugin-devdeck) | MIT | `src-tauri/vendor/tauri-plugin-devdeck` | 1.0.0, vendored unchanged from the registry cache on 2026-12-01 after the crate and its repository were withdrawn; development-only; `vendor/tauri-plugin-devdeck/UPSTREAM.md` |
+| [Microsoft ConPTY](https://www.nuget.org/packages/Microsoft.Windows.Console.ConPTY/1.25.260930003) | MIT | `src-tauri/resources/conpty` | 1.25.260930003, unmodified Microsoft-signed DLL and console host pairs via OpenIDEA; `resources/conpty/UPSTREAM.md` |
 | [Kivo](https://github.com/TrisH0x2A/Kivo) | MIT | `src-tauri/api-core/src/kivo`, `src/lib/api-core/kivo` | 0.4.1 at `10a6e48` (2026-10-09); four files copied directly with MIT headers and minimal path rewrites; `api-core/UPSTREAM.md`, `licenses/Kivo-LICENSE.txt` |
 
 **Notes on this group**

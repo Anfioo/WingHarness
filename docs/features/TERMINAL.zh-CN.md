@@ -4,8 +4,9 @@
 是应用中唯一提供原始 shell 的地方——Git 仓库窗口有自己的终端，用于在差异
 旁边运行命令，但本页面是独立的那一个。
 
-终端是一方实现：前端用 xterm，Rust 侧用 `portable-pty`。没有需要署名的
-上游项目，也没有安装 shell 集成——拿到的提示符就是 shell 本身打印的那个。
+终端前端使用 xterm，Rust 侧使用 `portable-pty`。Windows 版本随附
+[Microsoft ConPTY](../../src-tauri/resources/conpty/UPSTREAM.md)。不安装 shell
+集成，提示符由 shell 自己输出。
 
 ## 工作原理
 
@@ -25,9 +26,10 @@ tab closed / page unmounts ──▶ local_shell_kill { sessionId }
 - **启动**以 xterm 网格报告的尺寸，通过 `NativePtySystem::openpty` 打开
   pty。Windows 上 `portable-pty` 使用 ConPTY。没有 `commandLine` 时，shell 在
   Windows 上是 `COMSPEC` 或 `cmd.exe`，其他平台是 `$SHELL` 或 `/bin/sh`，以
-  **无参数、不覆盖工作目录**的方式启动——子进程继承应用进程的环境，并在
-  Windows 上附加终端身份变量（`TERM`、`COLORTERM`、`TERM_PROGRAM`、
-  `WT_SESSION`），让 yazi 这类程序识别 ConPTY 的 Sixel 能力。有
+  **无参数、不覆盖工作目录**的方式启动。Windows 本地 shell 设置
+  `TERM=xterm-256color`、`COLORTERM=truecolor`、`TERM_PROGRAM=WingHarness`，
+  并将 `TERM_PROGRAM_VERSION` 设为应用版本。移除继承的 `WT_SESSION`，让
+  工具探测当前终端的实际能力；调用方显式传入的 `env` 仍优先。有
   `commandLine` 时，按 Windows `CommandLineToArgvW` 规则解析该行并
   直接启动程序，不经过 shell。有 `command` 时，通过 shell 运行该行并退出
   （Scoop 安装器使用这条路）。
@@ -271,14 +273,18 @@ xterm 主题，接受 `hsl` 三元组、`oklch` 和 hex。`<html>` 类上的
    各页面以及 `windows/terminal-profile` 编辑窗口。
 4. 持久化状态属于 `config::dir()/terminal/terminal.json`；设置窗口与配置编辑
    窗口是该文件仅有的写入方。
-5. Windows 不需要额外依赖——ConPTY 随系统提供——但应用不得以早于
-   10 1809 的 Windows 版本为目标构建。
+5. Windows 10 内部版本 19041 及以上在创建第一个 PTY 前，使用
+   `resources/conpty/<arch>` 下配套的 `conpty.dll` 和 `OpenConsole.exe`。
+   `tauri.windows.conf.json` 负责打包运行库和 MIT 许可证。加载器先验证两个文件
+   的哈希，再按绝对路径加载 DLL。较旧的受支持版本（1809 起）或运行库缺失、
+   校验失败时使用默认后端，此时 Sixel 数据可能在到达 xterm 前被丢弃。
 
 ## 常见问题
 
 | 现象                     | 可能原因                                                                |
 | ------------------------ | ----------------------------------------------------------------------- |
 | 标签页空白，没有提示符   | `local_shell_start` 失败；使用配置时命令行或启动目录有误                |
+| ImageMagick 正常退出但无图 | 直接运行 `magick sample.png -colors 64 sixel:-`，检查随包的 ConPTY 文件是否配套，不能只看 `ya env` 或 Chafa |
 | 有输出但按键无反应       | 写调用中的会话 id 不再对应活动会话                                      |
 | 文本显示为乱码           | shell 写出了非 UTF-8 代码页（`chcp 65001` 可修复）                      |
 | 中文或图标显示为方框     | 主字体与备用字体缺字，且列出的回退字体也都不覆盖                        |

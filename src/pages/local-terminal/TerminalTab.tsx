@@ -53,7 +53,6 @@ export function TerminalTab({ sessionId, active, profile, prefs, attempt = 0, on
 
   const onStatusRef = useRef(onStatus);
   const tRef = useRef(t);
-  const autoWrapRef = useRef(prefs.autoWrap);
   // Latest profile for launch options; reading it through a ref keeps a
   // profile change from rebuilding the start callback and restarting the shell.
   const profileRef = useRef(profile);
@@ -86,8 +85,6 @@ export function TerminalTab({ sessionId, active, profile, prefs, attempt = 0, on
       }
       ptyIdRef.current = id;
       onStatusRef.current?.({ status: "ready", detail: null });
-      // Apply auto-wrap on the shell side (DECAWM).
-      if (autoWrapRef.current) void localShellWrite(id, "\x1b[?7h");
     } catch (failure) {
       if (generation !== bootRef.current) return;
       ptyIdRef.current = null;
@@ -136,10 +133,9 @@ export function TerminalTab({ sessionId, active, profile, prefs, attempt = 0, on
   }, [sessionId]);
 
   useEffect(() => {
-    autoWrapRef.current = prefs.autoWrap;
-    if (!ptyIdRef.current) return;
-    void localShellWrite(ptyIdRef.current, prefs.autoWrap ? "\x1b[?7h" : "\x1b[?7l");
-  }, [prefs.autoWrap]);
+    // DECAWM controls the display. Sending it to ConPTY types it into the first command.
+    handleRef.current?.write(prefs.autoWrap ? "\x1b[?7h" : "\x1b[?7l");
+  }, [prefs.autoWrap, attempt]);
 
   // Retry restarts the shell in the same mounted terminal so scrollback and
   // measurement survive.

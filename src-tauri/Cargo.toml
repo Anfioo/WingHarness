@@ -214,6 +214,8 @@ once_cell = "1"
 # The moin settings tab displays the effective system proxy. Reading WinINET's
 # settings is a registry lookup, not another process.
 windows-registry = "0.6"
+# The bundled console host needs Windows 10 build 19041 or newer.
+windows-version = "0.1"
 # The startup section reads the process token (elevation), writes the Run entry,
 # manages the elevated scheduled task through the Task Scheduler COM API, waits
 # for Explorer and for a previous process's exit, and relaunches elevated.
@@ -245,6 +247,7 @@ windows-sys = { version = "0.59", features = [
     "Win32_Foundation",
     "Win32_Storage_FileSystem",
     "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_LibraryLoader",
     "Win32_System_ProcessStatus",
     "Win32_System_Threading",
 ] }

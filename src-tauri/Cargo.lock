@@ -10703,6 +10703,7 @@ dependencies = [
  "windows 0.62.2",
  "windows-registry",
  "windows-sys 0.59.0",
+ "windows-version",
  "wry",
  "zip",
 ]

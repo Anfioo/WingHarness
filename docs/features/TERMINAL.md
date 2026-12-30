@@ -5,9 +5,9 @@ the sidebar under **高级生态** (Ecosystem), and it is the only place in the 
 that gives you a raw shell — the Git repository window has its own terminal for
 running commands next to a diff, but this page is the standalone one.
 
-The terminal is first-party: xterm in the frontend, `portable-pty` in Rust. There
-is no upstream project to attribute and no shell integration installed — the
-prompt you get is the one the shell already prints.
+The terminal uses xterm in the frontend and `portable-pty` in Rust. Windows
+builds include [Microsoft ConPTY](../../src-tauri/resources/conpty/UPSTREAM.md).
+No shell integration is installed — the prompt is the shell's own.
 
 ## How it works
 
@@ -28,11 +28,12 @@ tab closed / page unmounts ──▶ local_shell_kill { sessionId }
 - **Spawn** opens a pty with `NativePtySystem::openpty` at the size the xterm
   grid reports. On Windows `portable-pty` uses ConPTY. Without `commandLine` the
   shell is `COMSPEC` or `cmd.exe` on Windows and `$SHELL` or `/bin/sh` elsewhere,
-  started with **no arguments and no working-directory override** — the child
-  inherits the app process environment plus Windows terminal identity variables
-  (`TERM`, `COLORTERM`, `TERM_PROGRAM`, `WT_SESSION`) so programs like yazi
-  recognise ConPTY's Sixel support. With
-  `commandLine` the line is parsed with the Windows `CommandLineToArgvW` rules
+  started with **no arguments and no working-directory override**. On Windows,
+  local shells get `TERM=xterm-256color`, `COLORTERM=truecolor`,
+  `TERM_PROGRAM=WingHarness` and `TERM_PROGRAM_VERSION` set to the app version.
+  An inherited `WT_SESSION` is removed so tools can probe the actual terminal;
+  explicit `env` overrides still win. With `commandLine` the line is parsed
+  with the Windows `CommandLineToArgvW` rules
   and the program is spawned directly, without a shell. With `command` it runs
   that line through the shell and exits (the Scoop installer uses this).
 - **Working directory**: a non-empty `cwd` sets the child's directory. On Windows
@@ -321,14 +322,19 @@ a token cannot be parsed.
    the pages and the `windows/terminal-profile` editor window.
 4. Persisted state belongs under `config::dir()/terminal/terminal.json`; the
    Settings window and the profile editor window are its only writers.
-5. Windows needs no extra dependency — ConPTY ships with the OS — but the app
-   must not be built for a Windows version older than 10 1809.
+5. On Windows 10 build 19041 and later, load the matching `conpty.dll` and
+   `OpenConsole.exe` pair from `resources/conpty/<arch>` before the first PTY.
+   `tauri.windows.conf.json` packages the files and their MIT license. The
+   loader verifies both hashes before loading the DLL by absolute path. Older
+   supported builds (1809 onward) or a missing or invalid pair use the default
+   backend, which can discard Sixel before xterm ever sees it.
 
 ## Troubleshooting
 
 | Symptom                                  | Likely cause                                                                                                           |
 | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | The tab is blank and no prompt appears   | `local_shell_start` failed; with a profile, the command line or starting directory is wrong                            |
+| ImageMagick exits without showing an image | Run `magick sample.png -colors 64 sixel:-` directly. Check the packaged ConPTY pair, not just `ya env` or Chafa.     |
 | Output appears but keystrokes do nothing | The session id in the write call no longer matches a live session                                                      |
 | Text arrives garbled                     | The shell writes a non-UTF-8 codepage (`chcp 65001` fixes it)                                                          |
 | Chinese or icon glyphs show as boxes     | The primary and fallback fonts lack the glyphs and no listed fallback covers them                                      |

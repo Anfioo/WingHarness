@@ -112,16 +112,14 @@ pub fn local_shell_start(
     if let Some(dir) = cwd.as_deref().map(str::trim).filter(|dir| !dir.is_empty()) {
         cmd.cwd(expand_env_vars(dir));
     }
-    // Programs that draw inline images identify the terminal through these
-    // variables, and ConPTY exposes Windows Terminal's capabilities to them.
-    // Caller-provided values still win.
-    if cfg!(target_os = "windows") {
+    // Let applications probe the actual terminal, not the window that launched us.
+    #[cfg(windows)]
+    {
         cmd.env("TERM", "xterm-256color");
         cmd.env("COLORTERM", "truecolor");
-        cmd.env("TERM_PROGRAM", "Windows Terminal");
-        cmd.env("WT_SESSION", std::env::var("WT_SESSION").unwrap_or_else(|_| {
-            format!("{:08x}-{:04x}-{:04x}-{:04x}-{:012x}", std::process::id(), 0, 0, 0, 0)
-        }));
+        cmd.env("TERM_PROGRAM", "WingHarness");
+        cmd.env("TERM_PROGRAM_VERSION", env!("CARGO_PKG_VERSION"));
+        cmd.env_remove("WT_SESSION");
     }
     if let Some(values) = env {
         for (key, value) in values {
