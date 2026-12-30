@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -434,11 +434,12 @@ export function MdEditorView({ standalonePath }: { standalonePath?: string | nul
   const cursorSnapshotRef = useRef<{ id: string; cursor: MdCursor } | null>(null);
   cursorSnapshotRef.current = activeTab ? { id: activeTab.id, cursor: activeTab.cursor } : null;
 
-  const initialLayoutRef = useRef<Layout | null>(null);
-  if (initialLayoutRef.current === null) {
-    const ratio = settings.view.splitRatio * 100;
-    initialLayoutRef.current = { editor: ratio, preview: 100 - ratio };
-  }
+  // Settings can resolve before the first document. Mount the group with the
+  // same layout we apply on later mode changes, not the startup split ratio.
+  const layout = useMemo<Layout>(() => {
+    const editor = mode === "read" ? 0 : mode === "source" ? 100 : settings.view.splitRatio * 100;
+    return { editor, preview: 100 - editor };
+  }, [mode, settings.view.splitRatio]);
 
   const handleCommand = useCallback((command: MdFileCommand) => {
     const state = useMdEditorStore.getState();
@@ -544,14 +545,9 @@ export function MdEditorView({ standalonePath }: { standalonePath?: string | nul
 
   // The split follows the view mode: the editor is collapsed in read mode and
   // the preview in source mode, without either being unmounted.
-  useEffect(() => {
-    const handle = groupRef.current;
-    if (!handle) return;
-    const ratio = settings.view.splitRatio * 100;
-    if (mode === "read") handle.setLayout({ editor: 0, preview: 100 });
-    else if (mode === "source") handle.setLayout({ editor: 100, preview: 0 });
-    else handle.setLayout({ editor: ratio, preview: 100 - ratio });
-  }, [mode, settings.view.splitRatio]);
+  useLayoutEffect(() => {
+    groupRef.current?.setLayout(layout);
+  }, [activeTabId, layout]);
 
   // Restore the caret and the scroll offset whenever the active tab changes.
   useEffect(() => {
@@ -621,7 +617,7 @@ export function MdEditorView({ standalonePath }: { standalonePath?: string | nul
               id="md-editor-split"
               className="h-full"
               groupRef={groupRef}
-              defaultLayout={initialLayoutRef.current}
+              defaultLayout={layout}
               onLayoutChanged={handleLayoutChanged}
             >
               <Panel id="editor" minSize="0" className="h-full min-w-0 overflow-hidden">
