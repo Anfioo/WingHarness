@@ -11,6 +11,7 @@ import {
   Check,
   CircleAlert,
   Clock,
+  FileArchive,
   FolderOpen,
   FolderOutput,
   FolderSearch,
@@ -278,6 +279,26 @@ export default function ArchiveProgressWindow() {
     : t("archive.progress.extractTitle");
 
   const status = task?.status ?? "pending";
+  const statusTone =
+    status === "succeeded"
+      ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+      : status === "failed"
+        ? "bg-destructive/15 text-destructive"
+        : status === "cancelled"
+          ? "bg-muted text-muted-foreground"
+          : "bg-primary/10 text-primary";
+  const totalTone =
+    status === "succeeded"
+      ? "bg-gradient-to-r from-emerald-500 to-green-500"
+      : status === "failed"
+        ? "bg-gradient-to-r from-rose-500 to-red-500"
+        : status === "cancelled"
+          ? "bg-gradient-to-r from-slate-400 to-zinc-400"
+          : "bg-gradient-to-r from-blue-500 via-sky-500 to-cyan-500";
+  const currentTone =
+    status === "succeeded" || status === "failed" || status === "cancelled"
+      ? totalTone
+      : "bg-gradient-to-r from-emerald-500 to-green-600";
   const StatusIcon = STATUS_ICON[status];
   const percent = clampPercent(task?.progress ?? 0);
   const currentPercent = clampPercent(task?.currentProgress ?? 0);
@@ -335,73 +356,97 @@ export default function ArchiveProgressWindow() {
           </Button>
         </div>
       ) : (
-        <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
-          <ProgressRow
-            percent={percent}
-            time={timeText}
-            tone="bg-primary"
-            ariaLabel={t("archive.progress.total")}
-          />
-          <ProgressRow
-            percent={currentPercent}
-            time={timeText}
-            tone="bg-emerald-600"
-            ariaLabel={t("archive.progress.current")}
-          />
-          <div className="truncate text-sm" title={task.currentFile ?? task.label}>
-            {task.currentFile ?? task.label}
+        <div className="flex min-h-0 flex-1 flex-col gap-3.5 p-5">
+          <div className="flex min-w-0 items-center justify-between gap-3">
+            <span
+              className="text-foreground min-w-0 truncate text-sm font-medium"
+              title={task.label}
+            >
+              {task.label}
+            </span>
+            <span
+              className={cn(
+                "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium",
+                statusTone
+              )}
+            >
+              <StatusIcon
+                className={cn("size-3.5", status === "running" && "motion-safe:animate-spin")}
+              />
+              {percentText}
+            </span>
           </div>
 
-          <div className="border-border flex min-h-16 flex-1 flex-col items-center justify-center gap-2 rounded-md border p-3 text-center text-sm">
-            {passwordNeeded ? (
-              <>
-                <p>{t("archive.tasks.needsPassword")}</p>
-                <div className="flex w-full max-w-xs items-center gap-2">
-                  <Input
-                    type="password"
-                    value={password}
-                    placeholder={t("archive.tasks.password")}
-                    onChange={(event) => setPassword(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter") void unlock();
-                    }}
-                  />
-                  <Button
-                    size="sm"
-                    disabled={busy || password.length === 0}
-                    onClick={() => void unlock()}
-                  >
-                    {t("archive.tasks.unlock")}
-                  </Button>
-                </div>
-              </>
-            ) : status === "failed" ? (
-              <>
-                <div className="flex items-center gap-2">
-                  <StatusIcon className="text-destructive size-4" />
-                  <span>{percentText}</span>
-                </div>
-                {errorLabel && <p className="text-muted-foreground break-words">{errorLabel}</p>}
-              </>
-            ) : (
-              <div className="flex flex-col items-center gap-2">
-                <div className="flex items-center gap-2">
-                  <StatusIcon
-                    className={cn("size-4", status === "running" && "motion-safe:animate-spin")}
-                  />
-                  <span>{percentText}</span>
-                </div>
-                {canStart && (
-                  <Button size="sm" disabled={busy} onClick={() => void startTask()}>
-                    {t("archive.progress.start")}
-                  </Button>
-                )}
+          <div className="bg-card border-border space-y-3 rounded-xl border p-4 shadow-sm">
+            <ProgressRow
+              percent={percent}
+              label={t("archive.progress.total")}
+              time={timeText}
+              tone={totalTone}
+              ariaLabel={t("archive.progress.total")}
+            />
+            <ProgressRow
+              percent={currentPercent}
+              label={t("archive.progress.current")}
+              time={timeText}
+              tone={currentTone}
+              ariaLabel={t("archive.progress.current")}
+            />
+          </div>
+
+          <div className="bg-muted/40 border-border flex min-w-0 items-center gap-2 rounded-lg border px-3 py-2 text-sm">
+            <FileArchive className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
+            <span
+              className="text-foreground min-w-0 truncate font-mono text-xs"
+              title={task.currentFile ?? task.label}
+            >
+              {task.currentFile ?? task.label}
+            </span>
+          </div>
+
+          {passwordNeeded ? (
+            <div className="border-border bg-card rounded-xl border p-4 text-center text-sm">
+              <p className="mb-2">{t("archive.tasks.needsPassword")}</p>
+              <div className="mx-auto flex w-full max-w-xs items-center gap-2">
+                <Input
+                  type="password"
+                  value={password}
+                  placeholder={t("archive.tasks.password")}
+                  onChange={(event) => setPassword(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") void unlock();
+                  }}
+                />
+                <Button
+                  size="sm"
+                  disabled={busy || password.length === 0}
+                  onClick={() => void unlock()}
+                >
+                  {t("archive.tasks.unlock")}
+                </Button>
               </div>
-            )}
-            {actionError && <p className="text-destructive text-xs">{actionError}</p>}
-          </div>
+            </div>
+          ) : status === "failed" ? (
+            <div
+              className="border-border bg-card flex flex-1 flex-col items-center justify-center gap-2 rounded-xl border p-4 text-center text-sm"
+              role="status"
+            >
+              <CircleAlert className="text-destructive size-6" />
+              <span className="font-medium">{percentText}</span>
+              {errorLabel && <p className="text-muted-foreground break-words">{errorLabel}</p>}
+            </div>
+          ) : (
+            <div className="flex flex-1 flex-col items-center justify-center gap-2">
+              {canStart && (
+                <Button size="sm" disabled={busy} onClick={() => void startTask()}>
+                  {t("archive.progress.start")}
+                </Button>
+              )}
+            </div>
+          )}
+          {actionError && <p className="text-destructive text-xs">{actionError}</p>}
 
-          <div className="flex items-center justify-between gap-2">
+          <div className="border-border flex items-center justify-between gap-2 border-t pt-3">
             <div className="flex items-center gap-1">
               <IconToggle
                 label={t("archive.progress.openArchiveLocation")}
@@ -486,20 +531,26 @@ export default function ArchiveProgressWindow() {
 
 function ProgressRow({
   percent,
+  label,
   time,
   tone,
   ariaLabel,
 }: {
   percent: number;
+  label: string;
   time: string;
   tone: string;
   ariaLabel: string;
 }) {
   return (
-    <div className="space-y-1">
-      <div className="flex items-center justify-between text-xs">
-        <span>{`${percent}%`}</span>
-        <span className="tabular-nums">{time}</span>
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between gap-2 text-xs">
+        <span className="text-muted-foreground font-medium">{label}</span>
+        <span className="text-foreground shrink-0 tabular-nums">
+          {`${percent}%`}
+          <span className="text-muted-foreground mx-1.5">·</span>
+          {time}
+        </span>
       </div>
       <div
         role="progressbar"
@@ -507,10 +558,10 @@ function ProgressRow({
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percent}
-        className="bg-muted h-5 w-full overflow-hidden rounded-sm border"
+        className="bg-secondary h-3 w-full overflow-hidden rounded-full shadow-inner"
       >
         <div
-          className={cn("h-full transition-all duration-150", tone)}
+          className={cn("h-full rounded-full transition-all duration-150", tone)}
           style={{ width: `${percent}%` }}
         />
       </div>
