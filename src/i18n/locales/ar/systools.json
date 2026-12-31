@@ -847,7 +847,7 @@
         "all": "كل المصادر",
         "registry": "السجل",
         "store": "Microsoft Store",
-        "winget": "مديرو الحزم"
+        "packages": "مديرو الحزم"
       },
       "sort": "الفرز حسب",
       "sortName": "الاسم",

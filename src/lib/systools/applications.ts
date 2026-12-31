@@ -585,8 +585,8 @@ export async function systoolsApplicationIcons(paths: string[]): Promise<Applica
 // Presentation helpers (pure and unit-friendly)
 // ---------------------------------------------------------------------------
 
-export type ApplicationSourceGroup = "registry" | "store" | "winget";
-export type ApplicationSourceFilter = ApplicationSourceGroup | "all";
+export type ApplicationSourceFilter =
+  "all" | "registry" | "store" | "packages" | "winget" | "steam" | "scoop" | "chocolatey";
 export type ApplicationSort = "name" | "size" | "installDate";
 export type ApplicationSortDirection = "asc" | "desc";
 
@@ -596,34 +596,23 @@ export interface ApplicationFilter {
   source: ApplicationSourceFilter;
 }
 
-const SOURCE_GROUP_BY_KIND: Record<ApplicationUninstallInventorySource, ApplicationSourceGroup> = {
-  windowsRegistry: "registry",
-  windowsMsi: "registry",
-  windowsAppx: "store",
-  winget: "winget",
-  steam: "winget",
-  scoop: "winget",
-  chocolatey: "winget",
-};
-
-const SOURCE_GROUP_PRIORITY: readonly ApplicationSourceGroup[] = ["registry", "store", "winget"];
-
 /** i18n key suffix for an inventory source label. */
 export function applicationSourceLabelKey(source: ApplicationUninstallInventorySource): string {
   return source;
 }
 
-/**
- * Collapses every inventory source onto the three source-filter buckets and
- * returns the most specific one (registry, then store, then package manager).
- */
-export function groupSourceKinds(
-  candidate: Pick<ApplicationUninstallCandidate, "sourceIdentities">
-): ApplicationSourceGroup {
-  const groups = new Set(
-    candidate.sourceIdentities.map((identity) => SOURCE_GROUP_BY_KIND[identity.source])
-  );
-  return SOURCE_GROUP_PRIORITY.find((group) => groups.has(group)) ?? "registry";
+/** A merged application can match several filters but occupies just one row. */
+export function matchesApplicationSource(
+  identities: readonly ApplicationUninstallSourceIdentity[],
+  filter: ApplicationSourceFilter
+): boolean {
+  if (filter === "all") return true;
+  return identities.some(({ source }) => {
+    if (filter === "registry") return source === "windowsRegistry" || source === "windowsMsi";
+    if (filter === "store") return source === "windowsAppx";
+    if (filter === "packages") return ["winget", "steam", "scoop", "chocolatey"].includes(source);
+    return source === filter;
+  });
 }
 
 /** Bytes shown for one catalog row; component totals win over catalog estimates. */
@@ -710,7 +699,7 @@ export function filterApplications(
   const query = filter.query.trim().toLocaleLowerCase();
   return applications.filter((candidate) => {
     if (filter.publisher && candidate.publisher !== filter.publisher) return false;
-    if (filter.source !== "all" && groupSourceKinds(candidate) !== filter.source) return false;
+    if (!matchesApplicationSource(candidate.sourceIdentities, filter.source)) return false;
     if (!query) return true;
     const identity = [candidate.name, candidate.publisher, candidate.primaryIdentifier].filter(
       (value): value is string => Boolean(value)

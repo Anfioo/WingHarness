@@ -847,7 +847,7 @@
         "all": "所有來源",
         "registry": "登錄檔",
         "store": "Microsoft Store",
-        "winget": "套件管理員"
+        "packages": "套件管理員"
       },
       "sort": "排序依據",
       "sortName": "名稱",

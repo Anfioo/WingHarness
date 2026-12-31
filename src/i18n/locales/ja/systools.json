@@ -847,7 +847,7 @@
         "all": "すべてのソース",
         "registry": "レジストリ",
         "store": "Microsoft Store",
-        "winget": "パッケージマネージャー"
+        "packages": "パッケージマネージャー"
       },
       "sort": "並び替え",
       "sortName": "名前",

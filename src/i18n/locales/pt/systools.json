@@ -847,7 +847,7 @@
         "all": "Todas as origens",
         "registry": "Registro",
         "store": "Microsoft Store",
-        "winget": "Gerenciadores de pacotes"
+        "packages": "Gerenciadores de pacotes"
       },
       "sort": "Ordenar por",
       "sortName": "Nome",

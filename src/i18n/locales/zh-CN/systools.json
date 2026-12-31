@@ -847,7 +847,7 @@
         "all": "全部来源",
         "registry": "注册表",
         "store": "Microsoft Store",
-        "winget": "包管理器"
+        "packages": "包管理器"
       },
       "sort": "排序",
       "sortName": "名称",

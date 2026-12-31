@@ -847,7 +847,7 @@
         "all": "All sources",
         "registry": "Registry",
         "store": "Microsoft Store",
-        "winget": "Package managers"
+        "packages": "Package managers"
       },
       "sort": "Sort by",
       "sortName": "Name",

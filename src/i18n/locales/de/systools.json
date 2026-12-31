@@ -847,7 +847,7 @@
         "all": "Alle Quellen",
         "registry": "Registry",
         "store": "Microsoft Store",
-        "winget": "Paketmanager"
+        "packages": "Paketmanager"
       },
       "sort": "Sortieren nach",
       "sortName": "Name",
