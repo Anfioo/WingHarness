@@ -740,12 +740,12 @@ pub fn prepare_collection_for_kivo_export(
 }
 
 #[derive(Default)]
-pub(crate) struct ExportFolderNode<'a> {
+struct ExportFolderNode<'a> {
     requests: Vec<&'a RequestRecord>,
     children: BTreeMap<String, ExportFolderNode<'a>>,
 }
 
-pub fn build_export_folder_tree<'a>(requests: &'a [RequestRecord]) -> ExportFolderNode<'a> {
+fn build_export_folder_tree<'a>(requests: &'a [RequestRecord]) -> ExportFolderNode<'a> {
     fn normalize_folder_segments(path: &str) -> Vec<String> {
         path.split('/')
             .map(|segment| segment.trim())
