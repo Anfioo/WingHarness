@@ -134,6 +134,8 @@ systools_analysis_scan { path, refresh, excludedPaths, excludedNames, scanMode }
 
 WinGet 仅对标准目录下已核实的当前用户便携包启用专用卸载，不以名称匹配作为依据。Scoop 支持用户默认目录和项目配置的 ScoopCurrent 链接。
 
+Chocolatey 支持 ProgramData 标准安装目录，按包 ID 和版本卸载。
+
 **删除保护。** 卷根、驱动器根、Windows 目录、Program Files 与 shell 文件夹不能
 作为清理根被拒绝；系统托管文件与任何链接背后的对象不能作为目标。
 

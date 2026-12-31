@@ -158,6 +158,8 @@ registry groups and the usual data roots, bounded to 500 candidates, 20 s and
 
 WinGet uses verified per-user portable registrations under the standard installation root, not display-name matches. Scoop supports the current user’s default directory and the configured ScoopCurrent link.
 
+Chocolatey uses the standard ProgramData installation and exact package ID and version.
+
 **Delete safeguards.** Volume roots, drive roots, the Windows directory, Program
 Files and shell folders are refused as cleanup roots; system-managed files and
 anything behind a link are refused as targets.

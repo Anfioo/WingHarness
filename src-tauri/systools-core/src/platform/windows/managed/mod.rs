@@ -1,4 +1,5 @@
 //! Only backend-discovered package records can authorize a manager launch.
+mod chocolatey;
 mod scoop;
 
 use crate::applications::running_identity::path_identity_key;
@@ -25,13 +26,14 @@ pub(crate) struct Package {
 fn discover(source: Source, cancel: &Cancellation) -> Result<Vec<Package>, String> {
     match source {
         Source::Scoop => scoop::discover(cancel),
+        Source::Chocolatey => chocolatey::discover(cancel),
         _ => Err("Unknown package source".into()),
     }
 }
 
 pub(super) fn collect(apps: &mut Vec<InstalledApplication>, cancel: &Cancellation) -> bool {
     let mut complete = true;
-    for source in [Source::Scoop] {
+    for source in [Source::Scoop, Source::Chocolatey] {
         if cancel.is_cancelled() {
             return false;
         }
@@ -177,6 +179,7 @@ pub(super) fn execute(package: &Package, cancel: &Cancellation) -> Result<(), Er
     }
     match package.source {
         Source::Scoop => scoop::launch(package),
+        Source::Chocolatey => chocolatey::launch(package),
         Source::Winget => return super::inventory::launch_winget(package),
         _ => return Err(Error::Unsupported),
     }
