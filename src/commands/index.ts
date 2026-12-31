@@ -164,6 +164,7 @@ export type {
   ProxyConfig,
   ProxyMode,
   ProxyStatus,
+  SystemConfig,
   VaultConfig,
 } from "./services/config/types";
 export {
@@ -202,7 +203,7 @@ export type {
 export { greet } from "./services/greet";
 export { previewBytes, previewMetadata } from "./services/file-preview";
 export type { PreviewMeta } from "./services/file-preview";
-export { openDevtools } from "./services/devtools";
+export { devtoolsStatus, openDevtools, type DevToolsStatus } from "./services/devtools";
 export { notesDelete, notesList, notesMkdir, notesRename, notesWrite } from "./services/notes";
 export type { NoteFile, NoteTree } from "./services/notes";
 export {

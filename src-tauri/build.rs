@@ -360,6 +360,7 @@ const COMMANDS: &[&str] = &[
     "discard_file",
     "discard_line",
     "discard_staged_all",
+    "devtools_status",
     "discard_staged_file",
     "download_and_install_update",
     "editor_open",

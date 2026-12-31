@@ -22,6 +22,15 @@ export interface AppConfig {
   networked: boolean;
   /** Whether the main window's sidebar draws its scrollbar; hidden by default. */
   sidebarScrollbar: boolean;
+  /** System page: log verbosity and WebView inspector switches. */
+  system: SystemConfig;
+}
+
+export type LogLevel = "off" | "warn" | "info" | "debug";
+
+export interface SystemConfig {
+  logLevel: LogLevel;
+  devTools: boolean;
 }
 
 /** The credential vault's settings; `0` minutes means never lock automatically. */

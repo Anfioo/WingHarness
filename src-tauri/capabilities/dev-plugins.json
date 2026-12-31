@@ -23,5 +23,5 @@
     "backup",
     "preview"
   ],
-  "permissions": ["pilot:default", "devdeck:default"]
+  "permissions": ["pilot:default", "devdeck:default", "log:default"]
 }

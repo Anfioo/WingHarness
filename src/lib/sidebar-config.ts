@@ -49,6 +49,7 @@ const GROUP_NAV_KEYS: Record<AppRouteGroup, keyof SidebarNav> = {
   codeg: "groupCodeg",
   // Same deal again: the keyboard statistics page is listed in 「其他」.
   keyboardView: "groupKeyboardView",
+  system: "groupSystem",
 };
 
 /** Id of the computed 「其他」 group; never written to the layout file. */

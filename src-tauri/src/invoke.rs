@@ -54,6 +54,9 @@ pub(crate) fn guard_agent_commands<R: tauri::Runtime>(
                 return true;
             }
         }
+        if !crate::commands::devtools::devtools_gate(&invoke) {
+            return true;
+        }
         handler(invoke)
     }
 }
@@ -168,6 +171,7 @@ macro_rules! all_commands {
                 crate::commands::db::db_tables,
                 crate::commands::db::db_test,
                 crate::commands::db::db_window_tabs,
+                crate::commands::devtools::devtools_status,
                 crate::commands::devtools::open_devtools,
                 crate::commands::greet::greet,
                 api_core::commands::api_app_version,

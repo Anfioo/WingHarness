@@ -2806,5 +2806,25 @@
     "progressFailedStatus": "Échec",
     "progressFailedDetail": "Impossible d'exécuter la démo de progression. Relancez-la pour réessayer.",
     "progressValue": "{{percent}} % terminé"
+  },
+  "system": {
+    "title": "Système",
+    "description": "Niveau de journalisation et accès aux outils de développement WebView. Les modifications prennent effet après un redémarrage.",
+    "loadFailed": "Échec du chargement des paramètres système.",
+    "logLevelLabel": "Niveau de journal",
+    "logLevelHint": "Contrôle le détail écrit dans wingharness.log ; les bibliothèques tierces ne dépassent jamais Warn. Redémarrage requis.",
+    "levelOff": "Désactivé",
+    "levelWarn": "Avertissement (par défaut)",
+    "levelInfo": "Info",
+    "levelDebug": "Débogage",
+    "devToolsLabel": "Accès aux outils de développement",
+    "devToolsHint": "Affiche l’icône de la barre de titre, l’élément du menu contextuel et le raccourci F12 pour ouvrir l’inspecteur WebView de la fenêtre. Redémarrage requis.",
+    "devToolsUnavailable": "Cette version n’inclut pas l’inspecteur WebView.",
+    "pendingTitle": "Redémarrer pour appliquer les paramètres système",
+    "restartNow": "Redémarrer maintenant",
+    "openLogDir": "Ouvrir le dossier des journaux",
+    "logDirHint": "Les journaux se trouvent dans le dossier logs du répertoire de données.",
+    "saved": "Paramètres système enregistrés. Redémarrage requis.",
+    "saveFailed": "Échec de l’enregistrement des paramètres système."
   }
 }

@@ -2804,5 +2804,25 @@
     "progressFailedStatus": "Failed",
     "progressFailedDetail": "Could not run the progress demo. Start it again to retry.",
     "progressValue": "{{percent}}% complete"
+  },
+  "system": {
+    "title": "System",
+    "description": "Log verbosity and WebView developer tools entry points. Changes take effect after a restart.",
+    "loadFailed": "Failed to load system settings.",
+    "logLevelLabel": "Log level",
+    "logLevelHint": "Controls the detail written to wingharness.log; third-party libraries never log above Warn. Takes effect after a restart.",
+    "levelOff": "Off",
+    "levelWarn": "Warning (default)",
+    "levelInfo": "Info",
+    "levelDebug": "Debug",
+    "devToolsLabel": "Developer tools entry points",
+    "devToolsHint": "Show the title bar icon, context menu item and F12 shortcut for opening this window’s WebView inspector. Takes effect after a restart.",
+    "devToolsUnavailable": "This build does not include the WebView inspector.",
+    "pendingTitle": "Restart to apply system settings",
+    "restartNow": "Restart now",
+    "openLogDir": "Open log folder",
+    "logDirHint": "Logs live under the logs folder of the data directory: wingharness.log, panic.log and crashes dumps.",
+    "saved": "System settings saved. Restart to apply.",
+    "saveFailed": "Failed to save system settings."
   }
 }

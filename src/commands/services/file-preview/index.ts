@@ -45,8 +45,8 @@ export async function previewBytes(path: string, root?: string): Promise<Uint8Ar
       path,
     });
     return new Uint8Array(bytes);
-  } catch (error) {
-    console.error("操作失败：", error);
-    throw error;
+  } catch (cause) {
+    console.error("Command failed: preview_bytes", cause);
+    throw cause;
   }
 }

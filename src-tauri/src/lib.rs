@@ -51,7 +51,8 @@ use tauri_plugin_pilot as _;
 fn with_dev_plugins<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
     let mut builder = builder;
     // DevTools installs the tracing subscriber its plugin reads from, so its
-    // `init` runs before it is mounted.
+    // `init` runs before it is mounted. `tauri-plugin-log` attaches the `log`
+    // logger during setup, which DevTools bridges to tracing automatically.
     if dev_flag("WH_DEVTOOLS") {
         builder = builder.plugin(tauri_plugin_devtools::init());
     }
@@ -68,7 +69,7 @@ fn with_dev_plugins<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Bui
 /// variable, leaves it off.
 #[cfg(all(feature = "dev-instrumentation", debug_assertions))]
 fn dev_flag(name: &str) -> bool {
-    std::env::var(name).is_ok_and(|value| value == "1" || value.eq_ignore_ascii_case("true"))
+    crate::config::dev_flag(name)
 }
 
 /// Build the `main` window from its `tauri.conf.json` record. It is declared
@@ -115,6 +116,10 @@ pub(crate) fn show_or_create_main_window<R: tauri::Runtime>(
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Install the panic hook before Tauri initialises, so any panic during
+    // startup is captured in `logs/panic.log` even in a packaged build.
+    logging::install_panic_hook();
+
     // Development-only instrumentation: the resource monitor, CrabNebula
     // DevTools and the tauri-pilot bridge. The feature is enabled for `tauri
     // dev` by `scripts/tauri.mjs`; inside it each plugin is registered only
@@ -134,6 +139,9 @@ pub fn run() {
             // notification: the plugin only reports clicks for notifications
             // shown while a listener exists.
             notifications::init(app.handle());
+            // Configure WER LocalDumps for hard crashes once the data directory
+            // is known, so access violations and stack overflows produce a dump.
+            logging::install_crash_dumps(app.handle());
             // A cold start from a registered Markdown file opens that document
             // in its own window and leaves `main` in the tray.
             let startup_args: Vec<String> = std::env::args().skip(1).collect();
@@ -147,6 +155,7 @@ pub fn run() {
             let config_dir = app.path().app_config_dir().ok();
             if let Some(dir) = config_dir {
                 config::init(dir);
+                logging::attach_file_target(app.handle());
                 // The archive settings are read while routing the startup argv, so
                 // the directory has to be published before the main window check.
                 let _ = archive_core::paths::CONFIG_DIR.set(config::dir().join("archive"));
@@ -469,6 +478,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(logging::plugin())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(plugins::system_tray::init());
 

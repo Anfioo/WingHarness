@@ -2802,5 +2802,25 @@
     "progressFailedStatus": "失败",
     "progressFailedDetail": "进度演示失败，点「再次运行」重试。",
     "progressValue": "已完成 {{percent}}%"
+  },
+  "system": {
+    "title": "系统",
+    "description": "日志级别与 WebView 开发者工具入口。修改后需重启生效。",
+    "loadFailed": "加载系统设置失败。",
+    "logLevelLabel": "日志级别",
+    "logLevelHint": "控制 wingharness.log 中记录的详细程度；第三方库日志始终不超过 Warn。重启生效。",
+    "levelOff": "关闭",
+    "levelWarn": "警告（默认）",
+    "levelInfo": "信息",
+    "levelDebug": "调试",
+    "devToolsLabel": "开发者工具入口",
+    "devToolsHint": "开启后显示标题栏图标、右键菜单项和 F12 快捷键，用于打开当前窗口的 WebView 检查器。重启生效。",
+    "devToolsUnavailable": "此构建不支持 WebView 检查器。",
+    "pendingTitle": "重启以应用系统设置",
+    "restartNow": "立即重启",
+    "openLogDir": "打开日志目录",
+    "logDirHint": "日志文件位于数据目录的 logs 子文件夹，包括 wingharness.log、panic.log 和 crashes 崩溃转储。",
+    "saved": "系统设置已保存。重启生效。",
+    "saveFailed": "保存系统设置失败。"
   }
 }

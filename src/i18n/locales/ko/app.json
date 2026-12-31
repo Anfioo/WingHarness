@@ -2804,5 +2804,25 @@
     "progressFailedStatus": "실패",
     "progressFailedDetail": "진행률 데모를 실행할 수 없습니다. 다시 시작하여 재시도하세요.",
     "progressValue": "{{percent}}% 완료"
+  },
+  "system": {
+    "title": "시스템",
+    "description": "로그 수준 및 WebView 개발자 도구 진입점. 변경 사항은 재시작 후 적용됩니다.",
+    "loadFailed": "시스템 설정을 불러오지 못했습니다.",
+    "logLevelLabel": "로그 수준",
+    "logLevelHint": "wingharness.log에 기록되는 상세 정도를 제어합니다. 타사 라이브러리는 항상 Warn 이하입니다. 재시작 후 적용됩니다.",
+    "levelOff": "끄기",
+    "levelWarn": "경고(기본값)",
+    "levelInfo": "정보",
+    "levelDebug": "디버그",
+    "devToolsLabel": "개발자 도구 진입점",
+    "devToolsHint": "현재 창의 WebView 검사기를 여는 제목 표시줄 아이콘, 컨텍스트 메뉴 항목 및 F12 단축키를 표시합니다. 재시작 후 적용됩니다.",
+    "devToolsUnavailable": "이 빌드에는 WebView 검사기가 포함되어 있지 않습니다.",
+    "pendingTitle": "재시작하여 시스템 설정 적용",
+    "restartNow": "지금 재시작",
+    "openLogDir": "로그 폴더 열기",
+    "logDirHint": "로그는 데이터 디렉터리의 logs 폴더에 있습니다.",
+    "saved": "시스템 설정이 저장되었습니다. 재시작 후 적용됩니다.",
+    "saveFailed": "시스템 설정을 저장하지 못했습니다."
   }
 }

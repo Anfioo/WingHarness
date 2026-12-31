@@ -2806,5 +2806,25 @@
     "progressFailedStatus": "Error",
     "progressFailedDetail": "No se pudo ejecutar la demostración de progreso. Iníciala de nuevo para reintentar.",
     "progressValue": "{{percent}}% completado"
+  },
+  "system": {
+    "title": "Sistema",
+    "description": "Nivel de registro y accesos a las herramientas de desarrollo de WebView. Los cambios se aplican tras reiniciar.",
+    "loadFailed": "No se pudieron cargar los ajustes del sistema.",
+    "logLevelLabel": "Nivel de registro",
+    "logLevelHint": "Controla el detalle escrito en wingharness.log; las bibliotecas externas nunca superan Warn. Reinicio necesario.",
+    "levelOff": "Desactivado",
+    "levelWarn": "Advertencia (predeterminado)",
+    "levelInfo": "Información",
+    "levelDebug": "Depuración",
+    "devToolsLabel": "Accesos a herramientas de desarrollo",
+    "devToolsHint": "Muestra el icono de la barra de título, la opción del menú contextual y F12 para abrir el inspector WebView. Reinicio necesario.",
+    "devToolsUnavailable": "Esta compilación no incluye el inspector WebView.",
+    "pendingTitle": "Reiniciar para aplicar los ajustes del sistema",
+    "restartNow": "Reiniciar ahora",
+    "openLogDir": "Abrir carpeta de registros",
+    "logDirHint": "Los registros están en la carpeta logs del directorio de datos.",
+    "saved": "Ajustes del sistema guardados. Reinicio necesario.",
+    "saveFailed": "No se pudieron guardar los ajustes del sistema."
   }
 }

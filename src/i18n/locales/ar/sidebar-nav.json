@@ -325,6 +325,14 @@
       "scope": "Local keyboard and mouse stats / single page",
       "description": "Local keyboard and mouse statistics: when enabled, counts keystrokes, mouse clicks, scrolls and travel distance while the app runs, with a keycap heatmap, Top 10 and trend charts for today, the last 7 days, this month and this year. Collection is off by default and stores only key codes, never typed text.",
       "items": ["Keycap heatmap", "Four date ranges", "Top 10", "Trend chart"]
+    },
+    "system": {
+      "navLabel": "النظام",
+      "title": "النظام / السجلات والتصحيح",
+      "scope": "إدارة مستوى تسجيل التطبيق ووصول أدوات مطوري WebView. يُطبّق الإعدادان بعد إعادة التشغيل.",
+      "description": "إدارة مستوى تسجيل التطبيق ووصول أدوات مطوري WebView. يُطبّق الإعدادان بعد إعادة التشغيل.",
+      "items": ["مستوى التسجيل", "أدوات المطوري", "إعادة التشغيل مطلوبة"]
     }
-  }
+  },
+  "groupSystem": "النظام"
 }
