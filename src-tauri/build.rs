@@ -815,7 +815,6 @@ const COMMANDS: &[&str] = &[
     "systools_duplicates_delete",
     "systools_duplicates_page",
     "systools_duplicates_scan",
-    "systools_file_icons",
     "systools_filter_directory_paths",
     "systools_large_files_cancel",
     "systools_large_files_delete",

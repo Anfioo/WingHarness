@@ -862,7 +862,6 @@ macro_rules! all_commands {
                 systools_core::commands::systools_open_analysis_entry,
                 systools_core::commands::systools_open_large_file_entry,
                 systools_core::commands::systools_open_duplicate_entry,
-                systools_core::commands::systools_file_icons,
                 systools_core::commands::systools_prefs_get,
                 systools_core::commands::systools_prefs_set,
                 server_core::commands::server_profiles_list,
