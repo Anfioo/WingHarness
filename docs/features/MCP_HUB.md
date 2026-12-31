@@ -10,6 +10,8 @@ implementation is adapted from [McpHub](https://github.com/Soflutionltd/McpHub)
 (MIT); the upstream HTML dashboard is replaced by Tauri commands, and the server
 runs in-process rather than as a separate binary.
 
+Messages must be individual JSON-RPC 2.0 requests. Invalid JSON returns `-32700`; invalid versions or envelopes return `-32600`. Valid notifications receive no RPC reply.
+
 ## The endpoint
 
 | Property | Value |

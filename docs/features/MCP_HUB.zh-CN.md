@@ -9,6 +9,8 @@
 [McpHub](https://github.com/Soflutionltd/McpHub)（MIT）；上游的 HTML 面板由 Tauri
 命令取代，服务器在本进程内运行，而不是独立的二进制。
 
+消息必须是单条 JSON-RPC 2.0 请求。无效 JSON 返回 `-32700`，版本不符或请求结构无效返回 `-32600`。合法通知不返回 RPC 响应。
+
 ## 端点
 
 | 属性 | 取值 |

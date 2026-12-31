@@ -92,7 +92,7 @@ pub async fn start_sse_server(proxy: Arc<ProxyServer>, port: u16) -> Result<(), 
 struct MiniRequest {
     method: String,
     path: String,
-    body: String,
+    body: Vec<u8>,
     authorization: Option<String>,
 }
 
@@ -141,7 +141,9 @@ async fn read_request(stream: &mut TcpStream) -> Result<Option<MiniRequest>, Str
     }
 
     // Read remaining body bytes if the headers advertised a longer body.
-    let target = body_offset + content_length;
+    let target = body_offset
+        .checked_add(content_length)
+        .ok_or("Invalid Content-Length")?;
     if target > buf.len() {
         buf.resize(target, 0);
     }
@@ -169,11 +171,7 @@ async fn read_request(stream: &mut TcpStream) -> Result<Option<MiniRequest>, Str
     Ok(Some(MiniRequest {
         method: parts[0].to_string(),
         path: parts[1].to_string(),
-        body: if content_length > 0 {
-            String::from_utf8_lossy(&buf[body_offset..total_read]).to_string()
-        } else {
-            String::new()
-        },
+        body: buf[body_offset..target].to_vec(),
         authorization,
     }))
 }
