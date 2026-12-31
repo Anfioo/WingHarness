@@ -58,6 +58,10 @@ tab closed / page unmounts ──▶ local_shell_kill { sessionId }
 启动代计数器防止被取代的挂载启动第二个 shell，这也覆盖了 React 开发模式的
 双重挂载。
 
+`XtermHost` 包装了 `FitAddon.fit()`：页面不可见（窗口最小化或缓存页隐藏）
+且容器尺寸为零时，不会把 xterm 网格缩成极小的 2×1。ConPTY 在网格骤缩时会
+截断当前提示符行，恢复尺寸后无法补回；页面重新可见时再按容器实际尺寸重新适配。
+
 标签条有一个 `+` 按钮和一个 `▾` 菜单：
 
 - 页面上打开的第一个标签页始终是默认 shell。
