@@ -387,7 +387,27 @@
       "previewKeyMissing": "未載入",
       "previewSaveFailed": "無法儲存預覽快速鍵。"
     },
-    "retry": "重試"
+    "retry": "重試",
+    "system": {
+      "loadFailed": "載入系統設定失敗。",
+      "logLevelLabel": "日誌層級",
+      "logLevelHint": "控制 wingharness.log 中記錄的詳細程度；協力廠商程式庫日誌始終不超過 Warn。重新啟動生效。",
+      "levelOff": "關閉",
+      "levelWarn": "警告（預設）",
+      "levelInfo": "資訊",
+      "levelDebug": "偵錯",
+      "devToolsLabel": "開發者工具入口",
+      "devToolsHint": "開啟後顯示標題欄圖示、右鍵功能表項目與 F12 快速鍵，用於開啟目前視窗的 WebView 檢查器。重新啟動生效。",
+      "devToolsUnavailable": "此組建不支援 WebView 檢查器。",
+      "pendingTitle": "重新啟動以套用系統設定",
+      "restartNow": "立即重新啟動",
+      "openLogDir": "開啟日誌目錄",
+      "logDirHint": "日誌檔案位於資料目錄的 logs 子資料夾，包括 wingharness.log、panic.log 與 crashes 崩潰轉儲。",
+      "saved": "系統設定已儲存。重新啟動生效。",
+      "saveFailed": "儲存系統設定失敗。",
+      "title": "系统",
+      "description": "控制 wingharness.log 中記錄的詳細程度；協力廠商程式庫日誌始終不超過 Warn。重新啟動生效。"
+    }
   },
   "shortcutField": {
     "placeholder": "按一下以設定",
@@ -2804,25 +2824,5 @@
     "progressFailedStatus": "失敗",
     "progressFailedDetail": "無法執行進度示範。請再次開始以重試。",
     "progressValue": "已完成 {{percent}}%"
-  },
-  "system": {
-    "title": "系統",
-    "description": "日誌層級與 WebView 開發者工具入口。修改後需重新啟動生效。",
-    "loadFailed": "載入系統設定失敗。",
-    "logLevelLabel": "日誌層級",
-    "logLevelHint": "控制 wingharness.log 中記錄的詳細程度；協力廠商程式庫日誌始終不超過 Warn。重新啟動生效。",
-    "levelOff": "關閉",
-    "levelWarn": "警告（預設）",
-    "levelInfo": "資訊",
-    "levelDebug": "偵錯",
-    "devToolsLabel": "開發者工具入口",
-    "devToolsHint": "開啟後顯示標題欄圖示、右鍵功能表項目與 F12 快速鍵，用於開啟目前視窗的 WebView 檢查器。重新啟動生效。",
-    "devToolsUnavailable": "此組建不支援 WebView 檢查器。",
-    "pendingTitle": "重新啟動以套用系統設定",
-    "restartNow": "立即重新啟動",
-    "openLogDir": "開啟日誌目錄",
-    "logDirHint": "日誌檔案位於資料目錄的 logs 子資料夾，包括 wingharness.log、panic.log 與 crashes 崩潰轉儲。",
-    "saved": "系統設定已儲存。重新啟動生效。",
-    "saveFailed": "儲存系統設定失敗。"
   }
 }

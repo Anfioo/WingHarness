@@ -26,7 +26,6 @@ import {
   Sparkles,
   SquareTerminal,
   Wrench,
-  Wrench as SystemIcon,
   Zap,
 } from "lucide-react";
 import type { ComponentType, CSSProperties } from "react";
@@ -68,7 +67,6 @@ export type SidebarNav = {
   groupMise: string;
   groupCodeg: string;
   groupKeyboardView: string;
-  groupSystem: string;
   groupOther: string;
   labelFields: {
     name: string;
@@ -117,8 +115,7 @@ export type AppRouteGroup =
   | "moin"
   | "mise"
   | "codeg"
-  | "keyboardView"
-  | "system";
+  | "keyboardView";
 
 /**
  * 侧栏 / 页头用的图标。大多是 lucide 图标，但 CC Switch 用它自己的品牌 logo
@@ -159,8 +156,7 @@ export type AppRouteId =
   | "codeg"
   | "codegDev"
   | "browser"
-  | "keyboardView"
-  | "system";
+  | "keyboardView";
 
 export type AppRoute = {
   id: AppRouteId;
@@ -547,17 +543,6 @@ const routeTable: AppRoute[] = [
     icon: Keyboard,
     scope: "本机键鼠统计 / 单页",
     items: ["键帽热力图", "四档周期", "Top 10", "趋势图"],
-  },
-  {
-    id: "system",
-    group: "system",
-    path: "/system",
-    title: "系统",
-    navLabel: "系统",
-    description: "应用日志级别与 WebView 开发者工具入口设置，修改后需重启生效。",
-    icon: SystemIcon,
-    scope: "系统 / 日志与调试",
-    items: ["日志级别", "开发者工具入口", "重启生效"],
   },
 ];
 

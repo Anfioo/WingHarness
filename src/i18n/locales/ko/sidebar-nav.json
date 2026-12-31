@@ -289,14 +289,6 @@
       "scope": "Local keyboard and mouse stats / single page",
       "description": "Local keyboard and mouse statistics: when enabled, counts keystrokes, mouse clicks, scrolls and travel distance while the app runs, with a keycap heatmap, Top 10 and trend charts for today, the last 7 days, this month and this year. Collection is off by default and stores only key codes, never typed text.",
       "items": ["Keycap heatmap", "Four date ranges", "Top 10", "Trend chart"]
-    },
-    "system": {
-      "navLabel": "시스템",
-      "title": "시스템 / 로그 및 디버깅",
-      "scope": "응용 프로그램 로그 수준과 WebView 개발자 도구 진입점을 관리합니다. 두 설정 모두 재시작 후 적용됩니다.",
-      "description": "응용 프로그램 로그 수준과 WebView 개발자 도구 진입점을 관리합니다. 두 설정 모두 재시작 후 적용됩니다.",
-      "items": ["로그 수준", "개발자 도구", "재시작 후 적용"]
     }
-  },
-  "groupSystem": "시스템"
+  }
 }

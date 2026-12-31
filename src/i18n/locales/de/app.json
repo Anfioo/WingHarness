@@ -387,7 +387,27 @@
       "previewKeyMissing": "Nicht geladen",
       "previewSaveFailed": "Das Vorschau-Tastenkürzel konnte nicht gespeichert werden."
     },
-    "retry": "Erneut versuchen"
+    "retry": "Erneut versuchen",
+    "system": {
+      "loadFailed": "Systemeinstellungen konnten nicht geladen werden.",
+      "logLevelLabel": "Protokollstufe",
+      "logLevelHint": "Steuert den Detailgrad in wingharness.log; Bibliotheken Dritter protokollieren höchstens Warn. Neustart erforderlich.",
+      "levelOff": "Aus",
+      "levelWarn": "Warnung (Standard)",
+      "levelInfo": "Info",
+      "levelDebug": "Debug",
+      "devToolsLabel": "Zugriff auf Entwicklerwerkzeuge",
+      "devToolsHint": "Zeigt das Symbol in der Titelleiste, den Kontextmenüeintrag und F12 zum Öffnen des WebView-Inspektors. Neustart erforderlich.",
+      "devToolsUnavailable": "Dieser Build enthält keinen WebView-Inspektor.",
+      "pendingTitle": "Neustart zum Anwenden der Systemeinstellungen",
+      "restartNow": "Jetzt neu starten",
+      "openLogDir": "Protokollordner öffnen",
+      "logDirHint": "Protokolle liegen im Ordner logs des Datenverzeichnisses.",
+      "saved": "Systemeinstellungen gespeichert. Neustart erforderlich.",
+      "saveFailed": "Systemeinstellungen konnten nicht gespeichert werden.",
+      "title": "System / Protokolle & Fehlersuche",
+      "description": "Steuert den Detailgrad in wingharness.log; Bibliotheken Dritter protokollieren höchstens Warn. Neustart erforderlich."
+    }
   },
   "shortcutField": {
     "placeholder": "Zum Festlegen klicken",
@@ -2804,25 +2824,5 @@
     "progressFailedStatus": "Fehlgeschlagen",
     "progressFailedDetail": "Die Fortschrittsdemo konnte nicht ausgeführt werden. Starte sie erneut, um es noch einmal zu versuchen.",
     "progressValue": "{{percent}} % abgeschlossen"
-  },
-  "system": {
-    "title": "System",
-    "description": "Protokollstufe und WebView-Entwicklerwerkzeuge. Änderungen werden nach einem Neustart wirksam.",
-    "loadFailed": "Systemeinstellungen konnten nicht geladen werden.",
-    "logLevelLabel": "Protokollstufe",
-    "logLevelHint": "Steuert den Detailgrad in wingharness.log; Bibliotheken Dritter protokollieren höchstens Warn. Neustart erforderlich.",
-    "levelOff": "Aus",
-    "levelWarn": "Warnung (Standard)",
-    "levelInfo": "Info",
-    "levelDebug": "Debug",
-    "devToolsLabel": "Zugriff auf Entwicklerwerkzeuge",
-    "devToolsHint": "Zeigt das Symbol in der Titelleiste, den Kontextmenüeintrag und F12 zum Öffnen des WebView-Inspektors. Neustart erforderlich.",
-    "devToolsUnavailable": "Dieser Build enthält keinen WebView-Inspektor.",
-    "pendingTitle": "Neustart zum Anwenden der Systemeinstellungen",
-    "restartNow": "Jetzt neu starten",
-    "openLogDir": "Protokollordner öffnen",
-    "logDirHint": "Protokolle liegen im Ordner logs des Datenverzeichnisses.",
-    "saved": "Systemeinstellungen gespeichert. Neustart erforderlich.",
-    "saveFailed": "Systemeinstellungen konnten nicht gespeichert werden."
   }
 }

@@ -69,7 +69,6 @@ const pageMap = {
   "/task-manager": pageEntry(() => import("./pages/task-manager/index")),
   "/keyboard-view": pageEntry(() => import("./pages/keyboard-view/index")),
   "/one-mail": pageEntry(() => import("./pages/one-mail/index")),
-  "/system": lazy(() => import("./pages/system/index")),
   "/database": pageEntry(() => import("./pages/database/index")),
   "/database-window": lazy(() => import("./pages/database/window")),
   "/frp": pageEntry(() => import("./pages/frp/index")),

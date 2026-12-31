@@ -389,7 +389,27 @@
       "previewKeyMissing": "Não carregado",
       "previewSaveFailed": "Não foi possível salvar o atalho de pré-visualização."
     },
-    "retry": "Tentar novamente"
+    "retry": "Tentar novamente",
+    "system": {
+      "loadFailed": "Falha ao carregar as definições do sistema.",
+      "logLevelLabel": "Nível de registo",
+      "logLevelHint": "Controla o detalhe gravado em wingharness.log; bibliotecas de terceiros nunca registam acima de Warn. Reinício necessário.",
+      "levelOff": "Desativado",
+      "levelWarn": "Aviso (predefinição)",
+      "levelInfo": "Informação",
+      "levelDebug": "Depuração",
+      "devToolsLabel": "Acessos às ferramentas de desenvolvimento",
+      "devToolsHint": "Mostra o ícone da barra de título, o item do menu de contexto e F12 para abrir o inspetor WebView. Reinício necessário.",
+      "devToolsUnavailable": "Esta compilação não inclui o inspetor WebView.",
+      "pendingTitle": "Reiniciar para aplicar as definições do sistema",
+      "restartNow": "Reiniciar agora",
+      "openLogDir": "Abrir pasta de registos",
+      "logDirHint": "Os registos encontram-se na pasta logs do diretório de dados.",
+      "saved": "Definições do sistema guardadas. Reinício necessário.",
+      "saveFailed": "Falha ao guardar as definições do sistema.",
+      "title": "Sistema / registos e depuração",
+      "description": "Controla o detalhe gravado em wingharness.log; bibliotecas de terceiros nunca registam acima de Warn. Reinício necessário."
+    }
   },
   "shortcutField": {
     "placeholder": "Clique para definir",
@@ -2806,25 +2826,5 @@
     "progressFailedStatus": "Falhou",
     "progressFailedDetail": "Não foi possível executar a demonstração de progresso. Inicie-a novamente para tentar de novo.",
     "progressValue": "{{percent}}% concluído"
-  },
-  "system": {
-    "title": "Sistema",
-    "description": "Nível de registo e acessos às ferramentas de desenvolvimento WebView. As alterações entram em vigor após reiniciar.",
-    "loadFailed": "Falha ao carregar as definições do sistema.",
-    "logLevelLabel": "Nível de registo",
-    "logLevelHint": "Controla o detalhe gravado em wingharness.log; bibliotecas de terceiros nunca registam acima de Warn. Reinício necessário.",
-    "levelOff": "Desativado",
-    "levelWarn": "Aviso (predefinição)",
-    "levelInfo": "Informação",
-    "levelDebug": "Depuração",
-    "devToolsLabel": "Acessos às ferramentas de desenvolvimento",
-    "devToolsHint": "Mostra o ícone da barra de título, o item do menu de contexto e F12 para abrir o inspetor WebView. Reinício necessário.",
-    "devToolsUnavailable": "Esta compilação não inclui o inspetor WebView.",
-    "pendingTitle": "Reiniciar para aplicar as definições do sistema",
-    "restartNow": "Reiniciar agora",
-    "openLogDir": "Abrir pasta de registos",
-    "logDirHint": "Os registos encontram-se na pasta logs do diretório de dados.",
-    "saved": "Definições do sistema guardadas. Reinício necessário.",
-    "saveFailed": "Falha ao guardar as definições do sistema."
   }
 }

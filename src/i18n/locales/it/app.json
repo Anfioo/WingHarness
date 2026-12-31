@@ -389,7 +389,27 @@
       "previewKeyMissing": "Non caricata",
       "previewSaveFailed": "Impossibile salvare la scorciatoia di anteprima."
     },
-    "retry": "Riprova"
+    "retry": "Riprova",
+    "system": {
+      "loadFailed": "Impossibile caricare le impostazioni di sistema.",
+      "logLevelLabel": "Livello di registrazione",
+      "logLevelHint": "Controlla il dettaglio scritto in wingharness.log; le librerie di terze parti non superano mai Warn. Riavvio necessario.",
+      "levelOff": "Disattivato",
+      "levelWarn": "Avviso (predefinito)",
+      "levelInfo": "Informazioni",
+      "levelDebug": "Debug",
+      "devToolsLabel": "Accessi agli strumenti di sviluppo",
+      "devToolsHint": "Mostra l’icona nella barra del titolo, la voce del menu contestuale e F12 per aprire l’ispettore WebView. Riavvio necessario.",
+      "devToolsUnavailable": "Questa build non include l’ispettore WebView.",
+      "pendingTitle": "Riavvia per applicare le impostazioni di sistema",
+      "restartNow": "Riavvia ora",
+      "openLogDir": "Apri cartella dei registri",
+      "logDirHint": "I registri si trovano nella cartella logs della directory dei dati.",
+      "saved": "Impostazioni di sistema salvate. Riavvio necessario.",
+      "saveFailed": "Impossibile salvare le impostazioni di sistema.",
+      "title": "Sistema / registri e debug",
+      "description": "Controlla il dettaglio scritto in wingharness.log; le librerie di terze parti non superano mai Warn. Riavvio necessario."
+    }
   },
   "shortcutField": {
     "placeholder": "Clicca per impostare",
@@ -2806,25 +2826,5 @@
     "progressFailedStatus": "Non riuscito",
     "progressFailedDetail": "Impossibile eseguire la demo di avanzamento. Avviala di nuovo per riprovare.",
     "progressValue": "{{percent}}% completato"
-  },
-  "system": {
-    "title": "Sistema",
-    "description": "Livello di registrazione e accessi agli strumenti di sviluppo WebView. Le modifiche si applicano dopo il riavvio.",
-    "loadFailed": "Impossibile caricare le impostazioni di sistema.",
-    "logLevelLabel": "Livello di registrazione",
-    "logLevelHint": "Controlla il dettaglio scritto in wingharness.log; le librerie di terze parti non superano mai Warn. Riavvio necessario.",
-    "levelOff": "Disattivato",
-    "levelWarn": "Avviso (predefinito)",
-    "levelInfo": "Informazioni",
-    "levelDebug": "Debug",
-    "devToolsLabel": "Accessi agli strumenti di sviluppo",
-    "devToolsHint": "Mostra l’icona nella barra del titolo, la voce del menu contestuale e F12 per aprire l’ispettore WebView. Riavvio necessario.",
-    "devToolsUnavailable": "Questa build non include l’ispettore WebView.",
-    "pendingTitle": "Riavvia per applicare le impostazioni di sistema",
-    "restartNow": "Riavvia ora",
-    "openLogDir": "Apri cartella dei registri",
-    "logDirHint": "I registri si trovano nella cartella logs della directory dei dati.",
-    "saved": "Impostazioni di sistema salvate. Riavvio necessario.",
-    "saveFailed": "Impossibile salvare le impostazioni di sistema."
   }
 }

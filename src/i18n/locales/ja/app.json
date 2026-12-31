@@ -387,7 +387,27 @@
       "previewKeyMissing": "未読み込み",
       "previewSaveFailed": "プレビューショートカットを保存できませんでした。"
     },
-    "retry": "再試行"
+    "retry": "再試行",
+    "system": {
+      "loadFailed": "システム設定の読み込みに失敗しました。",
+      "logLevelLabel": "ログレベル",
+      "logLevelHint": "wingharness.log に記録する詳細度を制御します。サードパーティライブラリは常に Warn 以下です。再起動後に適用されます。",
+      "levelOff": "オフ",
+      "levelWarn": "警告（既定）",
+      "levelInfo": "情報",
+      "levelDebug": "デバッグ",
+      "devToolsLabel": "デベロッパーツールの入口",
+      "devToolsHint": "このウィンドウの WebView 検査ツールを開くタイトルバーアイコン、右クリック項目、F12 キーを表示します。再起動後に適用されます。",
+      "devToolsUnavailable": "このビルドには WebView 検査ツールが含まれていません。",
+      "pendingTitle": "再起動してシステム設定を適用",
+      "restartNow": "今すぐ再起動",
+      "openLogDir": "ログフォルダーを開く",
+      "logDirHint": "ログはデータディレクトリの logs フォルダーにあります。",
+      "saved": "システム設定を保存しました。再起動後に適用されます。",
+      "saveFailed": "システム設定の保存に失敗しました。",
+      "title": "システム / ログとデバッグ",
+      "description": "wingharness.log に記録する詳細度を制御します。サードパーティライブラリは常に Warn 以下です。再起動後に適用されます。"
+    }
   },
   "shortcutField": {
     "placeholder": "クリックして設定",
@@ -2804,25 +2824,5 @@
     "progressFailedStatus": "失敗",
     "progressFailedDetail": "進行状況デモを実行できませんでした。再試行するにはもう一度開始してください。",
     "progressValue": "{{percent}}% 完了"
-  },
-  "system": {
-    "title": "システム",
-    "description": "ログレベルと WebView デベロッパーツールの入口。変更は再起動後に適用されます。",
-    "loadFailed": "システム設定の読み込みに失敗しました。",
-    "logLevelLabel": "ログレベル",
-    "logLevelHint": "wingharness.log に記録する詳細度を制御します。サードパーティライブラリは常に Warn 以下です。再起動後に適用されます。",
-    "levelOff": "オフ",
-    "levelWarn": "警告（既定）",
-    "levelInfo": "情報",
-    "levelDebug": "デバッグ",
-    "devToolsLabel": "デベロッパーツールの入口",
-    "devToolsHint": "このウィンドウの WebView 検査ツールを開くタイトルバーアイコン、右クリック項目、F12 キーを表示します。再起動後に適用されます。",
-    "devToolsUnavailable": "このビルドには WebView 検査ツールが含まれていません。",
-    "pendingTitle": "再起動してシステム設定を適用",
-    "restartNow": "今すぐ再起動",
-    "openLogDir": "ログフォルダーを開く",
-    "logDirHint": "ログはデータディレクトリの logs フォルダーにあります。",
-    "saved": "システム設定を保存しました。再起動後に適用されます。",
-    "saveFailed": "システム設定の保存に失敗しました。"
   }
 }

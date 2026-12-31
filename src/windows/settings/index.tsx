@@ -20,6 +20,7 @@ import { DownloadSection } from "./download-section.tsx";
 import { CodegSection } from "./codeg-section.tsx";
 import { OneMailSection } from "./one-mail-section.tsx";
 import { TaskManagerSection } from "./task-manager-section.tsx";
+import { SystemSection } from "./system-section.tsx";
 import {
   Activity,
   Palette,
@@ -38,6 +39,7 @@ import {
   Mail,
   Wrench,
   Rocket,
+  SlidersHorizontal,
 } from "lucide-react";
 import { CcSwitchLogo } from "@/components/icons/cc-switch-logo";
 import { useAppTranslation } from "@/hooks/use-app-translation.ts";
@@ -66,7 +68,8 @@ type SettingSection =
   | "oneMail"
   | "taskManager"
   | "codeg"
-  | "codegDev";
+  | "codegDev"
+  | "system";
 
 const SECTION_IDS: readonly SettingSection[] = [
   "appearance",
@@ -87,6 +90,7 @@ const SECTION_IDS: readonly SettingSection[] = [
   "taskManager",
   "codeg",
   "codegDev",
+  "system",
 ];
 
 function isSettingSection(value: string | null): value is SettingSection {
@@ -202,6 +206,11 @@ export default function SettingsPage() {
       icon: Database,
     },
     {
+      id: "system" as SettingSection,
+      label: t("settings.system.title"),
+      icon: SlidersHorizontal,
+    },
+    {
       id: "filePreview" as SettingSection,
       label: t("settings.filePreview.title"),
       icon: ScanEye,
@@ -311,6 +320,8 @@ export default function SettingsPage() {
           {activeSection === "oneMail" && <OneMailSection />}
 
           {activeSection === "data" && <DataSection />}
+
+          {activeSection === "system" && <SystemSection />}
 
           {activeSection === "filePreview" && <FilePreviewSection />}
 
