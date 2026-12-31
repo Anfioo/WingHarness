@@ -41,9 +41,7 @@ Tokens live in `<data dir>/.mcphub/tokens.json`:
   client gets 401. An open fresh install still cannot reach the built-in
   `servers` provider: it needs an authenticated SSE session with the built-in
   scope. See [MCP_SERVERS.md](./MCP_SERVERS.md).
-- A legacy single token at `.mcphub/auth-token` is still honoured and is created
-  automatically with mode 600 on Unix; it has no scope and therefore grants the
-  built-in server too.
+- Only named tokens are accepted. Create a named token and update clients before upgrading. The gateway never creates, reads or validates the retired credential. It checks only for the presence of `.mcphub/auth-token`. With that marker but no named tokens, or an unreadable token store, requests receive 401 rather than falling back to anonymous access.
 - `allowed_servers` is stored and shown in the Tokens table. For external
   (stdio) servers it remains informational and is not enforced — a token can
   call any external server, and external calls keep per-request authentication
@@ -168,7 +166,7 @@ Tool names, policies, AI terminal behaviour, errors and storage are described in
 ├── config.json          # { mcpServers, settings, toolEnabled }
 ├── tokens.json
 ├── schema-cache.json    # last known tool list per server
-├── auth-token           # legacy single token
+├── auth-token           # legacy marker only (contents ignored)
 └── logs/mcphub.log
 ```
 

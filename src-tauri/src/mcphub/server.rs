@@ -198,15 +198,7 @@ async fn handle_connection(
     // Strip query string for path matching.
     let path = req.path.split('?').next().unwrap_or(&req.path);
 
-    // Token auth: enforced as soon as any token exists (named store or the
-    // legacy auth-token file). A brand-new install with no tokens stays open so
-    // existing Cursor / Claude Desktop configs keep working.
-    let needs_auth = crate::mcphub::auth::any_tokens_configured();
-    let principal = req
-        .authorization
-        .as_deref()
-        .and_then(crate::mcphub::auth::validate_authorization);
-    if needs_auth && principal.is_none() {
+    let Ok(principal) = super::auth::authenticate(req.authorization.as_deref()) else {
         let resp = http_simple(
             401,
             "Unauthorized",
@@ -215,7 +207,7 @@ async fn handle_connection(
         stream.write_all(&resp).await.map_err(|e| e.to_string())?;
         let _ = stream.shutdown().await;
         return Ok(());
-    }
+    };
 
     // GET /sse → long-lived SSE connection.
     if req.method == "GET" && (path == "/sse" || path == "/sse/") {

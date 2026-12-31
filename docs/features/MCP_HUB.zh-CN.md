@@ -39,8 +39,7 @@ Token 保存在 `<data dir>/.mcphub/tokens.json`：
   `Authorization: Bearer mcphub_<uuid>`，未认证的客户端得到 401。开放的全新安装
   仍无法访问内置 `servers` 提供者：它需要带内置范围的已认证 SSE 会话。详见
   [MCP_SERVERS.zh-CN.md](./MCP_SERVERS.zh-CN.md)。
-- `.mcphub/auth-token` 处的旧式单 token 仍然有效，在 Unix 上会以 mode 600 自动
-  创建；它没有范围，因此也授予内置服务器。
+- 仅接受命名 Token。升级前请先创建命名 Token 并更新客户端。网关不生成、读取或验证旧单令牌；只检查 `.mcphub/auth-token` 是否存在。若仍有该文件且没有命名 Token，或命名令牌库无法读取，网关返回 401，不会自动开放匿名访问。
 - `allowed_servers` 会被保存并在 Token 表中显示。对外部（stdio）服务器它仍只是
   展示信息，**不强制执行** —— 一个 token 可以调用任何外部服务器；外部调用保持
   逐请求认证，因此请求可以携带与建连 SSE 时不同的有效 token。
@@ -148,7 +147,7 @@ hub 内置一个进程内提供者 `servers`，用于暴露服务器管理器的
 ├── config.json          # { mcpServers, settings, toolEnabled }
 ├── tokens.json
 ├── schema-cache.json    # 每个服务器最近已知的工具列表
-├── auth-token           # 旧式单 token
+├── auth-token           # 旧版凭据标记（不读取内容）
 └── logs/mcphub.log
 ```
 
