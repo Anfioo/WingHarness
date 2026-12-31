@@ -6,12 +6,13 @@
 //! date and keyword without grepping 4 MiB text files.
 
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, OnceLock};
+use std::sync::OnceLock;
 
 use chrono::{DateTime, Duration, Local};
 use serde::{Deserialize, Serialize};
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePool, SqlitePoolOptions};
 use sqlx::Row;
+use tokio::sync::mpsc::{self, Receiver, Sender};
 
 use super::dir;
 
@@ -20,9 +21,24 @@ use super::dir;
 const RETENTION_DAYS: i64 = 7;
 const MAX_ROWS: i64 = 100_000;
 const DB_FILE: &str = "logs.db";
+/// Bounded queue: a slow or locked database drops new records rather than
+/// blocking a Tokio worker or the panic hook.
+const QUEUE_CAPACITY: usize = 4096;
 
 static POOL: OnceLock<Option<SqlitePool>> = OnceLock::new();
-static WRITE_LOCK: Mutex<()> = Mutex::new(());
+static WRITER: OnceLock<Option<Sender<Record>>> = OnceLock::new();
+
+struct Record {
+    ts_ms: i64,
+    timestamp: String,
+    level: String,
+    source: &'static str,
+    target: String,
+    message: String,
+    file: Option<String>,
+    line: Option<i64>,
+    thread: Option<String>,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -92,11 +108,21 @@ pub struct LevelCount {
 /// Open `<data dir>/logs/logs.db` once, creating the schema if needed.
 ///
 /// Called after `config::init` so the database moves with the data directory.
+/// The pool is owned by a dedicated writer thread with its own Tokio runtime:
+/// `record()` is called synchronously from `log::*` on arbitrary threads,
+/// including Tokio workers, where `block_on` would panic on a nested runtime.
 pub fn init() {
     let path = dir().join(DB_FILE);
     match open(&path) {
         Ok(pool) => {
+            let (tx, rx) = mpsc::channel(QUEUE_CAPACITY);
+            let writer_pool = pool.clone();
+            std::thread::Builder::new()
+                .name("log-store".to_string())
+                .spawn(move || run_writer(writer_pool, rx))
+                .expect("spawn log-store writer thread");
             let _ = POOL.set(Some(pool));
+            let _ = WRITER.set(Some(tx));
         }
         Err(error) => {
             eprintln!(
@@ -104,8 +130,57 @@ pub fn init() {
                 path.display()
             );
             let _ = POOL.set(None);
+            let _ = WRITER.set(None);
         }
     }
+}
+
+fn run_writer(pool: SqlitePool, mut rx: Receiver<Record>) {
+    let runtime = match tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+    {
+        Ok(runtime) => runtime,
+        Err(error) => {
+            eprintln!("logging_store_writer_failed error={error}");
+            return;
+        }
+    };
+    runtime.block_on(async move {
+        while let Some(record) = rx.recv().await {
+            let result = sqlx::query(
+                "INSERT INTO log_entries (ts_ms, timestamp, level, source, target, message, file, line, thread)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            )
+            .bind(record.ts_ms)
+            .bind(&record.timestamp)
+            .bind(&record.level)
+            .bind(record.source)
+            .bind(&record.target)
+            .bind(&record.message)
+            .bind(&record.file)
+            .bind(record.line)
+            .bind(&record.thread)
+            .execute(&pool)
+            .await;
+
+            if result.is_ok() && should_prune(record.ts_ms) {
+                let cutoff = record.ts_ms - Duration::days(RETENTION_DAYS).num_milliseconds();
+                let _ = sqlx::query("DELETE FROM log_entries WHERE ts_ms < ?")
+                    .bind(cutoff)
+                    .execute(&pool)
+                    .await;
+                let _ = sqlx::query(
+                    "DELETE FROM log_entries WHERE id NOT IN (
+                        SELECT id FROM log_entries ORDER BY ts_ms DESC, id DESC LIMIT ?
+                    )",
+                )
+                .bind(MAX_ROWS)
+                .execute(&pool)
+                .await;
+            }
+        }
+    });
 }
 
 fn open(path: &Path) -> Result<SqlitePool, sqlx::Error> {
@@ -160,67 +235,30 @@ fn pool() -> Option<&'static SqlitePool> {
 }
 
 /// Record one `log::*` event. Called synchronously from the fern output, so it
-/// must be fast and must never panic or log recursively.
+/// must be fast, must never panic or log recursively, and must never block on a
+/// Tokio runtime owned by the calling thread.
 pub fn record(level: &str, target: &str, message: &str, file: Option<&str>, line: Option<u32>) {
-    let Some(pool) = pool() else {
+    let Some(tx) = WRITER.get().and_then(|slot| slot.as_ref()) else {
         return;
     };
     let now = Local::now();
-    let ts_ms = now.timestamp_millis();
-    let timestamp = now.format("%Y-%m-%d %H:%M:%S%.3f").to_string();
     let source = if target.starts_with(super::WEBVIEW_TARGET) {
         "frontend"
     } else {
         "backend"
     };
-    let thread = std::thread::current().name().map(str::to_string);
-
-    // The pool has one connection; a short synchronous block keeps the order of
-    // records intact without spawning a task per log line.
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build();
-    let Ok(runtime) = runtime else {
-        return;
+    let record = Record {
+        ts_ms: now.timestamp_millis(),
+        timestamp: now.format("%Y-%m-%d %H:%M:%S%.3f").to_string(),
+        level: level.to_string(),
+        source,
+        target: target.to_string(),
+        message: message.to_string(),
+        file: file.map(str::to_string),
+        line: line.map(i64::from),
+        thread: std::thread::current().name().map(str::to_string),
     };
-    let _guard = WRITE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let level = level.to_string();
-    let target = target.to_string();
-    let message = message.to_string();
-    let file = file.map(str::to_string);
-    runtime.block_on(async move {
-        let result = sqlx::query(
-            "INSERT INTO log_entries (ts_ms, timestamp, level, source, target, message, file, line, thread)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        )
-        .bind(ts_ms)
-        .bind(&timestamp)
-        .bind(&level)
-        .bind(source)
-        .bind(&target)
-        .bind(&message)
-        .bind(&file)
-        .bind(line.map(i64::from))
-        .bind(&thread)
-        .execute(pool)
-        .await;
-
-        if result.is_ok() && should_prune(ts_ms) {
-            let cutoff = ts_ms - Duration::days(RETENTION_DAYS).num_milliseconds();
-            let _ = sqlx::query("DELETE FROM log_entries WHERE ts_ms < ?")
-                .bind(cutoff)
-                .execute(pool)
-                .await;
-            let _ = sqlx::query(
-                "DELETE FROM log_entries WHERE id NOT IN (
-                    SELECT id FROM log_entries ORDER BY ts_ms DESC, id DESC LIMIT ?
-                )",
-            )
-            .bind(MAX_ROWS)
-            .execute(pool)
-            .await;
-        }
-    });
+    let _ = tx.try_send(record);
 }
 
 /// Prune at most once a minute rather than on every single log line.
