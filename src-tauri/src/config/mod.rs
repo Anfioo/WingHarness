@@ -91,7 +91,8 @@ impl Default for SystemConfig {
     }
 }
 
-fn dev_flag(name: &str) -> bool {
+/// `1` or `true` (any case) enables the flag; anything else leaves it off.
+pub(crate) fn dev_flag(name: &str) -> bool {
     env::var(name).is_ok_and(|value| value == "1" || value.eq_ignore_ascii_case("true"))
 }
 
