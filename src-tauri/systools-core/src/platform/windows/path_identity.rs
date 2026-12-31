@@ -76,6 +76,7 @@ pub(super) fn is_same_or_child(path: &Path, root: &Path) -> bool {
 
 /// Returns the normalized relative key only when `path` is below `root`.
 /// This preserves the same component boundary rules used by containment checks.
+#[cfg(test)]
 pub(super) fn relative_child_key(path: &Path, root: &Path) -> Option<String> {
     let path = comparison_key(path);
     let root = comparison_key(root);

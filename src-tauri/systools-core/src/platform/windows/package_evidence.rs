@@ -46,6 +46,7 @@ pub(crate) fn registration_is_orphaned(
 }
 
 /// Returns true when at least one executable path still exists.
+#[cfg(test)]
 pub(crate) fn any_executable_present(paths: &[PathBuf]) -> bool {
     paths.iter().any(|path| !path_is_missing(path))
 }

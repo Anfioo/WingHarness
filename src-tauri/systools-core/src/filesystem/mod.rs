@@ -1,3 +1,4 @@
+#[cfg(all(test, windows))]
 pub(crate) mod atomic_replace;
 pub mod commands;
 pub(crate) mod exclusion_paths;
@@ -10,9 +11,9 @@ pub(crate) mod permanent_delete;
 #[cfg(windows)]
 pub(crate) mod permanent_delete_diagnostics;
 
-pub use directory_selection::DirectorySelectionService;
+#[cfg(test)]
+pub use models::PermanentDeleteFailureStage;
 pub use models::{
-    DirectorySelectionOutcome, PermanentDeleteBatchResult, PermanentDeleteCandidate,
-    PermanentDeleteFailure, PermanentDeleteFailureDetails, PermanentDeleteFailureReason,
-    PermanentDeleteFailureStage, ResolvedDirectory, VolumeInfo,
+    PermanentDeleteBatchResult, PermanentDeleteCandidate, PermanentDeleteFailure,
+    PermanentDeleteFailureReason,
 };

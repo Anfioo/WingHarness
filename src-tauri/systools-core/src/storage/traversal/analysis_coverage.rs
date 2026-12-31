@@ -1,8 +1,4 @@
-//! Bridge for the analysis coverage fingerprint.
-//!
-//! The analysis service lane owns this policy fingerprint. The shared kernel
-//! needs the same cache key before that lane lands, so the policy version,
-//! exclusion fingerprint, and elevation boundary are combined here unchanged.
+//! Cache key for the analysis scan policy, exclusions and reader privilege.
 
 use crate::storage::analysis::models::ANALYSIS_SCAN_POLICY_VERSION;
 
@@ -26,4 +22,19 @@ pub(crate) fn configuration_fingerprint(exclusions: [u8; 32], elevation: Option<
 /// boundary value for its cache fingerprint.
 pub(crate) fn process_elevation() -> Option<bool> {
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::configuration_fingerprint;
+
+    #[test]
+    fn scan_policy_and_privilege_cannot_reuse_legacy_or_unelevated_totals() {
+        let ordinary = configuration_fingerprint([0; 32], Some(false));
+        assert_ne!(ordinary, [0; 32]);
+        assert_ne!(ordinary, configuration_fingerprint([0; 32], Some(true)));
+        assert_ne!(ordinary, configuration_fingerprint([0; 32], None));
+        assert_ne!(ordinary, configuration_fingerprint([1; 32], Some(false)));
+        assert_eq!(ordinary, configuration_fingerprint([0; 32], Some(false)));
+    }
 }

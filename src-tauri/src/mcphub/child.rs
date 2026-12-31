@@ -117,23 +117,6 @@ impl ConfigDiff {
 }
 
 impl ChildManager {
-    pub fn new(configs: HashMap<String, ServerConfig>, idle_timeout_ms: u64) -> Self {
-        Self::with_timeout(configs, idle_timeout_ms, 120)
-    }
-
-    pub fn with_timeout(
-        configs: HashMap<String, ServerConfig>,
-        idle_timeout_ms: u64,
-        default_request_timeout_secs: u64,
-    ) -> Self {
-        Self::with_full_options(
-            configs,
-            idle_timeout_ms,
-            default_request_timeout_secs,
-            Arc::new(LogStore::new()),
-        )
-    }
-
     pub fn with_full_options(
         configs: HashMap<String, ServerConfig>,
         idle_timeout_ms: u64,
@@ -156,10 +139,6 @@ impl ChildManager {
     pub fn set_idle_timeout(&self, ms: u64) {
         self.idle_timeout_ms
             .store(ms, std::sync::atomic::Ordering::Relaxed);
-    }
-
-    pub fn log_store(&self) -> Arc<LogStore> {
-        self.log_store.clone()
     }
 
     /// Tool list advertised by the first pooled process for a running server.

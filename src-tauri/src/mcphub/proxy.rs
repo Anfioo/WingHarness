@@ -7,7 +7,6 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
 
-use tokio::io::{self, AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::sync::Mutex;
 
 /// Cached result of an execute call.
@@ -456,7 +455,7 @@ impl ProxyServer {
     }
 
     /// Initialize proxy: load cache, start background tasks.
-    /// Call this before stdio_loop() or serving SSE.
+    /// Call this before serving SSE.
     pub async fn init(&self) {
         let servers = crate::mcphub::cache::load_cache()
             .map(|c| c.servers)
@@ -521,12 +520,6 @@ impl ProxyServer {
         }
     }
 
-    /// Full run: init + stdio loop. Backward compatible.
-    pub async fn run(&self) {
-        self.init().await;
-        self.stdio_loop().await;
-    }
-
     pub async fn shutdown(&self) {
         self.stopped.store(true, Ordering::Release);
         self.child_manager.stop_all().await;
@@ -542,42 +535,6 @@ impl ProxyServer {
         }
     }
 
-    /// stdin/stdout transport. Kept for parity with the upstream CLI; the Tauri
-    /// build only drives SSE, so this is never invoked at runtime.
-    pub async fn stdio_loop(&self) {
-        let stdin = io::stdin();
-        let mut stdout = io::stdout();
-        let reader = BufReader::new(stdin);
-        let mut lines = reader.lines();
-
-        while let Ok(Some(line)) = lines.next_line().await {
-            let line = line.trim().to_string();
-            if line.is_empty() {
-                continue;
-            }
-
-            let request: JsonRpcRequest = match serde_json::from_str(&line) {
-                Ok(r) => r,
-                Err(_) => continue,
-            };
-
-            let response = self.handle_request(request).await;
-
-            if let Some(resp) = response {
-                let mut msg = serde_json::to_string(&resp).unwrap();
-                msg.push('\n');
-                let _ = stdout.write_all(msg.as_bytes()).await;
-                let _ = stdout.flush().await;
-            }
-        }
-
-        // Cleanup
-        self.child_manager.stop_all().await;
-    }
-
-    pub async fn handle_request(&self, req: JsonRpcRequest) -> Option<JsonRpcResponse> {
-        self.handle_request_with_client(req, None).await
-    }
     pub(super) async fn handle_request_with_client(
         &self,
         req: JsonRpcRequest,

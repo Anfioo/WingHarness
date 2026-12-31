@@ -15,12 +15,11 @@ mod session;
 
 pub use coverage::{AnalysisCoverage, ANALYSIS_SCAN_POLICY_VERSION};
 pub use models::{
-    AnalysisDeleteBatchResult, AnalysisDeleteFailure, AnalysisDeleteResult, AnalysisDirectoryNode,
+    AnalysisDeleteBatchResult, AnalysisDeleteFailure, AnalysisDeleteResult,
     AnalysisEntrySizeStatus, AnalysisRemainderPage, AnalysisRemainderRequest, AnalysisResult,
-    AnalysisScanMode, DirectoryEntryInfo,
+    AnalysisScanMode,
 };
-pub(crate) use models::{
-    AnalysisEntryCandidate, AnalysisIndexSnapshot, AnalysisRemainderParent, SharedAllocation,
-    ANALYSIS_VISIBLE_ENTRY_LIMIT,
-};
+#[cfg(test)]
+pub use models::{AnalysisDirectoryNode, DirectoryEntryInfo};
+pub(crate) use models::{AnalysisEntryCandidate, SharedAllocation, ANALYSIS_VISIBLE_ENTRY_LIMIT};
 pub use service::AnalysisService;

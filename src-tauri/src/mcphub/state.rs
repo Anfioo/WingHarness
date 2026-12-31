@@ -36,10 +36,6 @@ pub struct McpHubState {
 }
 
 impl McpHubState {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
     /// Build the proxy, init background tasks, and spawn the SSE server.
     /// Idempotent — calling start while already running is a no-op.
     pub async fn start(&self, app: tauri::AppHandle) -> Result<(), String> {

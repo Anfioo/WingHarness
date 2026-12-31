@@ -125,10 +125,6 @@ pub(crate) struct SystemSettingsCancellation {
 }
 
 impl SystemSettingsCancellation {
-    pub(crate) fn scan() -> Self {
-        Self::new(CoordinatedOperationKind::SystemSettingsScan)
-    }
-
     /// Observes the cancellation flag owned by the active operation guard.
     ///
     /// The shared registry only receives a request when no operation is running;
@@ -138,17 +134,6 @@ impl SystemSettingsCancellation {
         Self {
             kind: CoordinatedOperationKind::SystemSettingsScan,
             cancelled,
-        }
-    }
-
-    pub(crate) fn change() -> Self {
-        Self::new(CoordinatedOperationKind::SystemSettingsChange)
-    }
-
-    fn new(kind: CoordinatedOperationKind) -> Self {
-        Self {
-            kind,
-            cancelled: Arc::new(AtomicBool::new(false)),
         }
     }
 
@@ -162,12 +147,6 @@ impl SystemSettingsCancellation {
         } else {
             false
         }
-    }
-
-    /// Clears a latched cancellation so a later operation is not stopped by a
-    /// request that was consumed by an operation which already finished.
-    pub(crate) fn reset(&self) {
-        self.cancelled.store(false, Ordering::Relaxed);
     }
 }
 

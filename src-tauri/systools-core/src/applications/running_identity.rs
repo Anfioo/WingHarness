@@ -6,7 +6,7 @@
 //! same way the inventory digest and the process snapshot do, so one product
 //! observed through two APIs keeps one identity.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// Lowercase, separator-normalized key for one executable path.
 ///
@@ -35,6 +35,7 @@ pub(crate) fn executable_id(path: &Path) -> String {
 }
 
 /// Identity used when the executable path is unavailable.
+#[cfg(test)]
 pub(crate) fn id(path: Option<&Path>, pid: u32) -> String {
     match path {
         Some(path) if path.is_absolute() => executable_id(path),
@@ -45,12 +46,6 @@ pub(crate) fn id(path: Option<&Path>, pid: u32) -> String {
             hasher.finalize().to_hex().to_string()
         }
     }
-}
-
-/// The path a quit request targets. Windows has no application-bundle concept,
-/// so the executable itself is the stable identity.
-pub(crate) fn application_path(executable: &Path) -> PathBuf {
-    executable.to_path_buf()
 }
 
 /// A graceful quit is requested only for a regular executable outside the
@@ -93,11 +88,6 @@ pub(crate) fn process_aliases(value: &str) -> Vec<String> {
         aliases.push(without_exe.to_string());
     }
     aliases
-}
-
-/// Returns true when both values name the same executable path.
-pub(crate) fn paths_match(left: &Path, right: &Path) -> bool {
-    path_identity_key(left) == path_identity_key(right)
 }
 
 #[cfg(test)]

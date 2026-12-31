@@ -1,31 +1,16 @@
-use std::{
-    ffi::{c_void, OsString},
-    os::windows::ffi::OsStringExt,
-    path::PathBuf,
-};
+use std::{ffi::c_void, path::PathBuf};
 
 use windows::{
     core::{GUID, PWSTR},
     Win32::{
         System::Com::CoTaskMemFree,
         UI::Shell::{
-            FOLDERID_ProgramData, FOLDERID_ProgramFiles, FOLDERID_ProgramFilesX86, FOLDERID_Recent,
-            SHGetKnownFolderPath, KF_FLAG_DEFAULT,
+            FOLDERID_ProgramFiles, FOLDERID_ProgramFilesX86, SHGetKnownFolderPath, KF_FLAG_DEFAULT,
         },
     },
 };
 
-use crate::platform::contracts::{
-    ApplicationDirectories, PlatformError, PlatformResult, UserDirectories,
-};
-
-pub(super) fn application_directories(identifier: &str) -> PlatformResult<ApplicationDirectories> {
-    let local_data = local_data_directory()?.join(identifier);
-    Ok(ApplicationDirectories {
-        cache_directory: local_data.clone(),
-        local_data_directory: local_data,
-    })
-}
+use crate::platform::contracts::{PlatformError, PlatformResult, UserDirectories};
 
 pub(super) fn user_directories() -> PlatformResult<UserDirectories> {
     let home_directory = environment_path("USERPROFILE")
@@ -61,17 +46,9 @@ pub(super) fn program_files_directories() -> PlatformResult<Vec<PathBuf>> {
     Ok(directories)
 }
 
-pub(super) fn program_data_directory() -> PlatformResult<PathBuf> {
-    known_folder(FOLDERID_ProgramData, "ProgramData")
-}
-
 pub(super) fn local_data_directory() -> PlatformResult<PathBuf> {
     environment_path("LOCALAPPDATA")
         .ok_or_else(|| PlatformError::invalid_path("Windows local application data is unavailable"))
-}
-
-pub(super) fn recent_items_directory() -> PlatformResult<PathBuf> {
-    known_folder(FOLDERID_Recent, "Recent Items")
 }
 
 fn environment_path(name: &str) -> Option<PathBuf> {

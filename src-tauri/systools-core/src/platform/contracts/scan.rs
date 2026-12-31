@@ -237,54 +237,6 @@ pub enum LargeFileCandidateScanError {
     Consumer(String),
 }
 
-/// Platform-native project marker discovery only reports aggregate diagnostics.
-/// Every emitted path is still an untrusted candidate and must be validated by
-/// the cleanup engine before it can become a project root.
-#[derive(Debug, Clone)]
-pub struct ProjectMarkerCandidateSummary {
-    pub candidate_count: u64,
-    pub file_count: u64,
-    pub directory_count: u64,
-    pub strategy: &'static str,
-}
-
-/// One completed directory batch from native project-marker discovery.
-///
-/// The scanner requests names and object types only, so it can report exact
-/// inspected-object counts without paying the metadata cost required for byte
-/// totals. Core publishes these batches as scan work; cleanup candidate sizes
-/// remain authoritative only after the later artifact measurement stage.
-#[derive(Debug)]
-pub struct ProjectMarkerCandidateProgress {
-    pub current_directory: PathBuf,
-    pub file_count: u64,
-    pub directory_count: u64,
-}
-
-/// Immutable scope and matching policy for one native project-marker scan.
-///
-/// Grouping these values keeps platform implementations aligned when project discovery gains a
-/// new pruning or depth constraint. Cancellation and candidate consumption remain callbacks
-/// because they describe operation state rather than the query itself.
-pub struct ProjectMarkerCandidateQuery<'a> {
-    pub root: &'a Path,
-    pub file_names: &'a [String],
-    pub file_suffixes: &'a [String],
-    pub pruned_directory_names: &'a [String],
-    pub maximum_depth: usize,
-}
-
-/// Project marker discovery keeps cancellation, platform availability, and
-/// consumer validation failures separate so callers can make safe fallback
-/// decisions without accidentally restarting a cancelled scan.
-#[derive(Debug)]
-pub enum ProjectMarkerCandidateScanError {
-    Cancelled,
-    Unavailable(String),
-    Platform(String),
-    Consumer(String),
-}
-
 /// Immutable scope and pruning policy for one native analysis scan.
 ///
 /// Core owns the product-specific pruning predicate. Platform implementations apply it before

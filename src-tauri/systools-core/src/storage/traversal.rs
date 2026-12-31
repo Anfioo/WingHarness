@@ -208,6 +208,7 @@ pub(crate) struct StorageTraversal;
 
 pub(crate) struct AnalysisTraversalSnapshot {
     pub(crate) result: AnalysisResult,
+    #[cfg(test)]
     pub(crate) diagnostics: AnalysisScanDiagnostics,
     pub(crate) exclusions: ScanExclusionOptions,
 }
@@ -221,6 +222,7 @@ impl StorageTraversal {
         OperationGuard::cancel(CoordinatedOperationKind::LargeFiles);
     }
 
+    #[cfg(test)]
     pub fn analyze_path_with_progress(
         path: Option<String>,
         refresh: bool,
@@ -229,6 +231,7 @@ impl StorageTraversal {
         Self::analyze_path_with_diagnostics(path, refresh, callback).map(|(result, _)| result)
     }
 
+    #[cfg(test)]
     pub(crate) fn analyze_path_with_diagnostics(
         path: Option<String>,
         refresh: bool,
@@ -237,6 +240,7 @@ impl StorageTraversal {
         Self::analyze_path_with_exclusions_diagnostics(path, refresh, Vec::new(), callback)
     }
 
+    #[cfg(test)]
     pub(crate) fn analyze_path_with_exclusions_diagnostics(
         path: Option<String>,
         refresh: bool,
@@ -247,6 +251,7 @@ impl StorageTraversal {
             .map(|snapshot| (snapshot.result, snapshot.diagnostics))
     }
 
+    #[cfg(test)]
     pub(crate) fn analyze_path_with_exclusions_snapshot(
         path: Option<String>,
         refresh: bool,
@@ -363,12 +368,16 @@ impl StorageTraversal {
         match cache_decision {
             CacheReuseDecision::Reusable => {
                 if let Some(result) = analysis_projection::analysis_result(&root)? {
-                    diagnostics.fast_path = "cache";
+                    #[cfg(test)]
+                    {
+                        diagnostics.fast_path = "cache";
+                    }
                     log::info!("analysis_scan_cache_reused operation_id={} root={} scan_mode={} total_bytes={} entry_count={} elapsed_ms={}", operation.id(), diagnostic_path(&root), scan_mode.as_str(), result.total_bytes, result.entries.len(), started.elapsed().as_millis());
                     operation.complete();
                     scan_log.complete();
                     return Ok(AnalysisTraversalSnapshot {
                         result,
+                        #[cfg(test)]
                         diagnostics,
                         exclusions: resolved_options,
                     });
@@ -537,6 +546,7 @@ impl StorageTraversal {
         scan_log.complete();
         Ok(AnalysisTraversalSnapshot {
             result,
+            #[cfg(test)]
             diagnostics,
             exclusions: resolved_options,
         })

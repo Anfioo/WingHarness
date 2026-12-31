@@ -367,7 +367,6 @@ fn read_uninstall_view(
         records.push(RegistryRecord {
             key_name,
             scope,
-            registry_view,
             name,
             version: string_value(&entry, "DisplayVersion")
                 .filter(|value| !value.trim().is_empty()),

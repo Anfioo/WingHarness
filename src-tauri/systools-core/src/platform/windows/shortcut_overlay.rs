@@ -8,6 +8,7 @@
 /// function returns `None`. The frontend already renders its own placeholder
 /// badge for catalog rows without an icon, and shortcut rows fall back to the
 /// generic file icon assignment.
+#[cfg(test)]
 pub(crate) fn overlay_icon_png() -> Option<&'static [u8]> {
     None
 }

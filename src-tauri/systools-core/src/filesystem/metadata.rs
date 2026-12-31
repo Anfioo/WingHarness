@@ -116,13 +116,6 @@ pub(crate) fn modified_ms(metadata: &fs::Metadata) -> Option<u64> {
         .map(|duration| duration.as_millis() as u64)
 }
 
-pub(crate) fn latest_timestamp(current: Option<u64>, candidate: Option<u64>) -> Option<u64> {
-    match (current, candidate) {
-        (Some(current), Some(candidate)) => Some(current.max(candidate)),
-        (current, candidate) => current.or(candidate),
-    }
-}
-
 /// Preserves the operating system path representation for internal identity comparisons.
 /// Windows canonical paths may retain their verbatim prefix here; public results must use
 /// `display_path` so adapters never receive mixed representations for the same scan.

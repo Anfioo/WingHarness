@@ -20,10 +20,9 @@ use crate::{
 
 #[path = "directory_removal.rs"]
 mod directory_removal;
-use directory_removal::{
-    remove_directory_contents_cancellable, remove_directory_tree_cancellable,
-    remove_directory_tree_entry,
-};
+#[cfg(test)]
+use directory_removal::remove_directory_contents_cancellable;
+use directory_removal::{remove_directory_tree_cancellable, remove_directory_tree_entry};
 
 #[cfg(test)]
 #[path = "permanent_delete_validation_tests.rs"]
@@ -56,6 +55,7 @@ pub(crate) struct PermanentDeleteOutcome {
     had_irreversible_mutation: bool,
 }
 
+#[cfg(test)]
 impl PermanentDeleteOutcome {
     pub(crate) fn released_bytes(self) -> u64 {
         self.released_bytes
@@ -78,17 +78,6 @@ impl PreparedPermanentDelete {
     pub(crate) fn metadata(&self) -> &fs::Metadata {
         &self.metadata
     }
-
-    /// Returns the identity used by domain-specific ownership checks.
-    pub(crate) fn identity(&self) -> PhysicalPathIdentity {
-        self.identity
-    }
-}
-
-pub(crate) fn physical_path_identity_snapshot(
-    path: &Path,
-) -> Result<PhysicalPathIdentity, PermanentDeleteError> {
-    physical_path_identity(path)
 }
 
 #[derive(Debug)]
@@ -236,6 +225,7 @@ impl PermanentDeleteError {
             && self.failure_reason == super::models::PermanentDeleteFailureReason::NotFound
     }
 
+    #[cfg(test)]
     pub(crate) fn released_bytes(&self) -> u64 {
         self.released_bytes
     }
@@ -244,6 +234,7 @@ impl PermanentDeleteError {
         self.partial
     }
 
+    #[cfg(test)]
     pub(crate) fn affected_item_count(&self) -> u64 {
         self.affected_item_count
     }
@@ -398,6 +389,7 @@ pub(crate) fn delete_path_permanently(
     }
 }
 
+#[cfg(test)]
 /// Removes a directory in one cancellable pass at its original path.
 ///
 /// Per-file cleanup checks cancellation between candidates; the whole-root fast
@@ -447,6 +439,7 @@ pub(crate) fn delete_directory_tree_with_name_exclusions(
     )
 }
 
+#[cfg(test)]
 /// Deletes matching contents in place, retaining directories that were already empty.
 /// Cancellation and failures preserve the surviving tree at its original location.
 pub(crate) fn delete_directory_contents_permanently_with_cancellation(
@@ -464,6 +457,7 @@ pub(crate) fn delete_directory_contents_permanently_with_cancellation_serial(
     delete_directory_contents_permanently_with_cancellation_mode(target, is_cancelled, false)
 }
 
+#[cfg(test)]
 fn delete_directory_contents_permanently_with_cancellation_mode(
     target: PreparedPermanentDelete,
     is_cancelled: &(dyn Fn() -> bool + Sync),
@@ -487,6 +481,7 @@ fn delete_directory_contents_permanently_with_cancellation_mode(
     )
 }
 
+#[cfg(test)]
 /// Removes a directory only when it is still the captured object and remains
 /// empty. Declarative cleanup uses this boundary after removing individually
 /// authorized children, so concurrent new files are preserved rather than
@@ -509,10 +504,13 @@ enum RemovalMode<'a> {
         is_cancelled: &'a (dyn Fn() -> bool + Sync),
     },
     File,
+    #[cfg(test)]
     EmptyDirectory,
     DirectoryTree,
     SnapshotDirectoryTree,
+    #[cfg(test)]
     CancellableDirectoryTree(&'a (dyn Fn() -> bool + Sync)),
+    #[cfg(test)]
     CancellableDirectoryContents {
         is_cancelled: &'a (dyn Fn() -> bool + Sync),
         allow_parallel: bool,
@@ -564,6 +562,7 @@ fn delete_directly(
                     verified_outcome: Some(PermanentDeleteOutcome::default()),
                 })
         }
+        #[cfg(test)]
         RemovalMode::EmptyDirectory => {
             deletion_entry_io(path, "remove_directory", fs::remove_dir(path))
                 .map(|()| PermanentDeleteOutcome {
@@ -584,9 +583,11 @@ fn delete_directly(
                 .map_err(unobserved)
         }
         RemovalMode::SnapshotDirectoryTree => remove_directory_tree_cancellable(path, &|| false),
+        #[cfg(test)]
         RemovalMode::CancellableDirectoryTree(cancelled) => {
             remove_directory_tree_cancellable(path, cancelled)
         }
+        #[cfg(test)]
         RemovalMode::CancellableDirectoryContents {
             is_cancelled,
             allow_parallel,

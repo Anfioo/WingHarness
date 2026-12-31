@@ -12,9 +12,9 @@ use std::path::PathBuf;
 
 use crate::applications::contracts::{
     ApplicationInstallScope, ApplicationInventorySource, ApplicationSourceIdentity,
-    ApplicationUninstallRegistration, InstalledApplication, WindowsRegistryView,
+    ApplicationUninstallRegistration, InstalledApplication,
 };
-use crate::platform::contracts::{ApplicationUninstallDiagnostic, PlatformError};
+use crate::platform::contracts::ApplicationUninstallDiagnostic;
 
 use super::package_locations::{bounded_directory_size, package_icon_path};
 use super::package_sources::{PackagedApplicationRecord, WingetProduct};
@@ -24,7 +24,6 @@ use super::package_sources::{PackagedApplicationRecord, WingetProduct};
 pub(crate) struct RegistryRecord {
     pub(crate) key_name: String,
     pub(crate) scope: ApplicationInstallScope,
-    pub(crate) registry_view: WindowsRegistryView,
     pub(crate) name: String,
     pub(crate) version: Option<String>,
     pub(crate) publisher: Option<String>,
@@ -384,32 +383,15 @@ fn registrations_are_compatible(
     )
 }
 
-/// Converts a platform failure into an empty inventory-safe list. Retained for
-/// callers that treat AppX discovery as optional enrichment.
-pub(crate) fn empty_on_error<T>(result: Result<T, PlatformError>, fallback: T) -> T {
-    match result {
-        Ok(value) => value,
-        Err(error) => {
-            log::warn!(
-                "windows_inventory_source_unavailable code={:?} diagnostic={}",
-                error.code(),
-                error.diagnostic()
-            );
-            fallback
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::applications::contracts::WindowsRegisteredUninstallKind;
+    use crate::applications::contracts::{WindowsRegisteredUninstallKind, WindowsRegistryView};
 
     fn record(key_name: &str, scope: ApplicationInstallScope, bytes: u64) -> RegistryRecord {
         RegistryRecord {
             key_name: key_name.to_string(),
             scope,
-            registry_view: WindowsRegistryView::Registry64,
             name: "Example App".to_string(),
             version: Some("1.0".to_string()),
             publisher: Some("Example Corp".to_string()),
@@ -437,7 +419,6 @@ mod tests {
     #[test]
     fn duplicate_views_collapse_and_keep_the_machine_record_primary() {
         let mut current_user = record("Example App", ApplicationInstallScope::CurrentUser, 2048);
-        current_user.registry_view = WindowsRegistryView::Registry32;
         current_user.executable_paths = vec![PathBuf::from(r"C:\Example\app32.exe")];
         let applications = merge_registry_records(vec![
             current_user,

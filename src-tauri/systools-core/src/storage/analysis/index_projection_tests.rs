@@ -155,6 +155,7 @@ fn benchmark_bounded_analysis_ranking() {
 }
 
 use super::*;
+use crate::storage::traversal::analysis_projection::analysis_result_from_snapshot;
 
 #[test]
 fn hierarchy_projection_preserves_byte_floor_and_bounded_sorted_branches() {

@@ -48,34 +48,9 @@ impl AnalysisCoverage {
     }
 }
 
-/// Binds cached totals to the scan policy, exclusions, and reader privilege.
-pub(crate) fn configuration_fingerprint(exclusions: [u8; 32], elevation: Option<bool>) -> [u8; 32] {
-    let mut hash = blake3::Hasher::new();
-    hash.update(b"analysis-scan-policy");
-    hash.update(&ANALYSIS_SCAN_POLICY_VERSION.to_le_bytes());
-    hash.update(&exclusions);
-    // A cache measured by an unelevated reader must not mask newly readable scopes.
-    hash.update(&[match elevation {
-        None => 0,
-        Some(false) => 1,
-        Some(true) => 2,
-    }]);
-    *hash.finalize().as_bytes()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn scan_policy_and_privilege_cannot_reuse_legacy_or_unelevated_totals() {
-        let ordinary = configuration_fingerprint([0; 32], Some(false));
-        assert_ne!(ordinary, [0; 32]);
-        assert_ne!(ordinary, configuration_fingerprint([0; 32], Some(true)));
-        assert_ne!(ordinary, configuration_fingerprint([0; 32], None));
-        assert_ne!(ordinary, configuration_fingerprint([1; 32], Some(false)));
-        assert_eq!(ordinary, configuration_fingerprint([0; 32], Some(false)));
-    }
 
     #[test]
     fn native_unclassified_skips_are_never_reported_as_permission_failures() {

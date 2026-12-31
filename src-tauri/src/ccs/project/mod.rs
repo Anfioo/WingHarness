@@ -32,8 +32,7 @@ pub mod workbuddy;
 pub mod zcode;
 
 use crate::ccs::app_type::AppType;
-use crate::ccs::patch::{self, PatchOp};
-use crate::ccs::paths;
+use crate::ccs::patch::PatchOp;
 use crate::ccs::provider::{Provider, ProviderMeta};
 
 /// 从某应用的 live 配置读到的一条现有供应商。
@@ -208,22 +207,6 @@ pub fn post_apply(app: AppType, provider: &Provider) -> Result<(), String> {
         AppType::ClaudeDesktop => claude_desktop::post_apply(provider),
         _ => Ok(()),
     }
-}
-
-/// 删除某个目标文件中的一个节点（供累加式应用的 `remove_provider` 使用）。
-///
-/// 文件不存在时视为已清理；写盘沿用切换引擎的原子写。
-pub(crate) fn remove_node(app: AppType, target_key: &str, path: &[&str]) -> Result<(), String> {
-    let file = paths::target_file(app, target_key);
-    let existing = match std::fs::read_to_string(&file) {
-        Ok(text) => text,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-        Err(e) => return Err(format!("Failed to read {}: {e}", file.display())),
-    };
-    let format = paths::target_format(app, target_key);
-    let ops = vec![PatchOp::remove(path)];
-    let content = patch::apply_for(format, &existing, &ops)?;
-    super::switch::atomic_write(&file, &content)
 }
 
 #[cfg(test)]

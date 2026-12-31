@@ -9,80 +9,11 @@ use crate::{
     },
     storage::index::cache::{read_snapshot, DirectoryAggregate, IndexedFile},
 };
-#[cfg(any(windows, test))]
-use std::collections::HashMap;
 use std::{
     collections::HashSet,
     fs,
     path::{Path, PathBuf},
 };
-
-#[cfg(any(windows, test))]
-pub(super) fn measure_snapshot_files(
-    children: &[(fs::DirEntry, PathBuf, fs::Metadata)],
-    indexed: &HashMap<PathBuf, IndexedFile>,
-    workers: usize,
-    scan_mode: AnalysisScanMode,
-) -> HashMap<PathBuf, IndexedFile> {
-    let queries: Vec<_> = children
-        .iter()
-        .filter(|(_, path, metadata)| {
-            !metadata.is_dir()
-                && !indexed
-                    .get(path)
-                    .is_some_and(|file| file_snapshot_matches(file, metadata))
-        })
-        .collect();
-    if workers <= 1 || queries.len() < 256 {
-        return HashMap::new();
-    }
-    let root = children
-        .first()
-        .and_then(|(_, path, _)| path.parent())
-        .unwrap_or(Path::new(""));
-    let chunks: Vec<_> = queries
-        .chunks(queries.len().div_ceil(workers.clamp(1, 16)))
-        .collect();
-    std::thread::scope(|scope| {
-        let mut pending = Vec::new();
-        for (index, chunk) in chunks.into_iter().enumerate() {
-            match std::thread::Builder::new()
-                .name(format!("systools-analysis-rows-{index}"))
-                .spawn_scoped(scope, move || {
-                    chunk
-                        .iter()
-                        .map(|(_, path, metadata)| {
-                            let usage = scan_mode.file_usage(path, metadata);
-                            (
-                                path.clone(),
-                                IndexedFile {
-                                    shared_identity: None,
-                                    bytes: usage.allocated_bytes,
-                                    logical_bytes: usage.logical_bytes,
-                                    modified_at_ms: modified_ms(metadata),
-                                },
-                            )
-                        })
-                        .collect::<Vec<_>>()
-                }) {
-                Ok(handle) => pending.push(handle),
-                Err(error) => {
-                    log::warn!("analysis_snapshot_worker_unavailable root={} stage=spawn error_code={:?} error={error} outcome=live_query_fallback", crate::filesystem::metadata::diagnostic_path(root), error.raw_os_error());
-                }
-            }
-        }
-        let mut measured = HashMap::with_capacity(queries.len());
-        for handle in pending {
-            match handle.join() {
-                Ok(rows) => measured.extend(rows),
-                Err(_) => log::warn!(
-                    "analysis_snapshot_worker_unavailable root={} stage=join reason=worker_panic outcome=live_query_fallback", crate::filesystem::metadata::diagnostic_path(root)
-                ),
-            }
-        }
-        measured
-    })
-}
 
 fn file_snapshot_matches(file: &IndexedFile, metadata: &fs::Metadata) -> bool {
     // Shared allocation is reconciled in the original scan metric. Remeasuring
@@ -98,25 +29,6 @@ pub(super) fn read_analysis_children(
     root: &Path,
     excluded_roots: &[PathBuf],
     excluded_names: &NameExclusions,
-) -> Result<Vec<(fs::DirEntry, PathBuf, fs::Metadata)>, String> {
-    read_analysis_children_with_metadata(
-        root,
-        excluded_roots,
-        excluded_names,
-        AnalysisChildMetadata::LiveView,
-    )
-}
-
-pub(super) enum AnalysisChildMetadata {
-    ScanSnapshot,
-    LiveView,
-}
-
-pub(super) fn read_analysis_children_with_metadata(
-    root: &Path,
-    excluded_roots: &[PathBuf],
-    excluded_names: &NameExclusions,
-    metadata_mode: AnalysisChildMetadata,
 ) -> Result<Vec<(fs::DirEntry, PathBuf, fs::Metadata)>, String> {
     let started = std::time::Instant::now();
     let mut failures = 0_usize;
@@ -143,15 +55,7 @@ pub(super) fn read_analysis_children_with_metadata(
         {
             continue;
         }
-        // Initial assembly may reuse enumeration facts. Reopened pages retain their existing
-        // live-read behavior; the resulting view is frozen before consumers receive it.
-        let metadata = match metadata_mode {
-            AnalysisChildMetadata::ScanSnapshot => {
-                crate::filesystem::metadata::scan_entry_metadata(&entry, &path)
-            }
-            AnalysisChildMetadata::LiveView => fs::symlink_metadata(&path),
-        };
-        let metadata = match metadata {
+        let metadata = match fs::symlink_metadata(&path) {
             Ok(metadata) => metadata,
             Err(error) => {
                 if failures < 4 {
@@ -171,14 +75,9 @@ pub(super) fn read_analysis_children_with_metadata(
             rows.push((entry, path, metadata));
         }
     }
-    let source = match metadata_mode {
-        AnalysisChildMetadata::ScanSnapshot => "scan_metadata",
-        AnalysisChildMetadata::LiveView => "live_metadata",
-    };
     log::info!(
-        "analysis_directory_loaded root={} source={} entries={} read_failures={} elapsed_ms={}",
+        "analysis_directory_loaded root={} source=live_metadata entries={} read_failures={} elapsed_ms={}",
         crate::filesystem::metadata::diagnostic_path(root),
-        source,
         rows.len(),
         failures,
         started.elapsed().as_millis()

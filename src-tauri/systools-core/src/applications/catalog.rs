@@ -35,7 +35,6 @@ const CURRENT_APPLICATION_NAME: &str = "WingHarness";
 pub(crate) struct Catalog {
     pub(crate) revision: String,
     pub(crate) inventory: SystemInventory,
-    pub(crate) processes: ProcessSnapshot,
     pub(crate) scan: ApplicationUninstallScanResult,
     candidate_index: HashMap<String, usize>,
     application_index: HashMap<String, usize>,
@@ -54,6 +53,7 @@ impl Catalog {
             .and_then(|index| self.inventory.applications.get(*index))
     }
 
+    #[cfg(test)]
     pub(crate) fn candidates(&self) -> &[ApplicationUninstallCandidate] {
         &self.scan.candidates
     }
@@ -192,7 +192,6 @@ pub(crate) fn capture(
     Ok(Catalog {
         revision,
         inventory,
-        processes,
         scan,
         candidate_index,
         application_index,

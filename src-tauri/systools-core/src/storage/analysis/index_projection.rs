@@ -1,8 +1,5 @@
 use super::{
-    directory_loader::{
-        build_analysis_entries, read_analysis_children, read_analysis_children_with_metadata,
-        AnalysisChildMetadata,
-    },
+    directory_loader::{build_analysis_entries, read_analysis_children},
     hierarchy::{build_directory_hierarchy, HIERARCHY_MAX_DEPTH},
     models::{
         AnalysisDirectoryNode, AnalysisResult, DirectoryEntryInfo, ANALYSIS_VISIBLE_ENTRY_LIMIT,
@@ -11,7 +8,7 @@ use super::{
 };
 use crate::{
     filesystem::metadata::display_path,
-    platform::contracts::{current_platform, NameExclusions, Platform},
+    platform::contracts::{current_platform, Platform},
     storage::index::cache::{read_snapshot, DirectoryAggregate, IndexedFile},
 };
 use std::{
@@ -111,72 +108,6 @@ pub(crate) fn analysis_result(root: &Path) -> Result<Option<AnalysisResult>, Str
         log::info!("analysis_cache_projection_finished root={} projected_rows={} positive_children={} visible_rows={} snapshot_rows={} indexed_directories={} indexed_files={} metadata_ms={} shared_ms={} rows_ms={} hierarchy_ms={} elapsed_ms={}", crate::filesystem::metadata::diagnostic_path(root), projected_rows, result.total_entry_count, result.entries.len(), snapshot_rows, cache.directories.len(), cache.files.len(), metadata_ms, shared_ms, rows_ms, hierarchy_ms, started.elapsed().as_millis());
         Ok(Some(result))
     })?
-}
-
-pub(crate) fn analysis_result_from_snapshot(
-    root: &Path,
-    root_aggregate: DirectoryAggregate,
-    directories: &HashMap<PathBuf, DirectoryAggregate>,
-    files: &HashMap<PathBuf, IndexedFile>,
-    excluded_roots: &[PathBuf],
-    excluded_names: &NameExclusions,
-    workers: usize,
-) -> Result<AnalysisResult, String> {
-    let query = AnalysisQuery::from_snapshot(directories, files);
-    let (entries, total_entry_count) = match query
-        .cached_list(root, root_aggregate)
-        .map_err(|error| error.to_string())?
-    {
-        CachedList::Ready {
-            entries,
-            total_entry_count,
-        } => (entries, total_entry_count),
-        CachedList::NeedsDirectoryRead(reason) => {
-            log::info!(
-                "analysis_directory_read_required root={} reason={} stage=initial_result",
-                crate::filesystem::metadata::diagnostic_path(root),
-                reason.as_str()
-            );
-            let children = read_analysis_children_with_metadata(
-                root,
-                excluded_roots,
-                excluded_names,
-                AnalysisChildMetadata::ScanSnapshot,
-            )?;
-            #[cfg(any(windows, test))]
-            let measured = super::directory_loader::measure_snapshot_files(
-                &children,
-                files,
-                workers,
-                root_aggregate.byte_metric.into(),
-            );
-            #[cfg(not(any(windows, test)))]
-            let _ = workers;
-            let entries = build_analysis_entries(
-                children,
-                root_aggregate.byte_metric.into(),
-                |path| directories.get(path).copied(),
-                |path| {
-                    #[cfg(any(windows, test))]
-                    if let Some(file) = measured.get(path) {
-                        return Some(*file);
-                    }
-                    files.get(path).copied()
-                },
-            );
-            let count = entries.iter().filter(|entry| entry.bytes > 0).count();
-            (entries, count)
-        }
-    };
-    project_result(
-        &query,
-        root,
-        root_aggregate,
-        entries,
-        total_entry_count,
-        shared_allocations(root, root, files),
-    )
-    .map(|(result, _)| result)
 }
 
 fn project_result(

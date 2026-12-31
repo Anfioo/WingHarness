@@ -13,6 +13,7 @@ pub enum AnalysisExportFormat {
 }
 
 impl AnalysisExportFormat {
+    #[cfg(test)]
     pub fn extension(self) -> &'static str {
         match self {
             Self::Json => "json",

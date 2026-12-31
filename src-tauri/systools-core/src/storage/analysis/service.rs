@@ -6,22 +6,25 @@ use crate::{
     platform::contracts::diagnostics,
     shared::{
         operation::{CoordinatedOperationKind, OperationGuard},
-        CoreResult, ProgressSink, TraversalProgress,
+        CoreResult, ProgressSink,
     },
-    storage::traversal::{AnalysisScanDiagnostics, StorageTraversal},
     storage::{
         analysis::{
             AnalysisDeleteBatchResult, AnalysisDeleteFailure, AnalysisDeleteResult,
             AnalysisRemainderPage, AnalysisRemainderRequest, AnalysisResult, AnalysisScanMode,
         },
         index::cache,
+        traversal::StorageTraversal,
     },
 };
 
 use super::session::{
-    invalidate_changed_path, publish_result_session, resolve_entry_candidate, resolve_open_path,
-    resolve_remainder_parent, synchronize_removed_path,
+    invalidate_changed_path, resolve_entry_candidate, resolve_open_path, resolve_remainder_parent,
+    synchronize_removed_path,
 };
+
+#[cfg(test)]
+use crate::{shared::TraversalProgress, storage::traversal::AnalysisScanDiagnostics};
 
 pub struct AnalysisService;
 
@@ -30,10 +33,6 @@ impl AnalysisService {
         request: crate::reporting::AnalysisExportRequest,
     ) -> CoreResult<crate::reporting::AnalysisReport> {
         super::export::prepare(request)
-    }
-    /// Rescans may use only a root from an authoritative, retained analysis session.
-    pub fn rescan_root(scan_id: u64) -> CoreResult<String> {
-        super::session::rescan_root(scan_id).map_err(crate::shared::CoreError::invalid_input)
     }
     pub fn list_remainder(request: AnalysisRemainderRequest) -> CoreResult<AnalysisRemainderPage> {
         if request.schema_version != AnalysisRemainderRequest::SCHEMA_VERSION {
@@ -54,6 +53,7 @@ impl AnalysisService {
         super::remainder::release(snapshot_id)
     }
 
+    #[cfg(test)]
     pub fn analyze_with_progress(
         path: Option<String>,
         refresh: bool,
@@ -63,9 +63,10 @@ impl AnalysisService {
             StorageTraversal::analyze_path_with_progress(path, refresh, move |progress| {
                 callback.report(progress);
             })?;
-        Ok(publish_result_session(result)?)
+        Ok(super::session::publish_result_session(result)?)
     }
 
+    #[cfg(test)]
     pub fn analyze_with_exclusions_progress(
         path: Option<String>,
         refresh: bool,
@@ -137,6 +138,7 @@ impl AnalysisService {
         Ok(result)
     }
 
+    #[cfg(test)]
     pub(crate) fn analyze_with_diagnostics(
         path: Option<String>,
         refresh: bool,
@@ -157,6 +159,7 @@ impl AnalysisService {
         Ok(resolve_open_path(scan_id, &selected_path)?)
     }
 
+    #[cfg(test)]
     pub fn delete_entry_permanently(
         scan_id: u64,
         selected_path: String,
