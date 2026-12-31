@@ -269,7 +269,18 @@ impl ChildManager {
                 tokio::time::sleep(std::time::Duration::from_millis(delay)).await;
             }
 
-            match self.try_start_pool(name).await {
+            // Recheck after each backoff: a queued preload can outlive a config reload.
+            let config = self
+                .configs
+                .lock()
+                .await
+                .get(name)
+                .cloned()
+                .ok_or_else(|| format!("Unknown server: {}", name))?;
+            if !config.enabled {
+                return Err(format!("Server '{}' is disabled", name));
+            }
+            match self.try_start_pool(name, &config).await {
                 Ok(tools) => return Ok(tools),
                 Err(e) => {
                     last_error = e;
@@ -286,15 +297,11 @@ impl ChildManager {
         Err(format!("{} (after {} attempts)", last_error, MAX_RETRIES))
     }
 
-    async fn try_start_pool(&self, name: &str) -> Result<Vec<ToolDef>, String> {
-        let config = {
-            let configs = self.configs.lock().await;
-            configs
-                .get(name)
-                .ok_or_else(|| format!("Unknown server: {}", name))?
-                .clone()
-        };
-
+    async fn try_start_pool(
+        &self,
+        name: &str,
+        config: &ServerConfig,
+    ) -> Result<Vec<ToolDef>, String> {
         let pool_size = config.pool.max(1);
         let mut procs = Vec::new();
         let mut first_tools = Vec::new();
@@ -314,7 +321,8 @@ impl ChildManager {
 
             let plan = spawn_plan(&config.command);
             let mut cmd = Command::new(&plan.program);
-            cmd.args(&plan.prefix)
+            cmd.kill_on_drop(true)
+                .args(&plan.prefix)
                 .args(&config.args)
                 .stdin(Stdio::piped())
                 .stdout(Stdio::piped())
@@ -331,9 +339,14 @@ impl ChildManager {
                 cmd.creation_flags(CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW);
             }
 
+            let configs = self.configs.lock().await;
+            if configs.get(name) != Some(config) {
+                return Err(format!("Server configuration changed: {}", name));
+            }
             let mut child = cmd
                 .spawn()
                 .map_err(|e| format!("Failed to spawn {} (via {}): {}", name, plan.program, e))?;
+            drop(configs);
             let stdin = child.stdin.take().ok_or("No stdin")?;
             let stdout = child.stdout.take().ok_or("No stdout")?;
             // Capture stderr lines into the LogStore. Each child gets its own task that lives
@@ -431,6 +444,11 @@ impl ChildManager {
             next_idx: AtomicUsize::new(0),
         });
 
+        // Do not publish a pool disabled or removed during initialization.
+        let configs = self.configs.lock().await;
+        if configs.get(name) != Some(config) {
+            return Err(format!("Server configuration changed: {}", name));
+        }
         let mut pools = self.pools.lock().await;
         pools.insert(name.to_string(), pool);
 
@@ -791,6 +809,30 @@ impl ChildManager {
         let tools = self.start_server(name).await?;
         Ok(tools.len())
     }
+}
+
+#[tokio::test]
+async fn disabled_server_rejects_lazy_start_even_through_an_alias() {
+    let server = ServerConfig {
+        command: "nonexistent-mcphub-test-command".into(),
+        args: vec![],
+        env: HashMap::new(),
+        pool: 1,
+        request_timeout_secs: None,
+        enabled: false,
+    };
+    let manager = ChildManager::with_full_options(
+        HashMap::from([("test-server".into(), server)]),
+        300_000,
+        60,
+        Arc::new(LogStore::new()),
+    );
+    let error = manager
+        .call_tool("TEST_SERVER", "test", serde_json::json!({}))
+        .await
+        .unwrap_err();
+    assert_eq!(error, "Server 'test-server' is disabled");
+    assert!(!manager.is_running("test-server").await);
 }
 
 fn is_connection_error(e: &str) -> bool {

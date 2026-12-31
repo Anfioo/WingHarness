@@ -880,6 +880,16 @@
       "mode": "Modalità",
       "modeDiscoverDesc": "Espone solo i meta-strumenti discover + execute (la ricerca BM25 risparmia token)",
       "modePassthroughDesc": "Espone tutti gli strumenti con il prefisso server__tool",
+      "preload": "Precaricamento dei server",
+      "preloadOptions": {
+        "all": "Tutti",
+        "none": "Nessuno",
+        "selected": "Selezionati"
+      },
+      "preloadHint": "Si applica al prossimo avvio del gateway. Gli altri server abilitati si avviano su richiesta.",
+      "preloadOverride": "MCP_ON_DEMAND_PRELOAD ha la precedenza: {{value}}.",
+      "preloadEmpty": "Nessun server abilitato.",
+      "preloadSkipped": "Ignorato",
       "idleTimeout": "Timeout di inattività (secondi)",
       "idleTimeoutHint": "30–3600, predefinito 300",
       "cached": "{{count}} strumenti in cache",

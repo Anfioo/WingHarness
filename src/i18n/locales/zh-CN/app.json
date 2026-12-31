@@ -876,6 +876,16 @@
       "mode": "模式",
       "modeDiscoverDesc": "仅暴露 discover + execute 元工具（BM25 搜索节省 token）",
       "modePassthroughDesc": "把所有工具以 server__tool 前缀透传",
+      "preload": "预加载服务",
+      "preloadOptions": {
+        "all": "全部",
+        "none": "无",
+        "selected": "选定列表"
+      },
+      "preloadHint": "下次启动网关时生效。其他已启用的服务按需启动。",
+      "preloadOverride": "环境变量 MCP_ON_DEMAND_PRELOAD 优先，实际设置为：{{value}}。",
+      "preloadEmpty": "没有已启用的服务。",
+      "preloadSkipped": "将跳过",
       "idleTimeout": "空闲超时（秒）",
       "idleTimeoutHint": "范围 30–3600，默认 300",
       "cached": "已缓存 {{count}} 个工具",

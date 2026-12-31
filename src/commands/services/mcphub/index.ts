@@ -140,11 +140,13 @@ export function mcphubGetSettings(): Promise<SettingsView> {
 export function mcphubUpdateSettings(input: {
   mode?: McpHubMode;
   idleTimeout?: number;
+  preload?: SettingsView["preload"];
 }): Promise<void> {
   // Tauri maps camelCase JS keys onto the Rust `idle_timeout_secs` parameter.
   return invokeCommand("mcphub_update_settings", {
     mode: input.mode ?? null,
     idleTimeoutSecs: input.idleTimeout ?? null,
+    preload: input.preload ?? null,
   });
 }
 

@@ -44,6 +44,8 @@ export function SettingsTab({
   const [baseMode, setBaseMode] = useState<McpHubMode | null>(null);
   const [modeConflict, setModeConflict] = useState(false);
   const [idleTimeout, setIdleTimeout] = useState<number>(300);
+  const [preload, setPreload] = useState<"all" | "none" | "selected">("all");
+  const [selected, setSelected] = useState<string[]>([]);
   const savingRef = useRef(false);
   const rebuildingRef = useRef(false);
   const lastActiveModeRef = useRef<McpHubMode | undefined>(activeMode);
@@ -59,6 +61,8 @@ export function SettingsTab({
       setModeTouched(false);
       setModeConflict(false);
       setIdleTimeout(s.idleTimeout);
+      setPreload(Array.isArray(s.preload) ? "selected" : s.preload);
+      setSelected(Array.isArray(s.preload) ? [...new Set(s.preload)] : []);
     } catch (error) {
       console.error("mcphub get settings:", error);
       setLoadError(true);
@@ -115,7 +119,11 @@ export function SettingsTab({
     onWriteStateChange?.(true);
     try {
       const clamped = Math.min(3600, Math.max(30, Math.round(Number(idleTimeout)) || 300));
-      await mcphubUpdateSettings({ mode, idleTimeout: clamped });
+      await mcphubUpdateSettings({
+        mode,
+        idleTimeout: clamped,
+        preload: preload === "selected" ? selected : preload,
+      });
       toast.success(t("mcphub.settings.saved"));
       onChanged?.();
       await load();
@@ -231,6 +239,60 @@ export function SettingsTab({
           ))}
         </div>
       </div>
+
+      <fieldset disabled={busy} className="flex flex-col gap-2 text-sm">
+        <legend className="mb-2 font-medium">{t("mcphub.settings.preload")}</legend>
+        <div className="flex flex-wrap gap-4">
+          {(["all", "none", "selected"] as const).map((option) => (
+            <label key={option} className="flex items-center gap-2">
+              <input
+                type="radio"
+                name="mcphub-preload"
+                value={option}
+                checked={preload === option}
+                onChange={() => setPreload(option)}
+              />
+              {t(`mcphub.settings.preloadOptions.${option}`)}
+            </label>
+          ))}
+        </div>
+        <p className="text-muted-foreground text-xs">{t("mcphub.settings.preloadHint")}</p>
+        {settings.preloadOverride && (
+          <p role="status" className="text-xs">
+            {t("mcphub.settings.preloadOverride", {
+              value: t(`mcphub.settings.preloadOptions.${settings.preloadOverride}`),
+            })}
+          </p>
+        )}
+        {preload === "selected" && (
+          <div className="flex max-h-40 flex-wrap gap-3 overflow-auto rounded-lg border p-3">
+            {settings.preloadCandidates.length === 0 && selected.length === 0 && (
+              <span className="text-muted-foreground">{t("mcphub.settings.preloadEmpty")}</span>
+            )}
+            {[...new Set([...settings.preloadCandidates, ...selected])].map((name) => (
+              <label key={name} className="flex min-w-0 items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={selected.includes(name)}
+                  onChange={(event) =>
+                    setSelected(
+                      event.target.checked
+                        ? [...selected, name]
+                        : selected.filter((n) => n !== name)
+                    )
+                  }
+                />
+                <bdi className="break-all">{name}</bdi>
+                {!settings.preloadCandidates.includes(name) && (
+                  <span className="text-muted-foreground text-xs">
+                    {t("mcphub.settings.preloadSkipped")}
+                  </span>
+                )}
+              </label>
+            ))}
+          </div>
+        )}
+      </fieldset>
 
       {/* Idle timeout */}
       <div className="flex flex-col gap-1.5">

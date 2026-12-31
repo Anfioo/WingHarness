@@ -878,6 +878,16 @@
       "mode": "Modus",
       "modeDiscoverDesc": "Nur discover- und execute-Meta-Tools bereitstellen (BM25-Suche spart Tokens)",
       "modePassthroughDesc": "Alle Tools mit dem Präfix server__tool bereitstellen",
+      "preload": "Server vorladen",
+      "preloadOptions": {
+        "all": "Alle",
+        "none": "Keine",
+        "selected": "Auswahl"
+      },
+      "preloadHint": "Gilt ab dem nächsten Gateway-Start. Andere aktivierte Server starten bei Bedarf.",
+      "preloadOverride": "MCP_ON_DEMAND_PRELOAD hat Vorrang: {{value}}.",
+      "preloadEmpty": "Keine aktivierten Server.",
+      "preloadSkipped": "Übersprungen",
       "idleTimeout": "Leerlauf-Timeout (Sekunden)",
       "idleTimeoutHint": "30–3600, Standard 300",
       "cached": "{{count}} Tools im Cache",

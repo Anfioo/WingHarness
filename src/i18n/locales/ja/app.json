@@ -878,6 +878,16 @@
       "mode": "モード",
       "modeDiscoverDesc": "discover + execute のメタツールのみを公開 (BM25 検索でトークンを節約)",
       "modePassthroughDesc": "すべてのツールを server__tool の接頭辞付きで公開",
+      "preload": "サーバーの事前読み込み",
+      "preloadOptions": {
+        "all": "すべて",
+        "none": "なし",
+        "selected": "選択したサーバー"
+      },
+      "preloadHint": "次回のゲートウェイ起動時に適用されます。他の有効なサーバーは必要に応じて起動します。",
+      "preloadOverride": "環境変数 MCP_ON_DEMAND_PRELOAD が優先されます：{{value}}。",
+      "preloadEmpty": "有効なサーバーがありません。",
+      "preloadSkipped": "スキップ",
       "idleTimeout": "アイドルタイムアウト (秒)",
       "idleTimeoutHint": "30–3600、デフォルト 300",
       "cached": "{{count}} 個のツールをキャッシュ",

@@ -882,6 +882,16 @@
       "mode": "Режим",
       "modeDiscoverDesc": "Показывать только мета-инструменты discover + execute (поиск BM25 экономит токены)",
       "modePassthroughDesc": "Показывать все инструменты с префиксом server__tool",
+      "preload": "Предварительная загрузка серверов",
+      "preloadOptions": {
+        "all": "Все",
+        "none": "Нет",
+        "selected": "Выбранные"
+      },
+      "preloadHint": "Применяется при следующем запуске шлюза. Остальные включённые серверы запускаются по запросу.",
+      "preloadOverride": "MCP_ON_DEMAND_PRELOAD имеет приоритет: {{value}}.",
+      "preloadEmpty": "Нет включённых серверов.",
+      "preloadSkipped": "Будет пропущен",
       "idleTimeout": "Тайм-аут простоя (секунды)",
       "idleTimeoutHint": "30–3600, по умолчанию 300",
       "cached": "В кэше инструментов: {{count}}",

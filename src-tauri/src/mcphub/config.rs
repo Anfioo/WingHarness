@@ -27,11 +27,39 @@ pub enum Mode {
     Passthrough,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Preload {
     All,
     None,
+    #[serde(untagged)]
     Some(Vec<String>),
+}
+
+impl Preload {
+    pub fn from_settings(settings: &Value) -> Self {
+        settings
+            .get("preload")
+            .and_then(|v| serde_json::from_value(v.clone()).ok())
+            .unwrap_or(Self::All)
+    }
+
+    pub fn env_override() -> Option<Self> {
+        Self::parse_override(std::env::var("MCP_ON_DEMAND_PRELOAD").ok().as_deref())
+    }
+
+    fn parse_override(value: Option<&str>) -> Option<Self> {
+        // Preserve the original contract: only literal "none" opts out.
+        value.map(|v| if v == "none" { Self::None } else { Self::All })
+    }
+
+    pub fn includes(&self, name: &str) -> bool {
+        match self {
+            Self::All => true,
+            Self::None => false,
+            Self::Some(names) => names.iter().any(|n| n == name),
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -47,6 +75,19 @@ pub struct ProxyConfig {
     /// Default request timeout in seconds for child MCP calls.
     /// Per-server overrides live on `ServerConfig.request_timeout_secs`.
     pub request_timeout_secs: u64,
+}
+
+impl ProxyConfig {
+    pub fn servers_to_preload(&self) -> Vec<String> {
+        let mut names: Vec<_> = self
+            .servers
+            .iter()
+            .filter(|(name, server)| server.enabled && self.preload.includes(name))
+            .map(|(name, _)| name.clone())
+            .collect();
+        names.sort();
+        names
+    }
 }
 
 impl Default for ProxyConfig {
@@ -176,20 +217,12 @@ fn load_dedicated_config() -> Option<ProxyConfig> {
     let content = fs::read_to_string(&path).ok()?;
     let json: Value = serde_json::from_str(&content).ok()?;
     let servers = parse_servers(&json);
-    if servers.is_empty() {
-        return None;
-    }
-    eprintln!(
-        "[McpHub][INFO] Loaded {} servers from {}",
-        servers.len(),
-        path.display()
-    );
-
     let mut config = ProxyConfig {
         servers,
         ..Default::default()
     };
     if let Some(settings) = json.get("settings") {
+        config.preload = Preload::from_settings(settings);
         if let Some(mode) = settings.get("mode").and_then(|v| v.as_str()) {
             config.mode = match mode {
                 "passthrough" => Mode::Passthrough,
@@ -247,7 +280,8 @@ fn get_config_paths() -> Vec<PathBuf> {
 }
 
 pub fn auto_detect() -> ProxyConfig {
-    if let Some(config) = load_dedicated_config() {
+    let mut config = load_dedicated_config().unwrap_or_default();
+    if !config.servers.is_empty() {
         let mode_str = match config.mode {
             Mode::Discover => "discover",
             Mode::Passthrough => "passthrough",
@@ -260,7 +294,7 @@ pub fn auto_detect() -> ProxyConfig {
         return apply_env_overrides(config);
     }
 
-    let mut config = ProxyConfig::default();
+    // Keep dedicated settings even when the server list comes from other clients.
     for path in &get_config_paths() {
         if path.exists() {
             if let Ok(content) = fs::read_to_string(path) {
@@ -297,11 +331,8 @@ fn apply_env_overrides(mut config: ProxyConfig) -> ProxyConfig {
             _ => Mode::Discover,
         };
     }
-    if let Ok(preload) = std::env::var("MCP_ON_DEMAND_PRELOAD") {
-        config.preload = match preload.as_str() {
-            "none" => Preload::None,
-            _ => Preload::All,
-        };
+    if let Some(preload) = Preload::env_override() {
+        config.preload = preload;
     }
     if let Ok(timeout) = std::env::var("MCPHUB_REQUEST_TIMEOUT_SECS") {
         if let Ok(parsed) = timeout.parse::<u64>() {
@@ -558,6 +589,46 @@ pub fn is_tool_enabled(server: &str, tool: &str) -> bool {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn preload_only_selects_enabled_servers_without_changing_routing() {
+        let mut config = ProxyConfig {
+            servers: parse_servers(&json!({"mcpServers": {
+                "a": {"command":"stub"}, "b": {"command":"stub"},
+                "off": {"command":"stub", "disabled":true},
+                "legacy": {"command":"stub", "enabled":false}
+            }})),
+            ..Default::default()
+        };
+        assert_eq!(config.servers_to_preload(), ["a", "b"]);
+        config.preload =
+            Preload::from_settings(&json!({"preload":["b","off","missing","b","legacy"]}));
+        assert_eq!(config.servers_to_preload(), ["b"]);
+        assert!(config.servers["a"].enabled);
+        config.preload = Preload::None;
+        assert!(config.servers_to_preload().is_empty());
+        assert!(config.servers["b"].enabled);
+    }
+
+    #[test]
+    fn preload_environment_keeps_legacy_semantics() {
+        assert_eq!(Preload::parse_override(None), None);
+        assert_eq!(Preload::parse_override(Some("none")), Some(Preload::None));
+        for value in ["all", "", "NONE", "a,b"] {
+            assert_eq!(Preload::parse_override(Some(value)), Some(Preload::All));
+        }
+    }
+
+    #[test]
+    fn preload_settings_round_trip_without_touching_user_config() {
+        for value in [json!("all"), json!("none"), json!([]), json!(["all", "b"])] {
+            let parsed = Preload::from_settings(&json!({"preload": value}));
+            assert_eq!(serde_json::to_value(parsed).unwrap(), value);
+        }
+        assert_eq!(Preload::from_settings(&json!({})), Preload::All);
+        assert!(serde_json::from_value::<Preload>(json!("unknown")).is_err());
+        assert!(serde_json::from_value::<Preload>(json!([1])).is_err());
+    }
 
     #[test]
     fn reserved_server_and_overrides() {

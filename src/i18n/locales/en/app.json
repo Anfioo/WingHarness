@@ -878,6 +878,16 @@
       "mode": "Mode",
       "modeDiscoverDesc": "Only expose discover + execute meta-tools (BM25 search saves tokens)",
       "modePassthroughDesc": "Expose all tools as server__tool prefixed",
+      "preload": "Preload servers",
+      "preloadOptions": {
+        "all": "All",
+        "none": "None",
+        "selected": "Selected"
+      },
+      "preloadHint": "Applies at the next gateway start. Other enabled servers start on demand.",
+      "preloadOverride": "MCP_ON_DEMAND_PRELOAD overrides this setting: {{value}}.",
+      "preloadEmpty": "No enabled servers.",
+      "preloadSkipped": "Skipped",
       "idleTimeout": "Idle Timeout (seconds)",
       "idleTimeoutHint": "30–3600, default 300",
       "cached": "{{count}} tools cached",

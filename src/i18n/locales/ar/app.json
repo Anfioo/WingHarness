@@ -886,6 +886,16 @@
       "mode": "الوضع",
       "modeDiscoverDesc": "اعرض فقط أدوات discovery + execute الوصفية (بحث BM25 يوفّر الرموز)",
       "modePassthroughDesc": "اعرض كل الأدوات ببادئة server__tool",
+      "preload": "التحميل المسبق للخوادم",
+      "preloadOptions": {
+        "all": "الكل",
+        "none": "لا شيء",
+        "selected": "المحددة"
+      },
+      "preloadHint": "يسري عند بدء تشغيل البوابة في المرة القادمة. تبدأ الخوادم المفعّلة الأخرى عند الطلب.",
+      "preloadOverride": "الأولوية لمتغير البيئة MCP_ON_DEMAND_PRELOAD: {{value}}.",
+      "preloadEmpty": "لا توجد خوادم مفعّلة.",
+      "preloadSkipped": "سيتم تخطيه",
       "idleTimeout": "مهلة الخمول (ثوانٍ)",
       "idleTimeoutHint": "30–3600، الافتراضي 300",
       "cached": "{{count}} أداة مخزّنة مؤقتًا",

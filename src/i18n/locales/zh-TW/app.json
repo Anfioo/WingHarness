@@ -878,6 +878,16 @@
       "mode": "模式",
       "modeDiscoverDesc": "僅公開 discover + execute 中繼工具（BM25 搜尋可節省權杖）",
       "modePassthroughDesc": "以 server__tool 前綴公開所有工具",
+      "preload": "預先載入服務",
+      "preloadOptions": {
+        "all": "全部",
+        "none": "無",
+        "selected": "選取清單"
+      },
+      "preloadHint": "下次啟動閘道時生效。其他已啟用的服務會依需求啟動。",
+      "preloadOverride": "環境變數 MCP_ON_DEMAND_PRELOAD 優先，實際設定為：{{value}}。",
+      "preloadEmpty": "沒有已啟用的服務。",
+      "preloadSkipped": "將略過",
       "idleTimeout": "閒置逾時（秒）",
       "idleTimeoutHint": "30–3600，預設 300",
       "cached": "已快取 {{count}} 個工具",

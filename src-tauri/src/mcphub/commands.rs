@@ -275,6 +275,9 @@ pub struct SettingsView {
     pub mode: String,
     /// Idle timeout in seconds (matches the on-disk `settings.idleTimeout`).
     pub idle_timeout: u64,
+    pub preload: config::Preload,
+    pub preload_override: Option<config::Preload>,
+    pub preload_candidates: Vec<String>,
     /// Number of tools cached in schema-cache.json.
     pub cache_tools: u32,
     /// Number of servers cached in schema-cache.json.
@@ -309,7 +312,16 @@ pub fn mcphub_get_settings() -> Result<SettingsView, String> {
         None => (0, 0),
     };
 
+    let mut preload_candidates: Vec<_> = config::auto_detect()
+        .servers
+        .into_iter()
+        .filter_map(|(name, server)| server.enabled.then_some(name))
+        .collect();
+    preload_candidates.sort();
     Ok(SettingsView {
+        preload: config::Preload::from_settings(&settings),
+        preload_override: config::Preload::env_override(),
+        preload_candidates,
         mode,
         idle_timeout,
         cache_tools,
@@ -324,6 +336,7 @@ pub async fn mcphub_update_settings(
     state: tauri::State<'_, McpHubState>,
     mode: Option<String>,
     idle_timeout_secs: Option<u64>,
+    preload: Option<config::Preload>,
 ) -> Result<(), String> {
     if let Some(ref m) = mode {
         if m != "discover" && m != "passthrough" {
@@ -337,20 +350,21 @@ pub async fn mcphub_update_settings(
     }
 
     let mut root = config::read_config_value();
-    if !root.is_object() {
-        root = serde_json::json!({});
+    let settings = root
+        .as_object_mut()
+        .ok_or("Invalid gateway config")?
+        .entry("settings")
+        .or_insert_with(|| serde_json::json!({}))
+        .as_object_mut()
+        .ok_or("Invalid gateway settings")?;
+    if let Some(m) = mode {
+        settings.insert("mode".into(), serde_json::json!(m));
     }
-    if let Some(obj) = root.as_object_mut() {
-        obj.entry("settings".to_string())
-            .or_insert_with(|| serde_json::json!({}));
-        if let Some(settings) = obj.get_mut("settings").and_then(|v| v.as_object_mut()) {
-            if let Some(m) = mode {
-                settings.insert("mode".to_string(), serde_json::json!(m));
-            }
-            if let Some(secs) = idle_timeout_secs {
-                settings.insert("idleTimeout".to_string(), serde_json::json!(secs));
-            }
-        }
+    if let Some(secs) = idle_timeout_secs {
+        settings.insert("idleTimeout".into(), serde_json::json!(secs));
+    }
+    if let Some(preload) = preload {
+        settings.insert("preload".into(), serde_json::json!(preload));
     }
     config::write_config_value(&root)?;
 

@@ -878,6 +878,16 @@
       "mode": "모드",
       "modeDiscoverDesc": "discover + execute 메타 도구만 노출 (BM25 검색으로 토큰 절약)",
       "modePassthroughDesc": "모든 도구를 server__tool 접두사로 노출",
+      "preload": "서버 미리 로드",
+      "preloadOptions": {
+        "all": "전체",
+        "none": "없음",
+        "selected": "선택한 서버"
+      },
+      "preloadHint": "다음 게이트웨이 시작 시 적용됩니다. 활성화된 다른 서버는 필요할 때 시작됩니다.",
+      "preloadOverride": "환경 변수 MCP_ON_DEMAND_PRELOAD가 우선 적용됩니다: {{value}}.",
+      "preloadEmpty": "활성화된 서버가 없습니다.",
+      "preloadSkipped": "건너뜀",
       "idleTimeout": "유휴 시간 제한 (초)",
       "idleTimeoutHint": "30–3600, 기본값 300",
       "cached": "도구 {{count}}개 캐시됨",

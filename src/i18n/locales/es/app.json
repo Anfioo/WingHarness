@@ -880,6 +880,16 @@
       "mode": "Modo",
       "modeDiscoverDesc": "Solo expone las metaherramientas discover + execute (la búsqueda BM25 ahorra tokens)",
       "modePassthroughDesc": "Expone todas las herramientas con el prefijo server__tool",
+      "preload": "Precargar servidores",
+      "preloadOptions": {
+        "all": "Todos",
+        "none": "Ninguno",
+        "selected": "Selección"
+      },
+      "preloadHint": "Se aplica al volver a iniciar la puerta de enlace. Los demás servidores habilitados se inician bajo demanda.",
+      "preloadOverride": "MCP_ON_DEMAND_PRELOAD tiene prioridad: {{value}}.",
+      "preloadEmpty": "No hay servidores habilitados.",
+      "preloadSkipped": "Se omitirá",
       "idleTimeout": "Tiempo de inactividad (segundos)",
       "idleTimeoutHint": "30–3600, predeterminado 300",
       "cached": "{{count}} herramientas en caché",

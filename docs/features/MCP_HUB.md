@@ -12,6 +12,10 @@ runs in-process rather than as a separate binary.
 
 Messages must be individual JSON-RPC 2.0 requests. Invalid JSON returns `-32700`; invalid versions or envelopes return `-32600`. Valid notifications receive no RPC reply.
 
+## Startup preloading
+
+Settings stores `settings.preload` as `"all"` (default), `"none"` or an array of server names. Changes apply on the next gateway start. Only enabled external servers are preloaded; others that are enabled can still start on demand. `MCP_ON_DEMAND_PRELOAD` overrides the saved setting without changing it: only `none` disables preloading; other values select all.
+
 ## The endpoint
 
 | Property | Value |
