@@ -244,6 +244,16 @@ export {
   listLocalShellFonts,
 } from "./services/local-shell";
 export {
+  logClear,
+  logQuery,
+  logStats,
+  type AppLogEntry,
+  type AppLogLevelCount,
+  type AppLogPage,
+  type AppLogQuery,
+  type AppLogStats,
+} from "./services/logs";
+export {
   TERMINAL_SETTINGS_CHANGED_EVENT,
   terminalDefaultIcon,
   terminalGetSettings,

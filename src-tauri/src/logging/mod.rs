@@ -5,6 +5,8 @@
 //! directory, so everything a run produced stays under one directory that moves
 //! with the data directory.
 
+pub mod store;
+
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -20,6 +22,8 @@ const FILE_NAME: &str = "wingharness";
 /// 4 MiB per file with five archives, matching `plugins/log.rs`.
 const MAX_FILE_SIZE: u128 = 4 * 1024 * 1024;
 const MAX_FILES: usize = 5;
+/// Target prefix emitted by `@tauri-apps/plugin-log` for frontend records.
+const WEBVIEW_TARGET: &str = "webview";
 
 static INSTALL_PANIC_HOOK: Once = Once::new();
 
@@ -44,6 +48,7 @@ pub fn plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
 /// directory before setup runs. `LogDir` is deliberately unused: it always
 /// points at `%APPDATA%\<identifier>\logs`, ignoring a custom data directory.
 pub fn attach_file_target<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+    store::init();
     let system = crate::config::load().system;
     let (_, max_level, logger) = match split_logger(app, system) {
         Ok(result) => result,
@@ -100,6 +105,27 @@ fn split_logger<R: tauri::Runtime>(
             path: dir(),
             file_name: Some(FILE_NAME.to_string()),
         }))
+        // Mirror the same records into SQLite for the Settings log viewer.
+        // Even when the file level is Off, WARN/ERROR still reach the store.
+        .target(
+            Target::new(TargetKind::Dispatch(
+                tauri_plugin_log::fern::Dispatch::new().chain(
+                    tauri_plugin_log::fern::Output::call(|record| {
+                        store::record(
+                            record.level().as_str(),
+                            record.target(),
+                            &record.args().to_string(),
+                            record.file(),
+                            record.line(),
+                        );
+                    }),
+                ),
+            ))
+            .filter(move |meta| {
+                system.log_level != crate::config::LogLevelConfig::Off
+                    || meta.level() <= log::Level::Warn
+            }),
+        )
         .split(app)
 }
 
@@ -138,6 +164,7 @@ pub fn install_panic_hook() {
 /// Log a panic line into `logs/panic.log`, best-effort.
 fn write_panic(line: &str) {
     write_in(&dir(), "panic", line);
+    log::error!("{line}");
 }
 
 /// Append one timestamped line to `<base>/<id>.log`, rotating when full.

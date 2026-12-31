@@ -14,6 +14,7 @@ import { Switch } from "@/components/ui/switch";
 import { devtoolsStatus, getConfig, openPath, saveConfig } from "@/commands";
 import type { LogLevel, SystemConfig } from "@/commands/services/config/types";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { LogViewer } from "./log-viewer";
 
 const LEVELS: LogLevel[] = ["off", "warn", "info", "debug"];
 
@@ -134,6 +135,8 @@ export function SystemSection() {
           />
         </div>
       </section>
+
+      <LogViewer />
 
       <section className="rounded-lg border p-4">
         <div className="flex items-start justify-between gap-4">
