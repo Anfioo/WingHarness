@@ -813,6 +813,11 @@
     }
   },
   "uninstall": {
+    "usage": {
+      "label": "Registra attività recente",
+      "hint": "Registra solo le app in esecuzione durante la scansione, anche in background. Disattivando l’opzione si conserva la cronologia.",
+      "error": "Impossibile leggere o salvare l’impostazione."
+    },
     "actions": {
       "scan": "Scansiona app installate",
       "rescan": "Scansiona di nuovo",
@@ -1056,7 +1061,7 @@
       "executionMode": "Esecuzione",
       "applicationPath": "Percorso applicazione",
       "installed": "Installata",
-      "lastUsed": "Ultimo utilizzo",
+      "lastUsed": "Ultima esecuzione rilevata durante la scansione",
       "estimatedSize": "Dimensione stimata",
       "totalSize": "Dimensione misurata",
       "sources": "Origini",

@@ -29,6 +29,7 @@ export interface ScanNameExclusion {
 
 /** Persisted user preferences, shared by all five tools. */
 export interface SystoolsPrefs {
+  recordApplicationUsage?: boolean;
   excludedPaths: string[];
   excludedNames: ScanNameExclusion[];
 }

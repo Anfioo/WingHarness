@@ -44,7 +44,13 @@ pub(crate) fn scan(
     progress_sink: ApplicationProgressSink<'_>,
 ) -> SystoolsResult<ApplicationUninstallScanResult> {
     let progress = ApplicationScanProgressReporter::new(progress_sink);
-    let catalog = capture(cancellation, &progress)?;
+    let consent = crate::prefs::usage_generation();
+    let mut catalog = capture(cancellation, &progress)?;
+    if let Some(generation) = consent.filter(|_| !cancellation.is_cancelled()) {
+        crate::prefs::with_usage_consent(generation, || {
+            crate::applications::usage::record_scan(&mut catalog);
+        });
+    }
     let scan = catalog.scan.clone();
     service_state::store(catalog);
     Ok(scan)

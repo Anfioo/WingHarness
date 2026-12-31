@@ -71,6 +71,7 @@ pub struct PageResult<T> {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct SystoolsPrefs {
+    pub record_application_usage: bool,
     pub excluded_paths: Vec<String>,
     pub excluded_names: Vec<ScanNameExclusion>,
 }

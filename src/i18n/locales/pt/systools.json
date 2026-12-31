@@ -813,6 +813,11 @@
     }
   },
   "uninstall": {
+    "usage": {
+      "label": "Registrar atividade recente",
+      "hint": "Registra somente apps em execução durante a verificação, inclusive em segundo plano. Desativar mantém o histórico.",
+      "error": "Não foi possível ler ou salvar a configuração."
+    },
     "actions": {
       "scan": "Examinar aplicativos instalados",
       "rescan": "Examinar novamente",
@@ -1056,7 +1061,7 @@
       "executionMode": "Execução",
       "applicationPath": "Caminho do aplicativo",
       "installed": "Instalado em",
-      "lastUsed": "Último uso",
+      "lastUsed": "Última execução detectada na verificação",
       "estimatedSize": "Tamanho estimado",
       "totalSize": "Tamanho medido",
       "sources": "Origens",

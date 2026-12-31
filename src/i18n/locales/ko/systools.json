@@ -813,6 +813,11 @@
     }
   },
   "uninstall": {
+    "usage": {
+      "label": "최근 실행 기록",
+      "hint": "앱 스캔 시 실행 중인 앱만 기록합니다(백그라운드 포함). 꺼도 기존 기록은 유지됩니다.",
+      "error": "설정을 읽거나 저장할 수 없습니다."
+    },
     "actions": {
       "scan": "설치된 앱 스캔",
       "rescan": "다시 스캔",
@@ -1056,7 +1061,7 @@
       "executionMode": "실행",
       "applicationPath": "애플리케이션 경로",
       "installed": "설치일",
-      "lastUsed": "마지막 사용",
+      "lastUsed": "스캔에서 마지막으로 실행이 확인된 시간",
       "estimatedSize": "예상 크기",
       "totalSize": "측정된 크기",
       "sources": "원본",

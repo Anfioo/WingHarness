@@ -1,6 +1,28 @@
 use crate::error::{SystoolsError, SystoolsResult};
 use crate::models::SystoolsPrefs;
 use crate::paths;
+use std::sync::Mutex;
+
+// Invalidate in-flight scans even when recording is switched off and back on.
+static GENERATION: Mutex<u64> = Mutex::new(0);
+
+pub(crate) fn usage_generation() -> Option<u64> {
+    let generation = GENERATION.lock().ok()?;
+    get().ok()?.record_application_usage.then_some(*generation)
+}
+
+pub(crate) fn with_usage_consent(generation: u64, record: impl FnOnce()) {
+    let Ok(current) = GENERATION.lock() else {
+        return;
+    };
+    if consent_still_valid(generation, *current, get()) {
+        record();
+    }
+}
+
+fn consent_still_valid(start: u64, current: u64, prefs: SystoolsResult<SystoolsPrefs>) -> bool {
+    start == current && prefs.is_ok_and(|prefs| prefs.record_application_usage)
+}
 
 /// Load the persisted preferences.
 ///
@@ -35,6 +57,9 @@ pub fn get() -> SystoolsResult<SystoolsPrefs> {
 /// destination, so an interrupted write never leaves a partially written
 /// preferences file behind.
 pub fn set(prefs: SystoolsPrefs) -> SystoolsResult<()> {
+    let mut generation = GENERATION
+        .lock()
+        .map_err(|_| SystoolsError::persistence("prefs"))?;
     let path = paths::prefs_path()?;
     let directory = path
         .parent()
@@ -67,6 +92,42 @@ pub fn set(prefs: SystoolsPrefs) -> SystoolsResult<()> {
         );
         return Err(SystoolsError::persistence("prefs"));
     }
+    *generation = generation.wrapping_add(1);
     log::info!("systools_prefs_saved path={}", path.display());
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn in_flight_scans_require_uninterrupted_consent() {
+        let enabled = SystoolsPrefs {
+            record_application_usage: true,
+            ..Default::default()
+        };
+        assert!(consent_still_valid(1, 1, Ok(enabled.clone())));
+        assert!(!consent_still_valid(1, 1, Ok(SystoolsPrefs::default())));
+        assert!(!consent_still_valid(1, 3, Ok(enabled)));
+        assert!(!consent_still_valid(
+            1,
+            1,
+            Err(SystoolsError::persistence("prefs"))
+        ));
+    }
+
+    #[test]
+    fn legacy_preferences_require_explicit_usage_consent() {
+        let mut prefs: SystoolsPrefs =
+            serde_json::from_str(r#"{"excludedPaths":["example"]}"#).unwrap();
+        assert!(!prefs.record_application_usage);
+        prefs.record_application_usage = true;
+        let json = serde_json::to_value(&prefs).unwrap();
+        assert_eq!(json["recordApplicationUsage"], true);
+        assert_eq!(
+            serde_json::from_value::<SystoolsPrefs>(json).unwrap(),
+            prefs
+        );
+    }
 }

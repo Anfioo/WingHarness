@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { AlertTriangle, Loader2, RefreshCw, SearchX, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
+import { systoolsPrefsGet, systoolsPrefsSet } from "@/commands";
+import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -512,6 +514,60 @@ export function UninstallTab() {
     }
   }
 
+  const [usageEnabled, setUsageEnabled] = useState<boolean | null>(null);
+  const [usageSaving, setUsageSaving] = useState(false);
+  const [usageError, setUsageError] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void systoolsPrefsGet().then(
+      (prefs) => {
+        if (active) setUsageEnabled(prefs.recordApplicationUsage === true);
+      },
+      () => {
+        if (active) setUsageError(true);
+      }
+    );
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function changeUsage(enabled: boolean) {
+    setUsageSaving(true);
+    try {
+      const prefs = await systoolsPrefsGet();
+      await systoolsPrefsSet({ ...prefs, recordApplicationUsage: enabled });
+      setUsageEnabled(enabled);
+      setUsageError(false);
+    } catch {
+      setUsageError(true);
+    } finally {
+      setUsageSaving(false);
+    }
+  }
+
+  const usageSetting = (
+    <div className="flex shrink-0 flex-wrap items-center gap-2 px-4 py-2 text-xs">
+      <label className="flex items-center gap-2 font-medium">
+        <Switch
+          checked={usageEnabled === true}
+          disabled={usageEnabled === null || usageSaving}
+          onCheckedChange={(enabled) => void changeUsage(enabled)}
+          aria-describedby="usage-hint"
+        />
+        {t("systools.uninstall.usage.label")}
+      </label>
+      <span id="usage-hint" className="text-muted-foreground">
+        {t("systools.uninstall.usage.hint")}
+      </span>
+      {usageError && (
+        <span role="alert" className="text-destructive">
+          {t("systools.uninstall.usage.error")}
+        </span>
+      )}
+    </div>
+  );
+
   const showCatalog = scan !== null;
   const scanRunning = phase === "scanning";
   const catalogBytes = useMemo(
@@ -542,13 +598,14 @@ export function UninstallTab() {
             {t("systools.uninstall.empty.description")}
           </p>
         </div>
+        {usageSetting}
         {scanError && (
           <p role="alert" className="text-foreground flex items-start gap-1.5 text-xs">
             <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
             <span>{scanError}</span>
           </p>
         )}
-        <Button size="sm" onClick={() => void runScan()}>
+        <Button size="sm" disabled={usageSaving} onClick={() => void runScan()}>
           {scanError ? <RefreshCw className="size-4" /> : <Trash2 className="size-4" />}
           {t("systools.uninstall.actions.scan")}
         </Button>
@@ -562,6 +619,7 @@ export function UninstallTab() {
   return (
     <TooltipProvider delayDuration={200}>
       <div className="flex h-full min-h-0 flex-col">
+        {usageSetting}
         <UninstallToolbar
           query={query}
           onQueryChange={setQuery}
@@ -576,7 +634,7 @@ export function UninstallTab() {
           onDirectionToggle={() => setDirection((current) => (current === "asc" ? "desc" : "asc"))}
           scanning={scanRunning}
           hasScanned
-          busy={phase === "preparing" || phase === "executing"}
+          busy={usageSaving || phase === "preparing" || phase === "executing"}
           onScan={() => void runScan()}
           onOpenWindowsApps={() => void openWindowsApps()}
         />
@@ -880,10 +938,10 @@ export function UninstallTab() {
                       label={t("systools.uninstall.details.lastUsed")}
                       value={
                         detailsCandidate.dates.lastUsed
-                          ? formatApplicationDate(
-                              detailsCandidate.dates.lastUsed.timestampMs,
-                              language
-                            )
+                          ? new Intl.DateTimeFormat(language, {
+                              dateStyle: "medium",
+                              timeStyle: "short",
+                            }).format(detailsCandidate.dates.lastUsed.timestampMs)
                           : t("systools.uninstall.columns.unknownDate")
                       }
                     />
