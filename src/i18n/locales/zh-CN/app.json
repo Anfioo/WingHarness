@@ -853,7 +853,15 @@
       "nameRequired": "请输入 Token 名称。",
       "revokeNamed": "撤销 Token {{name}}",
       "scopeUnavailable": "无法加载 Server 列表，请重试后再创建 Token。",
-      "dialogDesc": "选择此 Token 可以使用的 Server；全部不选则允许所有 Server。"
+      "dialogDesc": "选择此 Token 可以使用的 Server；全部不选则允许所有 Server。",
+      "installAiLabel": "用 AI 配置同步安装此 Token",
+      "installAi": "打开 AI 配置同步安装",
+      "edit": "编辑",
+      "editNamed": "编辑 Token「{{name}}」",
+      "editDesc": "Token 值不可修改，可修改名称与允许的 Server。",
+      "updated": "已更新 Token：{{name}}",
+      "updateFailed": "更新 Token 失败。",
+      "save": "保存"
     },
     "metrics": {
       "totalRequests": "累计请求数",

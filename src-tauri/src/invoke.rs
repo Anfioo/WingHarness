@@ -647,6 +647,7 @@ macro_rules! all_commands {
                 crate::mcphub::commands::mcphub_recent_logs,
                 crate::mcphub::commands::mcphub_list_tokens,
                 crate::mcphub::commands::mcphub_create_token,
+                crate::mcphub::commands::mcphub_update_token,
                 crate::mcphub::commands::mcphub_revoke_token,
                 crate::mcphub::commands::mcphub_endpoint_info,
                 crate::commands::plugin_browser::plugins_browser_back,

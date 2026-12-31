@@ -418,6 +418,8 @@
     "agentHint": "설치 한 번은 에이전트 하나에만 씁니다.",
     "source": "소스",
     "sourceHint": "에셋을 읽어올 위치입니다.",
+    "sourceBuiltin": "내장",
+    "builtinHint": "내장 MCP Hub 자산은 설치 시 메인 저장소에 자동으로 추가됩니다.",
     "sourceGlobal": "전역 저장소 (메인)",
     "sourceProject": "프로젝트",
     "target": "설치 대상",

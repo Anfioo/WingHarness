@@ -26,11 +26,13 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
+  Sparkles,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
   agentSyncErrorKey,
+  agentSyncInit,
   agentSyncInstall,
   agentSyncInstallPlan,
   agentSyncProjectAssets,
@@ -480,6 +482,7 @@ export function InstallTab() {
   const {
     status,
     assets,
+    builtinSource,
     installSelection,
     setInstallSelection,
     installSourceProjectId,
@@ -547,6 +550,49 @@ export function InstallTab() {
     setTargetScope(installTargetProjectId ? "project" : "global");
     setTargetProjectId(installTargetProjectId ?? "");
   }, [installTargetProjectId]);
+
+  // Entering the built-in flow seeds the main store when needed, then loads
+  // its assets and preselects the built-in MCP Hub asset so the user only has
+  // to choose where to install it.
+  const [builtinSeeding, setBuiltinSeeding] = useState(false);
+  const [builtinSeedError, setBuiltinSeedError] = useState<AgentSyncActionError | null>(null);
+
+  useEffect(() => {
+    if (!builtinSource) return;
+    let disposed = false;
+    setBuiltinSeeding(true);
+    setBuiltinSeedError(null);
+    agentSyncInit(null)
+      .then(() => {
+        if (disposed) return;
+        assets.refresh();
+        status.refresh();
+      })
+      .catch((cause: unknown) => {
+        if (disposed) return;
+        console.error("Failed to seed the built-in agent-sync assets:", cause);
+        setBuiltinSeedError(isAgentSyncError(cause) ? cause.code : "unknown");
+      })
+      .finally(() => {
+        if (!disposed) setBuiltinSeeding(false);
+      });
+    return () => {
+      disposed = true;
+    };
+    // Run once on entering the built-in flow.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [builtinSource]);
+
+  useEffect(() => {
+    if (!builtinSource || assets.data === null) return;
+    const builtin = assets.data.find((asset) => asset.kind === "mcp" && asset.id === "mcphub");
+    if (!builtin) return;
+    setInstallSelection((previous) =>
+      previous.some((entry) => entry.kind === builtin.kind && entry.id === builtin.id)
+        ? previous
+        : [builtin]
+    );
+  }, [assets.data, builtinSource, setInstallSelection]);
 
   // A different source means a different asset list; the previous selection
   // cannot be carried over, and the later steps belong to the old source.
@@ -631,13 +677,21 @@ export function InstallTab() {
     };
   }, [projectTicket, sourceProjectId, sourceScope, step]);
 
-  const sourceAssets = useMemo<PickerAsset[]>(
-    () => (sourceScope === "global" ? (assets.data ?? []) : (projectAssets ?? [])),
-    [assets.data, projectAssets, sourceScope]
-  );
+  const sourceAssets = useMemo<PickerAsset[]>(() => {
+    if (builtinSource) {
+      return (assets.data ?? []).filter((asset) => asset.kind === "mcp" && asset.id === "mcphub");
+    }
+    return sourceScope === "global" ? (assets.data ?? []) : (projectAssets ?? []);
+  }, [assets.data, builtinSource, projectAssets, sourceScope]);
   const sourceLoading =
-    sourceScope === "global" ? assets.loading && assets.data === null : projectLoading;
-  const sourceError = sourceScope === "global" ? assets.error : projectError;
+    builtinSource || sourceScope === "global"
+      ? (builtinSeeding && assets.data === null) || (assets.loading && assets.data === null)
+      : projectLoading;
+  const sourceError = builtinSource
+    ? (builtinSeedError ?? assets.error)
+    : sourceScope === "global"
+      ? assets.error
+      : projectError;
   const sourceErrorDetail = sourceScope === "global" ? null : projectErrorDetail;
 
   const selectedKeys = useMemo(
@@ -1071,6 +1125,31 @@ export function InstallTab() {
         : store.error !== null
           ? t(agentSyncErrorKey(store.error))
           : undefined;
+
+    if (isSource && builtinSource) {
+      return (
+        <section className="bg-card shadow-soft flex flex-col gap-3 rounded-lg border px-4 py-3">
+          <div className="min-w-0 space-y-0.5">
+            <h3 className="text-sm font-semibold">{t("agent-sync.install.source")}</h3>
+            <p className="text-muted-foreground text-xs">{t("agent-sync.install.sourceHint")}</p>
+          </div>
+          <div className="border-primary/50 bg-primary/5 flex min-w-0 flex-col gap-2 rounded-lg border p-3">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="bg-primary/10 text-primary flex size-7 shrink-0 items-center justify-center rounded-md">
+                <Sparkles className="size-4" />
+              </span>
+              <span className="min-w-0 flex-1 text-sm font-medium">
+                {t("agent-sync.install.sourceBuiltin")}
+              </span>
+              <span className="border-primary bg-primary text-primary-foreground flex size-4 shrink-0 items-center justify-center rounded-full border">
+                <Check className="size-3" />
+              </span>
+            </div>
+            <p className="text-muted-foreground text-xs">{t("agent-sync.install.builtinHint")}</p>
+          </div>
+        </section>
+      );
+    }
 
     return (
       <section className="bg-card shadow-soft flex flex-col gap-3 rounded-lg border px-4 py-3">

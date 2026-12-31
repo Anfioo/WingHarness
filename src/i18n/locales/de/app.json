@@ -855,7 +855,15 @@
       "nameRequired": "Gib einen Token-Namen ein.",
       "revokeNamed": "Token {{name}} widerrufen",
       "scopeUnavailable": "Die Serverliste konnte nicht geladen werden. Versuche es erneut, bevor du ein Token erstellst.",
-      "dialogDesc": "Wähle, welche Server dieses Token verwenden darf. Lass alle Kästchen leer, um jeden Server zu erlauben."
+      "dialogDesc": "Wähle, welche Server dieses Token verwenden darf. Lass alle Kästchen leer, um jeden Server zu erlauben.",
+      "installAiLabel": "Mit AI-Konfigurationssynchronisierung installieren",
+      "installAi": "AI-Konfigurationssynchronisierung öffnen",
+      "edit": "Bearbeiten",
+      "editNamed": "Token {{name}} bearbeiten",
+      "editDesc": "Der Token-Wert kann nicht geändert werden; Name und erlaubte Server sind bearbeitbar.",
+      "updated": "Token aktualisiert: {{name}}",
+      "updateFailed": "Token konnte nicht aktualisiert werden.",
+      "save": "Speichern"
     },
     "metrics": {
       "totalRequests": "Anfragen gesamt",

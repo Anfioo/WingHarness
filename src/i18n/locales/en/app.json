@@ -855,7 +855,15 @@
       "nameRequired": "Enter a token name.",
       "revokeNamed": "Revoke token {{name}}",
       "scopeUnavailable": "The server list could not be loaded. Retry before creating a token.",
-      "dialogDesc": "Choose which servers this token can use. Leave all unchecked to allow every server."
+      "dialogDesc": "Choose which servers this token can use. Leave all unchecked to allow every server.",
+      "installAiLabel": "Install with AI Config Sync",
+      "installAi": "Open AI Config Sync install",
+      "edit": "Edit",
+      "editNamed": "Edit token {{name}}",
+      "editDesc": "The token value cannot be changed; update its name and allowed servers.",
+      "updated": "Token updated: {{name}}",
+      "updateFailed": "Failed to update token.",
+      "save": "Save"
     },
     "metrics": {
       "totalRequests": "Total Requests",

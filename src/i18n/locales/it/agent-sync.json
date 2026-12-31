@@ -418,6 +418,8 @@
     "agentHint": "Un'installazione scrive su un solo agente.",
     "source": "Sorgente",
     "sourceHint": "Da dove vengono letti gli asset.",
+    "sourceBuiltin": "Integrato",
+    "builtinHint": "L'asset MCP Hub integrato viene aggiunto al repository principale all'installazione.",
     "sourceGlobal": "Repository globale (principale)",
     "sourceProject": "Un progetto",
     "target": "Destinazione di installazione",

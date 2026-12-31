@@ -390,6 +390,7 @@ export {
   mcphubStop,
   mcphubUpdateServer,
   mcphubUpdateSettings,
+  mcphubUpdateToken,
 } from "./services/mcphub";
 export type {
   EndpointInfo,

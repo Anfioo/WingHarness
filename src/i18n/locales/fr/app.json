@@ -857,7 +857,15 @@
       "nameRequired": "Saisissez un nom de jeton.",
       "revokeNamed": "Révoquer le jeton {{name}}",
       "scopeUnavailable": "Impossible de charger la liste des serveurs. Réessayez avant de créer un jeton.",
-      "dialogDesc": "Choisissez les serveurs que ce jeton peut utiliser. Laissez tout décoché pour autoriser tous les serveurs."
+      "dialogDesc": "Choisissez les serveurs que ce jeton peut utiliser. Laissez tout décoché pour autoriser tous les serveurs.",
+      "installAiLabel": "Installer avec la synchronisation de configuration IA",
+      "installAi": "Ouvrir l'installation de synchronisation IA",
+      "edit": "Modifier",
+      "editNamed": "Modifier le jeton {{name}}",
+      "editDesc": "La valeur du jeton ne peut pas être modifiée ; changez son nom et ses serveurs autorisés.",
+      "updated": "Jeton mis à jour : {{name}}",
+      "updateFailed": "Échec de la mise à jour du jeton.",
+      "save": "Enregistrer"
     },
     "metrics": {
       "totalRequests": "Requêtes totales",

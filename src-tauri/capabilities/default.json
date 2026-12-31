@@ -502,6 +502,7 @@
     "allow-mcphub-status",
     "allow-mcphub-stop",
     "allow-mcphub-update-server",
+    "allow-mcphub-update-token",
     "allow-mcphub-update-settings",
     "allow-md-association-associate",
     "allow-md-association-set",

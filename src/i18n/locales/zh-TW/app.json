@@ -855,7 +855,15 @@
       "nameRequired": "請輸入權杖名稱。",
       "revokeNamed": "撤銷權杖 {{name}}",
       "scopeUnavailable": "無法載入伺服器清單。請在建立權杖前重試。",
-      "dialogDesc": "選擇此權杖可使用的伺服器。全部不勾選則允許所有伺服器。"
+      "dialogDesc": "選擇此權杖可使用的伺服器。全部不勾選則允許所有伺服器。",
+      "installAiLabel": "用 AI 設定同步安裝此 Token",
+      "installAi": "開啟 AI 設定同步安裝",
+      "edit": "編輯",
+      "editNamed": "編輯 Token「{{name}}」",
+      "editDesc": "Token 值不可修改，可修改名稱與允許的 Server。",
+      "updated": "已更新 Token：{{name}}",
+      "updateFailed": "更新 Token 失敗。",
+      "save": "儲存"
     },
     "metrics": {
       "totalRequests": "請求總數",

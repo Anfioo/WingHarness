@@ -10,6 +10,7 @@
 
 use serde::{Deserialize, Serialize};
 
+pub mod builtin;
 pub mod check;
 pub mod install;
 pub mod local;

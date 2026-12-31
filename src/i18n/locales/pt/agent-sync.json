@@ -418,6 +418,8 @@
     "agentHint": "Uma instalação grava em um agente.",
     "source": "Origem",
     "sourceHint": "De onde os assets são lidos.",
+    "sourceBuiltin": "Integrado",
+    "builtinHint": "O recurso integrado do MCP Hub é gravado no repositório principal na instalação.",
     "sourceGlobal": "Repositório global (principal)",
     "sourceProject": "Um projeto",
     "target": "Destino da instalação",

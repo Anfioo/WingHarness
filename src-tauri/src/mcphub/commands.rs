@@ -1009,6 +1009,22 @@ pub async fn mcphub_create_token(
     Ok(serde_json::json!({ "token": token }))
 }
 
+/// Update an existing token's name and allowed servers.
+#[tauri::command]
+pub async fn mcphub_update_token(
+    token: String,
+    name: String,
+    allowed_servers: Option<Vec<String>>,
+) -> Result<(), String> {
+    if name.trim().is_empty() {
+        return Err("token name is required".into());
+    }
+    if auth::update_token(&token, Some(&name), allowed_servers).is_none() {
+        return Err("token not found".into());
+    }
+    Ok(())
+}
+
 /// Revoke an existing token by its opaque string.
 #[tauri::command]
 pub async fn mcphub_revoke_token(token: String) -> Result<(), String> {

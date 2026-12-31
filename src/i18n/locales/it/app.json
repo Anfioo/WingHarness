@@ -857,7 +857,15 @@
       "nameRequired": "Inserisci un nome per il token.",
       "revokeNamed": "Revoca token {{name}}",
       "scopeUnavailable": "Impossibile caricare l'elenco dei server. Riprova prima di creare un token.",
-      "dialogDesc": "Scegli quali server può usare questo token. Lascia tutto deselezionato per consentire ogni server."
+      "dialogDesc": "Scegli quali server può usare questo token. Lascia tutto deselezionato per consentire ogni server.",
+      "installAiLabel": "Installa con Sincronizzazione configurazione AI",
+      "installAi": "Apri installazione Sincronizzazione AI",
+      "edit": "Modifica",
+      "editNamed": "Modifica token {{name}}",
+      "editDesc": "Il valore del token non è modificabile; cambia nome e server consentiti.",
+      "updated": "Token aggiornato: {{name}}",
+      "updateFailed": "Impossibile aggiornare il token.",
+      "save": "Salva"
     },
     "metrics": {
       "totalRequests": "Richieste totali",

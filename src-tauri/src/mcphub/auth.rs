@@ -87,6 +87,32 @@ pub fn create_token(name: &str, allowed_servers: Option<Vec<String>>) -> String 
     token
 }
 
+/// Update a token's display name and allowed servers. The opaque token string
+/// and creation time never change. `None` for `allowed_servers` means all
+/// servers; `Some(vec![])` keeps the existing allow-all semantics on read.
+pub fn update_token(
+    token: &str,
+    name: Option<&str>,
+    allowed_servers: Option<Vec<String>>,
+) -> Option<TokenEntry> {
+    let mut store = load_tokens();
+    let updated = {
+        let entry = store.tokens.get_mut(token)?;
+        if let Some(name) = name {
+            let trimmed = name.trim();
+            if !trimmed.is_empty() {
+                entry.name = trimmed.to_string();
+            }
+        }
+        entry.allowed_servers = allowed_servers;
+        entry.clone()
+    };
+    if let Err(e) = save_tokens(&store) {
+        eprintln!("[McpHub][WARN] Failed to save tokens: {}", e);
+    }
+    Some(updated)
+}
+
 /// Remove a token by its opaque string. Returns true if it existed.
 pub fn revoke_token(token: &str) -> bool {
     let mut store = load_tokens();

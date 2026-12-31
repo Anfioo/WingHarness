@@ -451,6 +451,7 @@ const COMMANDS: &[&str] = &[
     "mcphub_status",
     "mcphub_stop",
     "mcphub_update_server",
+    "mcphub_update_token",
     "mcphub_update_settings",
     "md_association_associate",
     "md_association_set",

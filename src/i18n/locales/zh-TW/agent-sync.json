@@ -418,6 +418,8 @@
     "agentHint": "一次安裝只寫入一個代理。",
     "source": "來源",
     "sourceHint": "資產的讀取位置。",
+    "sourceBuiltin": "軟體內建",
+    "builtinHint": "內建 MCP Hub 資產，安裝時自動寫入主庫。",
     "sourceGlobal": "全域儲存庫（主要）",
     "sourceProject": "專案",
     "target": "安裝目標",

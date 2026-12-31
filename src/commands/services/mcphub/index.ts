@@ -113,6 +113,18 @@ export function mcphubCreateToken(input: {
   });
 }
 
+export function mcphubUpdateToken(input: {
+  token: string;
+  name: string;
+  allowedServers?: string[] | null;
+}): Promise<void> {
+  return invokeCommand("mcphub_update_token", {
+    token: input.token,
+    name: input.name,
+    allowedServers: input.allowedServers ?? null,
+  });
+}
+
 export function mcphubRevokeToken(token: string): Promise<void> {
   return invokeCommand("mcphub_revoke_token", { token });
 }
