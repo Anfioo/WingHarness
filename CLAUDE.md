@@ -50,6 +50,12 @@ pnpm format         # Format code
 
 ## Coding Standards
 
+### Git Commits
+
+- **Commit messages MUST be in Chinese**, following Conventional Commits (e.g. `fix(devtools): 补齐 devtoolsStatus 与 DevToolsStatus 导出`)
+- **Never add Claude/AI attribution lines** (no `Co-Authored-By`, no `Generated with Claude Code`, no similar trailers) to commit messages or PR descriptions
+- Only commit when the user asks; commit on the current branch unless they specify otherwise
+
 ### TypeScript/React
 
 - TypeScript strict mode
