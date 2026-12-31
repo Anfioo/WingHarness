@@ -1,9 +1,8 @@
 //! Windows installed-application inventory.
 //!
 //! The inventory merges four uninstall-registry views with one optional AppX
-//! snapshot and one best-effort `winget list` hint. Registry and AppX data are
-//! authoritative; `winget list` can only add an identity to an application that
-//! is already known, and its failure never fails a scan.
+//! snapshot and independently discovered package-manager records. `winget list`
+//! is a display hint only and never grants uninstall authority.
 //!
 //! All PowerShell is executed from the trusted inbox path with a static script
 //! and a bounded wait. No user-controlled text is interpolated into a script.
@@ -18,8 +17,10 @@ use winreg::enums::{
 use winreg::RegKey;
 
 use crate::applications::contracts::{
-    ApplicationInstallScope, ApplicationUninstallRegistration, Cancellation, InstalledApplication,
-    SystemInventory, WindowsRegistryView,
+    ApplicationInstallScope, ApplicationInventorySource as Source, ApplicationSourceIdentity,
+    ApplicationUninstallPlatformError as Error, ApplicationUninstallRegistration,
+    ApplicationUninstallRegistrationState as State, Cancellation, InstalledApplication,
+    SystemInventory, WindowsRegisteredUninstallKind, WindowsRegistryView,
 };
 use crate::applications::models::ApplicationScanStage;
 use crate::applications::progress::ApplicationScanProgressReporter;
@@ -30,6 +31,7 @@ use crate::platform::contracts::{
 
 use super::child_process::hidden_command;
 use super::directories;
+use super::managed::{self, Package};
 use super::package_locations;
 use super::package_reconciliation::{self, RegistryRecord};
 use super::package_sources::{self, PackagedApplicationInventory, WingetProduct};
@@ -65,7 +67,10 @@ pub(crate) fn capture_inventory(
             .zip(revision_after.as_deref())
             .is_some_and(|(before, after)| before == after);
         if stable || attempt == MAX_ATTEMPTS {
-            let complete = captured.registry_complete && captured.appx_complete && stable;
+            let complete = captured.registry_complete
+                && captured.appx_complete
+                && captured.managed_complete
+                && stable;
             log::info!(
                 "windows_application_inventory_ready application_count={} registry_complete={} appx_complete={} winget_hint_count={} catalog_stable={} elapsed_ms={}",
                 captured.applications.len(),
@@ -78,7 +83,13 @@ pub(crate) fn capture_inventory(
             return Ok(SystemInventory {
                 applications: captured.applications,
                 complete,
-                revision: revision_after.unwrap_or_default(),
+                revision: revision_after
+                    .map(|r| {
+                        blake3::hash(format!("{r}:{}", captured.revision).as_bytes())
+                            .to_hex()
+                            .to_string()
+                    })
+                    .unwrap_or_default(),
             });
         }
         revision_before = revision_after;
@@ -238,7 +249,27 @@ fn capture_once(
     }
     progress.report(ApplicationScanStage::DiscoveringApplications, 68);
 
-    let winget_hints = winget_products(cancellation);
+    let manager = applications
+        .iter()
+        .any(|app| {
+            matches!(
+                app.uninstall_registration,
+                Some(ApplicationUninstallRegistration::WindowsRegistered {
+                    command_kind: WindowsRegisteredUninstallKind::WingetProduct,
+                    ..
+                })
+            )
+        })
+        .then(|| winget_path(cancellation))
+        .flatten();
+    let winget_hints = manager
+        .as_ref()
+        .map(|path| winget_products(path, cancellation))
+        .unwrap_or_default();
+    for app in &mut applications {
+        bind_winget(app, manager.as_ref());
+    }
+    let managed_complete = managed::collect(&mut applications, cancellation);
     let winget_hint_count = winget_hints.len();
     package_reconciliation::merge_winget_products(&mut applications, winget_hints);
     progress.report(ApplicationScanStage::DiscoveringApplications, 74);
@@ -250,7 +281,19 @@ fn capture_once(
             .then_with(|| left.catalog_identifier.cmp(&right.catalog_identifier))
     });
 
+    let mut hash = blake3::Hasher::new();
+    for app in &applications {
+        if let Some(registration @ ApplicationUninstallRegistration::Managed { .. }) =
+            &app.uninstall_registration
+        {
+            hash.update(
+                crate::applications::uninstall::plan::registration_digest(registration).as_bytes(),
+            );
+        }
+    }
     Ok(CapturedInventory {
+        revision: hash.finalize().to_hex().to_string(),
+        managed_complete,
         applications,
         registry_complete: opened_views == complete_views,
         appx_complete,
@@ -259,6 +302,8 @@ fn capture_once(
 }
 
 struct CapturedInventory {
+    revision: String,
+    managed_complete: bool,
     applications: Vec<InstalledApplication>,
     registry_complete: bool,
     appx_complete: bool,
@@ -488,12 +533,9 @@ fn read_packaged_applications() -> PlatformResult<Vec<package_sources::PackagedA
     Ok(inventory.items)
 }
 
-fn winget_products(cancellation: &Cancellation) -> Vec<WingetProduct> {
-    let Some(winget) = winget_path() else {
-        return Vec::new();
-    };
-    let arguments = ["list", "--disable-interactivity"];
-    match run_command_with_timeout(&winget, &arguments, WINGET_TIMEOUT, Some(cancellation)) {
+fn winget_products(winget: &PathBuf, cancellation: &Cancellation) -> Vec<WingetProduct> {
+    let arguments = ["list", "--source", "winget", "--disable-interactivity"];
+    match run_command_with_timeout(winget, &arguments, WINGET_TIMEOUT, Some(cancellation)) {
         Ok(output) if output.status.success() => {
             let text = String::from_utf8_lossy(&output.stdout);
             package_sources::parse_winget_list(&text)
@@ -516,13 +558,174 @@ fn winget_products(cancellation: &Cancellation) -> Vec<WingetProduct> {
     }
 }
 
-fn winget_path() -> Option<PathBuf> {
-    let path = directories::local_data_directory()
+// Resolve the Store package, not PATH or the user-writable execution alias.
+fn winget_path(cancel: &Cancellation) -> Option<PathBuf> {
+    let output = run_powershell_with_timeout(r#"
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+$p = @(Get-AppxPackage -Name Microsoft.DesktopAppInstaller | Where-Object { $_.PackageFamilyName -eq 'Microsoft.DesktopAppInstaller_8wekyb3d8bbwe' -and $_.SignatureKind -eq 'Store' })
+if ($p.Count -ne 1) { exit 1 }
+[Console]::Write($p[0].InstallLocation)
+"#, WINGET_TIMEOUT, Some(cancel)).ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let dir = PathBuf::from(String::from_utf8(output.stdout).ok()?);
+    let base = directories::program_files_directories()
         .ok()?
-        .join("Microsoft")
-        .join("WindowsApps")
-        .join("winget.exe");
+        .into_iter()
+        .next()?
+        .join("WindowsApps");
+    if dir.parent()? != base
+        || !dir
+            .file_name()?
+            .to_str()?
+            .starts_with("Microsoft.DesktopAppInstaller_")
+    {
+        return None;
+    }
+    let path = dir.join("winget.exe");
     path.is_file().then_some(path)
+}
+
+const WINGET_SUFFIX: &str = "_Microsoft.Winget.Source_8wekyb3d8bbwe";
+
+fn bind_winget(app: &mut InstalledApplication, manager: Option<&PathBuf>) {
+    let Some(ApplicationUninstallRegistration::WindowsRegistered {
+        command_kind: WindowsRegisteredUninstallKind::WingetProduct,
+        ..
+    }) = &app.uninstall_registration
+    else {
+        return;
+    };
+    // A product-code command is not executable through the generic registry path.
+    app.uninstall_registration = None;
+    app.uninstall_diagnostic = Some(ApplicationUninstallDiagnostic::UnsupportedCommandHost);
+    let (Some(manager), Some(root)) = (manager, app.bundle_path.as_ref()) else {
+        return;
+    };
+    let Some(id) = app.primary_identifier.strip_suffix(WINGET_SUFFIX) else {
+        return;
+    };
+    if id.is_empty() || !winget_root_matches(root, &app.primary_identifier) || !root.is_dir() {
+        return;
+    }
+    app.source_identities.push(ApplicationSourceIdentity {
+        source: Source::Winget,
+        identifier: id.to_string(),
+    });
+    app.uninstall_registration = Some(ApplicationUninstallRegistration::Managed {
+        package: Package {
+            source: Source::Winget,
+            id: app.primary_identifier.clone(),
+            name: app.name.clone(),
+            version: app.version.clone(),
+            root: root.clone(),
+            manager: manager.clone(),
+        },
+        estimated_bytes: app.estimated_bytes,
+    });
+    app.uninstall_diagnostic = None;
+}
+
+// Only the standard per-user portable layout is supported. A registry
+// key alone cannot establish that a custom installation path is safe.
+fn winget_root_matches(root: &std::path::Path, product: &str) -> bool {
+    let Ok(local) = directories::local_data_directory() else {
+        return false;
+    };
+    let expected = local.join(r"Microsoft\WinGet\Packages").join(product);
+    root.is_absolute() && root.as_os_str().eq_ignore_ascii_case(expected.as_os_str())
+}
+
+pub(super) fn winget_state(package: &Package, cancel: &Cancellation) -> Result<State, Error> {
+    if !winget_root_matches(&package.root, &package.id)
+        || winget_args(&package.id).is_err()
+        || winget_path(cancel).as_ref() != Some(&package.manager)
+    {
+        return Ok(State::Incomplete);
+    }
+    let mut installed = false;
+    for view in [KEY_WOW64_64KEY, KEY_WOW64_32KEY] {
+        let key = match RegKey::predef(HKEY_CURRENT_USER)
+            .open_subkey_with_flags(format!(r"{UNINSTALL_PATH}\{}", package.id), KEY_READ | view)
+        {
+            Ok(key) => key,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(_) => return Err(Error::RemovalUnconfirmed),
+        };
+        if uninstall_entry_exclusion_reason(
+            key.get_value::<u32, _>("SystemComponent").ok(),
+            string_value(&key, "ParentKeyName").is_some(),
+            string_value(&key, "ReleaseType").as_deref(),
+        )
+        .is_some()
+        {
+            return Ok(State::Incomplete);
+        }
+        let (registration, _) = registration_for_entry(
+            &key,
+            &package.id,
+            ApplicationInstallScope::CurrentUser,
+            registry_view(view),
+            0,
+        );
+        if !matches!(
+            registration,
+            Some(ApplicationUninstallRegistration::WindowsRegistered {
+                command_kind: WindowsRegisteredUninstallKind::WingetProduct,
+                ..
+            })
+        ) || string_value(&key, "InstallLocation")
+            .as_deref()
+            .and_then(package_locations::parse_registry_path)
+            .as_ref()
+            != Some(&package.root)
+            || string_value(&key, "DisplayName").as_ref() != Some(&package.name)
+            || string_value(&key, "DisplayVersion") != package.version
+            || !package.root.is_dir()
+        {
+            return Ok(State::Incomplete);
+        }
+        installed = true;
+    }
+    Ok(if installed {
+        State::Installed
+    } else if package.root.try_exists().unwrap_or(true)
+        || !package.root.parent().is_some_and(|dir| dir.is_dir())
+    {
+        State::Incomplete
+    } else {
+        State::Absent
+    })
+}
+
+fn winget_args(id: &str) -> Result<[&str; 7], Error> {
+    if !id.ends_with(WINGET_SUFFIX) || !package_sources::valid_winget_product_code(id) {
+        return Err(Error::Unsupported);
+    }
+    Ok([
+        "uninstall",
+        "--product-code",
+        id,
+        "--exact",
+        "--scope",
+        "user",
+        "--interactive",
+    ])
+}
+
+pub(super) fn launch_winget(package: &Package) -> Result<(), Error> {
+    let status = std::process::Command::new(&package.manager)
+        .args(winget_args(&package.id)?)
+        .status()
+        .map_err(|e| Error::NativeFailure(e.raw_os_error().unwrap_or_default() as u32))?;
+    match status.code() {
+        Some(0) => Ok(()),
+        Some(1223 | 1602) => Err(Error::UserCancelled),
+        Some(code) => Err(Error::NativeFailure(code as u32)),
+        None => Err(Error::RemovalUnconfirmed),
+    }
 }
 
 fn powershell_path() -> PlatformResult<PathBuf> {
@@ -736,6 +939,27 @@ mod tests {
             "",
         ] {
             assert_eq!(normalize_product_code(invalid), None, "{invalid}");
+        }
+    }
+
+    #[test]
+    fn winget_uses_exact_user_product_codes_and_never_list_ids() {
+        let code = format!("Example.Tool{WINGET_SUFFIX}");
+        assert_eq!(
+            winget_args(&code).unwrap(),
+            [
+                "uninstall",
+                "--product-code",
+                code.as_str(),
+                "--exact",
+                "--scope",
+                "user",
+                "--interactive"
+            ]
+        );
+        assert!(winget_args("Example.Tool").is_err());
+        for invalid in ["--all", "A B", "A&cmd", "A/B", "A|B", "A\\B", "A…"] {
+            assert!(winget_args(&format!("{invalid}{WINGET_SUFFIX}")).is_err());
         }
     }
 

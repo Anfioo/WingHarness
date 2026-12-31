@@ -129,9 +129,7 @@ pub(crate) fn registration_state(
             command_digest,
             ..
         } => registered_state(key_name, *scope, *registry_view, command_digest),
-        ApplicationUninstallRegistration::Winget { .. } => {
-            Err(ApplicationUninstallPlatformError::Unsupported)
-        }
+        ApplicationUninstallRegistration::Managed { package, .. } => super::managed::state(package),
     }
 }
 
@@ -141,7 +139,11 @@ pub(crate) fn registration_state(
 /// says how the process ended, not whether the exact installation is gone.
 pub(crate) fn execute_registration(
     registration: &ApplicationUninstallRegistration,
+    cancel: &crate::applications::contracts::Cancellation,
 ) -> Result<ApplicationUninstallExecutionOutcome, ApplicationUninstallPlatformError> {
+    if cancel.is_cancelled() {
+        return Err(ApplicationUninstallPlatformError::UserCancelled);
+    }
     match registration {
         ApplicationUninstallRegistration::WindowsMsi {
             product_code,
@@ -199,8 +201,9 @@ pub(crate) fn execute_registration(
             };
             outcome_from_exit(exit_code, registration)
         }
-        ApplicationUninstallRegistration::Winget { .. } => {
-            Err(ApplicationUninstallPlatformError::Unsupported)
+        ApplicationUninstallRegistration::Managed { package, .. } => {
+            super::managed::execute(package, cancel)?;
+            Ok(ApplicationUninstallExecutionOutcome::Completed)
         }
     }
 }
@@ -716,9 +719,8 @@ mod tests {
 
     #[test]
     fn exit_codes_map_to_stable_outcomes() {
-        let registration = ApplicationUninstallRegistration::Winget {
-            package_id: "Example".into(),
-            source_name: "winget".into(),
+        let registration = ApplicationUninstallRegistration::Managed {
+            package: super::super::managed::fixture(),
             estimated_bytes: 0,
         };
         assert_eq!(

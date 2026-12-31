@@ -1,11 +1,7 @@
 //! Merge rules for the Windows application inventory.
 //!
-//! Registry views (64-bit, 32-bit, machine, per-user) frequently publish the
-//! same product more than once. Records are grouped by normalized name,
-//! publisher, and version; the machine-scope registration stays primary and
-//! every other view only enriches it. AppX packages merge into a matching
-//! registry identity when one exists, and `winget list` is used only as a
-//! non-authoritative identity hint.
+//! Registry views merge only by key and scope. A display name is not identity.
+//! WinGet list rows can corroborate an identifier but never confer ownership.
 
 use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
@@ -74,13 +70,14 @@ pub(crate) fn merge_packaged_applications(
             package_full_name: package.package_full_name.clone(),
             estimated_bytes,
         };
-        let existing = applications.iter_mut().find(|application| {
-            application.identifiers.iter().any(|identifier| {
-                identifier.eq_ignore_ascii_case(&package.package_family_name)
-                    || identifier.eq_ignore_ascii_case(&package.package_full_name)
-            })
+        let mut matches = applications.iter_mut().filter(|app| {
+            app.primary_identifier
+                .eq_ignore_ascii_case(&package.package_family_name)
+                || app
+                    .primary_identifier
+                    .eq_ignore_ascii_case(&package.package_full_name)
         });
-        if let Some(application) = existing {
+        if let (Some(application), None) = (matches.next(), matches.next()) {
             push_source_identity(
                 &mut application.source_identities,
                 ApplicationSourceIdentity {
@@ -146,61 +143,43 @@ pub(crate) fn merge_packaged_applications(
     }
 }
 
-/// Adds `winget list` package identifiers to uniquely named applications.
-///
-/// `winget list` has no publisher column, so a name shared by several
-/// applications is ambiguous and is never matched. Source identities are
-/// evidence only; this function never creates an uninstall registration.
+/// List data is only a hint, never a source identity or an uninstall authority.
 pub(crate) fn merge_winget_products(
     applications: &mut [InstalledApplication],
     products: Vec<WingetProduct>,
 ) {
-    for product in products {
-        let key = normalize_fact(&product.name);
-        if key.is_empty() {
+    // Only fill a missing display version for an independently verified WinGet
+    // identity. List rows never change registration evidence or create apps.
+    for app in applications {
+        if app.version.is_some() {
             continue;
         }
-        let matches = applications
+        let Some(identity) = app
+            .source_identities
             .iter()
-            .enumerate()
-            .filter(|(_, application)| normalize_fact(&application.name) == key)
-            .map(|(index, _)| index)
-            .collect::<Vec<_>>();
-        let [index] = matches.as_slice() else {
+            .find(|i| i.source == ApplicationInventorySource::Winget)
+        else {
             continue;
         };
-        let application = &mut applications[*index];
-        push_source_identity(
-            &mut application.source_identities,
-            ApplicationSourceIdentity {
-                source: ApplicationInventorySource::Winget,
-                identifier: product.package_id.clone(),
-            },
-        );
-        if !application
-            .identifiers
+        let mut hints = products
             .iter()
-            .any(|value| value.eq_ignore_ascii_case(&product.package_id))
-        {
-            application.identifiers.push(product.package_id);
+            .filter(|p| p.package_id.eq_ignore_ascii_case(&identity.identifier));
+        if let (Some(hint), None) = (hints.next(), hints.next()) {
+            app.version.clone_from(&hint.version);
         }
     }
 }
 
-fn build_application(mut records: Vec<RegistryRecord>) -> InstalledApplication {
-    records.sort_by(|left, right| {
-        scope_rank(left.scope)
-            .cmp(&scope_rank(right.scope))
-            .then_with(|| {
-                left.key_name
-                    .to_ascii_lowercase()
-                    .cmp(&right.key_name.to_ascii_lowercase())
-            })
-    });
+fn build_application(records: Vec<RegistryRecord>) -> InstalledApplication {
     let primary = &records[0];
 
     let mut registration = None;
-    let mut conflict = false;
+    let mut conflict = records.iter().any(|record| {
+        record.install_location != primary.install_location
+            || record.publisher != primary.publisher
+            || record.version != primary.version
+            || record.uninstall_registration.is_some() != primary.uninstall_registration.is_some()
+    });
     for record in &records {
         let Some(candidate) = record.uninstall_registration.as_ref() else {
             continue;
@@ -296,26 +275,10 @@ fn build_application(mut records: Vec<RegistryRecord>) -> InstalledApplication {
 
 fn dedupe_key(record: &RegistryRecord) -> String {
     format!(
-        "{}\u{1f}{}\u{1f}{}",
-        normalize_fact(&record.name),
-        normalize_fact(record.publisher.as_deref().unwrap_or_default()),
-        normalize_fact(record.version.as_deref().unwrap_or_default())
+        "{}:{}",
+        scope_code(record.scope),
+        record.key_name.to_ascii_lowercase()
     )
-}
-
-fn normalize_fact(value: &str) -> String {
-    value
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-        .to_lowercase()
-}
-
-fn scope_rank(scope: ApplicationInstallScope) -> u8 {
-    match scope {
-        ApplicationInstallScope::Machine => 0,
-        ApplicationInstallScope::CurrentUser => 1,
-    }
 }
 
 fn scope_code(scope: ApplicationInstallScope) -> &'static str {
@@ -417,47 +380,21 @@ mod tests {
     }
 
     #[test]
-    fn duplicate_views_collapse_and_keep_the_machine_record_primary() {
-        let mut current_user = record("Example App", ApplicationInstallScope::CurrentUser, 2048);
-        current_user.executable_paths = vec![PathBuf::from(r"C:\Example\app32.exe")];
-        let applications = merge_registry_records(vec![
-            current_user,
-            record("Example App", ApplicationInstallScope::Machine, 1024),
-        ]);
-
-        assert_eq!(applications.len(), 1);
-        let application = &applications[0];
-        assert!(application
-            .catalog_identifier
-            .starts_with("windows-registry:machine:"));
-        assert_eq!(application.estimated_bytes, 2048);
-        assert_eq!(application.executable_paths.len(), 2);
-        assert_eq!(
-            application
-                .source_identities
-                .iter()
-                .filter(|identity| identity.source == ApplicationInventorySource::WindowsRegistry)
-                .count(),
-            2
-        );
-    }
-
-    #[test]
-    fn records_with_different_publishers_or_versions_stay_separate() {
-        let first = record("Example App", ApplicationInstallScope::Machine, 1024);
-        let mut second = record("Example App", ApplicationInstallScope::Machine, 1024);
-        second.publisher = Some("Another Corp".to_string());
-        let mut third = record("Example App", ApplicationInstallScope::Machine, 1024);
-        third.version = Some("2.0".to_string());
-
-        assert_eq!(merge_registry_records(vec![first, second, third]).len(), 3);
+    fn duplicate_views_require_matching_key_and_scope() {
+        let machine = record("Example", ApplicationInstallScope::Machine, 1024);
+        let user = record("Example", ApplicationInstallScope::CurrentUser, 1024);
+        let other = record("Another", ApplicationInstallScope::Machine, 1024);
+        let duplicate = record("EXAMPLE", ApplicationInstallScope::Machine, 2048);
+        let apps = merge_registry_records(vec![machine, user, duplicate, other]);
+        assert_eq!(apps.len(), 3);
+        assert!(apps.iter().any(|a| a.estimated_bytes == 2048));
     }
 
     #[test]
     fn conflicting_registrations_are_never_actionable() {
         let mut machine = record("Example App", ApplicationInstallScope::Machine, 1024);
         machine.uninstall_registration = Some(registration("aaa"));
-        let mut user = record("Example App", ApplicationInstallScope::CurrentUser, 1024);
+        let mut user = record("Example App", ApplicationInstallScope::Machine, 1024);
         user.uninstall_registration = Some(registration("bbb"));
 
         let application = merge_registry_records(vec![machine, user])
@@ -474,7 +411,7 @@ mod tests {
     fn identical_registrations_are_preserved() {
         let mut machine = record("Example App", ApplicationInstallScope::Machine, 1024);
         machine.uninstall_registration = Some(registration("aaa"));
-        let mut user = record("Example App", ApplicationInstallScope::CurrentUser, 1024);
+        let mut user = record("Example App", ApplicationInstallScope::Machine, 1024);
         user.uninstall_registration = Some(registration("aaa"));
 
         let application = merge_registry_records(vec![machine, user])
@@ -485,7 +422,7 @@ mod tests {
     }
 
     #[test]
-    fn winget_enrichment_requires_a_unique_name_match() {
+    fn winget_name_match_does_not_establish_ownership() {
         let mut applications = merge_registry_records(vec![record(
             "Example App",
             ApplicationInstallScope::Machine,
@@ -499,7 +436,7 @@ mod tests {
                 version: Some("1.0".to_string()),
             }],
         );
-        assert!(applications[0]
+        assert!(!applications[0]
             .identifiers
             .iter()
             .any(|identifier| identifier == "Example.App"));

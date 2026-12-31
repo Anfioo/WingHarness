@@ -162,9 +162,8 @@ pub(crate) enum ApplicationUninstallRegistration {
         command_digest: String,
         estimated_bytes: u64,
     },
-    Winget {
-        package_id: String,
-        source_name: String,
+    Managed {
+        package: crate::platform::windows::managed::Package,
         estimated_bytes: u64,
     },
 }
@@ -181,7 +180,7 @@ impl ApplicationUninstallRegistration {
             | Self::WindowsRegistered {
                 estimated_bytes, ..
             }
-            | Self::Winget {
+            | Self::Managed {
                 estimated_bytes, ..
             } => *estimated_bytes,
         }
@@ -192,7 +191,7 @@ impl ApplicationUninstallRegistration {
             Self::WindowsMsi { .. } => ApplicationUninstallInstallerKind::WindowsMsi,
             Self::WindowsAppx { .. } => ApplicationUninstallInstallerKind::WindowsAppx,
             Self::WindowsRegistered { .. } => ApplicationUninstallInstallerKind::WindowsRegistered,
-            Self::Winget { .. } => ApplicationUninstallInstallerKind::WindowsRegistered,
+            Self::Managed { .. } => ApplicationUninstallInstallerKind::WindowsRegistered,
         }
     }
 
@@ -202,7 +201,7 @@ impl ApplicationUninstallRegistration {
                 ApplicationUninstallExecutionMode::Silent
             }
             Self::WindowsRegistered { .. } => ApplicationUninstallExecutionMode::Interactive,
-            Self::Winget { .. } => ApplicationUninstallExecutionMode::ExternalClient,
+            Self::Managed { .. } => ApplicationUninstallExecutionMode::ExternalClient,
         }
     }
 }
