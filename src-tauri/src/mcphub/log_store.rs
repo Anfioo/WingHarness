@@ -50,11 +50,6 @@ impl LogEntry {
     }
 }
 
-/// Returns true when `entry_level` is at or above `min_level` in severity.
-pub fn level_passes(entry_level: &str, min_level: &str) -> bool {
-    level_rank(entry_level) >= level_rank(min_level)
-}
-
 fn level_rank(level: &str) -> u8 {
     match level.to_lowercase().as_str() {
         "debug" => 0,
@@ -152,6 +147,7 @@ impl LogStore {
     }
 
     /// Subscribe to live entries. Each subscriber sees only entries pushed AFTER it subscribes.
+    #[cfg(test)]
     pub fn subscribe(&self) -> broadcast::Receiver<LogEntry> {
         self.sender.subscribe()
     }
@@ -183,6 +179,7 @@ impl LogStore {
     }
 
     /// Total number of entries currently stored.
+    #[cfg(test)]
     pub async fn len(&self) -> usize {
         self.inner.lock().await.entries.len()
     }

@@ -418,6 +418,8 @@
     "agentHint": "一次安装只写入一个 agent。",
     "source": "来源",
     "sourceHint": "资产从哪里读取。",
+    "sourceBuiltin": "软件内置",
+    "builtinHint": "内置 MCP Hub 资产，安装时自动写入主库。",
     "sourceGlobal": "全局仓库（主库）",
     "sourceProject": "某个项目",
     "target": "安装目标",

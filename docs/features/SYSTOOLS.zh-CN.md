@@ -132,6 +132,12 @@ systools_analysis_scan { path, refresh, excludedPaths, excludedNames, scanMode }
 检查卸载注册表配置单元（含 WOW64）、孤立的注册表组以及常见数据根，上限为 500 个
 候选、20 秒与 200 000 个已计量条目。
 
+WinGet 仅对标准目录下已核实的当前用户便携包启用专用卸载，不以名称匹配作为依据。Scoop 支持用户默认目录和项目配置的 ScoopCurrent 链接。
+
+Chocolatey 支持 ProgramData 标准安装目录，按包 ID 和版本卸载。
+
+Steam 读取本地多库清单，交给通过校验的 Steam 客户端确认卸载。无法确认移除时不报成功；清理残留前复核归属，保护共享应用目录。
+
 **删除保护。** 卷根、驱动器根、Windows 目录、Program Files 与 shell 文件夹不能
 作为清理根被拒绝；系统托管文件与任何链接背后的对象不能作为目标。
 

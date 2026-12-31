@@ -185,7 +185,7 @@ fn parse_command_evidence(
             return Ok(ParsedUninstallCommand {
                 kind: WindowsRegisteredUninstallKind::WingetProduct,
                 executable: PathBuf::from("winget"),
-                arguments: product_code.to_ascii_lowercase(),
+                arguments: product_code,
             });
         }
         return Err(ApplicationUninstallDiagnostic::UnsupportedCommandHost);
@@ -339,6 +339,7 @@ fn is_blocked_host(executable: &Path) -> bool {
             "regsvr32.exe",
             "rundll32.exe",
             "wscript.exe",
+            "winget.exe",
         ]
         .iter()
         .any(|blocked| name.eq_ignore_ascii_case(blocked))
@@ -412,6 +413,14 @@ fn split_first_argument(value: &str) -> Option<(String, String)> {
     ))
 }
 
+pub(super) fn valid_winget_product_code(id: &str) -> bool {
+    id.len() <= 255
+        && id.as_bytes().first().is_some_and(u8::is_ascii_alphanumeric)
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"._-+".contains(&b))
+}
+
 fn parse_winget_product_code(command: &str) -> Option<String> {
     let parts = command.split_whitespace().collect::<Vec<_>>();
     (parts.len() == 4
@@ -421,7 +430,7 @@ fn parse_winget_product_code(command: &str) -> Option<String> {
         )
         && parts[1].eq_ignore_ascii_case("uninstall")
         && parts[2].eq_ignore_ascii_case("--product-code")
-        && !parts[3].is_empty())
+        && valid_winget_product_code(parts[3]))
     .then(|| parts[3].to_string())
 }
 

@@ -23,7 +23,7 @@ use winreg::enums::{
 use winreg::RegKey;
 
 use crate::applications::catalog::{Catalog, ProcessSnapshot};
-use crate::applications::contracts::Cancellation;
+use crate::applications::contracts::{Cancellation, InstalledApplication};
 use crate::applications::leftovers::deletion;
 use crate::applications::models::{
     ApplicationLeftoverActionReason, ApplicationLeftoverActionResult,
@@ -32,10 +32,12 @@ use crate::applications::models::{
     ApplicationLeftoverScanProgress, ApplicationLeftoverScanResult, ApplicationLeftoverScanStage,
     ApplicationLeftoverSource, APPLICATION_LEFTOVER_SCAN_SCHEMA_VERSION,
 };
-use crate::applications::progress::{LeftoverProgressSink, LeftoverScanProgressReporter};
+use crate::applications::progress::{
+    ApplicationScanProgressReporter, LeftoverProgressSink, LeftoverScanProgressReporter,
+};
 use crate::applications::{process_control, service_state};
 use crate::error::{SystoolsError, SystoolsResult};
-use crate::platform::windows::shortcut_name;
+use crate::platform::windows::{inventory, shortcut_name};
 use crate::shared::operation::{take_cancellation, CoordinatedOperationKind};
 
 const MAX_CANDIDATES: usize = 500;
@@ -163,7 +165,7 @@ fn scan_with_catalog(
 ) -> SystoolsResult<ApplicationLeftoverScanResult> {
     let started = Instant::now();
     let now_ms = unix_time_ms();
-    let installed = installed_facts(catalog);
+    let installed = installed_facts(catalog.applications());
 
     let mut observations = load_observations();
     update_observations(&mut observations, &installed, now_ms);
@@ -266,6 +268,8 @@ struct AppFact {
     publisher: Option<String>,
     normalized_name: String,
     normalized_publisher: Option<String>,
+    owned_paths: Vec<PathBuf>,
+    package_ids: Vec<String>,
 }
 
 impl AppFact {
@@ -288,6 +292,8 @@ impl AppFact {
             publisher,
             normalized_name,
             normalized_publisher,
+            owned_paths: Vec::new(),
+            package_ids: Vec::new(),
         })
     }
 }
@@ -328,12 +334,62 @@ impl RemovedFact {
     }
 }
 
-fn installed_facts(catalog: &Catalog) -> Vec<AppFact> {
-    catalog
-        .applications()
+fn installed_facts(applications: &[InstalledApplication]) -> Vec<AppFact> {
+    applications
         .iter()
-        .filter_map(|application| AppFact::new(&application.name, application.publisher.as_deref()))
+        .filter_map(|application| {
+            let mut fact = AppFact::new(&application.name, application.publisher.as_deref())?;
+            fact.owned_paths.extend(
+                application
+                    .bundle_path
+                    .iter()
+                    .chain(&application.executable_paths)
+                    .cloned(),
+            );
+            fact.package_ids = std::iter::once(&application.primary_identifier)
+                .chain(&application.identifiers)
+                .map(|id| normalize_token(id))
+                .collect();
+            Some(fact)
+        })
         .collect()
+}
+
+// Check the actual target, not just the removed product that suggested it.
+// A publisher root can hold several products; a sibling's presence alone
+// does not claim a distinct product directory.
+fn directory_protected(installed: &[AppFact], path: &Path, token: &str, packages: bool) -> bool {
+    token.is_empty()
+        || SHARED_DIRECTORY_NAMES.contains(&token)
+        || installed.iter().any(|app| {
+            app.normalized_name == token
+                || app.normalized_publisher.as_deref() == Some(token)
+                || (packages
+                    && (app.package_ids.iter().any(|id| id == token)
+                        || (app.normalized_name.chars().count() >= 3
+                            && token.contains(&app.normalized_name))))
+                || app
+                    .owned_paths
+                    .iter()
+                    .any(|owned| path_is_within(path, owned) || path_is_within(owned, path))
+        })
+}
+
+fn shortcut_protected(
+    installed: &[AppFact],
+    names: &[Option<&str>],
+    target: Option<&Path>,
+) -> bool {
+    names.iter().flatten().any(|name| {
+        let token = normalize_token(name);
+        installed.iter().any(|app| app.normalized_name == token)
+    }) || target.is_some_and(|path| {
+        installed.iter().any(|app| {
+            app.owned_paths
+                .iter()
+                .any(|owned| path_is_within(path, owned))
+        })
+    })
 }
 
 fn application_identifier(normalized_name: &str, normalized_publisher: Option<&str>) -> String {
@@ -495,8 +551,13 @@ impl<'a> ScanState<'a> {
         self.candidates.push(candidate);
     }
 
-    fn match_directory(&self, normalized_name: &str, packages: bool) -> Option<&RemovedFact> {
-        self.removed.iter().find(|fact| {
+    fn match_directory(
+        &self,
+        path: &Path,
+        normalized_name: &str,
+        packages: bool,
+    ) -> Option<&RemovedFact> {
+        let fact = self.removed.iter().find(|fact| {
             if packages {
                 fact.normalized_name.chars().count() >= 6
                     && normalized_name.contains(&fact.normalized_name)
@@ -509,7 +570,8 @@ impl<'a> ScanState<'a> {
                         publisher.chars().count() >= 6 && normalized_name == publisher
                     })
             }
-        })
+        })?;
+        (!directory_protected(&self.installed, path, normalized_name, packages)).then_some(fact)
     }
 
     /// Matches a shortcut by any of its names (description, file stem) or by a
@@ -519,6 +581,9 @@ impl<'a> ScanState<'a> {
         names: &[Option<&str>],
         target: Option<&Path>,
     ) -> Option<&RemovedFact> {
+        if shortcut_protected(&self.installed, names, target) {
+            return None;
+        }
         let normalized = names
             .iter()
             .filter_map(|value| value.map(normalize_token))
@@ -1068,11 +1133,8 @@ fn scan_data_directories(
                 continue;
             };
             let normalized = normalize_token(&name);
-            if normalized.is_empty() || SHARED_DIRECTORY_NAMES.contains(&normalized.as_str()) {
-                continue;
-            }
             let packages = root.kind == RootKind::Packages;
-            let Some(fact) = state.match_directory(&normalized, packages).cloned() else {
+            let Some(fact) = state.match_directory(&path, &normalized, packages).cloned() else {
                 continue;
             };
             let snapshot = match measure_path(&path, state.cancellation) {
@@ -1522,7 +1584,19 @@ pub(crate) fn execute(
         .map(|candidate| (candidate.candidate_id.clone(), candidate))
         .collect::<HashMap<_, _>>();
 
-    let installed = installed_facts(&catalog);
+    // The cached catalog may predate an installation since review. Keep its
+    // positive ownership evidence too, but never rely on it to prove absence.
+    let progress = ApplicationScanProgressReporter::new(&|_| {});
+    let current = inventory::capture_inventory(&Cancellation::new(), &progress)
+        .map_err(|_| SystoolsError::operation_failed("systools_leftovers_execute"))?;
+    if !current.complete {
+        log::warn!("systools_leftover_execute_failed reason=incomplete_inventory");
+        return Err(SystoolsError::operation_failed(
+            "systools_leftovers_execute",
+        ));
+    }
+    let mut installed = installed_facts(catalog.applications());
+    installed.extend(installed_facts(&current.applications));
     let installed_identifiers = installed
         .iter()
         .map(|fact| fact.identifier.clone())
@@ -1566,7 +1640,8 @@ pub(crate) fn execute(
 
         let normalized_name = normalize_token(&candidate.application_name);
         let owned = installed_identifiers.contains(&candidate.application_identifier)
-            || installed_names.contains(&normalized_name);
+            || installed_names.contains(&normalized_name)
+            || target_protected(&installed, &candidate.path);
         if owned {
             failed_item_count += 1;
             actions.push(failed_action(
@@ -1757,6 +1832,29 @@ pub(crate) fn execute(
 
 fn last_scan_candidates() -> Vec<ApplicationLeftoverCandidate> {
     lock(last_scan_slot()).clone()
+}
+
+fn target_protected(installed: &[AppFact], location: &str) -> bool {
+    let path = Path::new(location);
+    match candidate_kind(location) {
+        "registry" => false,
+        "shortcut" => {
+            let display = shortcut_name::shortcut_display_name(path);
+            let stem = path.file_stem().and_then(|name| name.to_str());
+            let target = shortcut_name::shortcut_target(path).map(|(target, _)| target);
+            shortcut_protected(installed, &[display.as_deref(), stem], target.as_deref())
+        }
+        _ => {
+            let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+                return true;
+            };
+            let packages = path
+                .parent()
+                .and_then(Path::file_name)
+                .is_some_and(|parent| parent.eq_ignore_ascii_case("Packages"));
+            directory_protected(installed, path, &normalize_token(name), packages)
+        }
+    }
 }
 
 fn candidate_kind(path: &str) -> &'static str {
@@ -2024,6 +2122,118 @@ mod tests {
 
     fn fact(name: &str, publisher: Option<&str>) -> AppFact {
         AppFact::new(name, publisher).expect("fixture fact must be valid")
+    }
+
+    fn synthetic_scan(cancellation: &Cancellation, installed: Vec<AppFact>) -> ScanState<'_> {
+        let mut state = ScanState::new(
+            cancellation,
+            Instant::now(),
+            installed,
+            &ObservationFile::default(),
+            &HistoryFile::default(),
+        );
+        state.push_removed(RemovedFact::new(
+            "Old Editor",
+            Some("Example Labs"),
+            vec![PathBuf::from(r"X:\Suite")],
+        ));
+        state
+    }
+
+    #[test]
+    fn publisher_root_is_not_exclusive_but_removed_product_is() {
+        let cancellation = Cancellation::new();
+        let root = r"X:\Data\Example-Labs";
+        let product = r"X:\Data\Old Editor";
+        let unrelated = synthetic_scan(&cancellation, vec![fact("Viewer", Some("Elsewhere"))]);
+        assert!(unrelated
+            .match_directory(Path::new(root), "examplelabs", false)
+            .is_some());
+        assert!(!target_protected(&unrelated.installed, root));
+
+        // A sibling appears between review and execution.
+        let sibling = synthetic_scan(&cancellation, vec![fact("Viewer", Some("EXAMPLE Labs."))]);
+        assert!(target_protected(&sibling.installed, root));
+        assert!(sibling
+            .match_directory(Path::new(root), "examplelabs", false)
+            .is_none());
+        assert!(sibling
+            .match_directory(Path::new(product), "oldeditor", false)
+            .is_some());
+        assert!(!target_protected(&sibling.installed, product));
+        assert!(!target_protected(
+            &sibling.installed,
+            r"HKCU\Software\Example Labs\Old Editor"
+        ));
+    }
+
+    #[test]
+    fn installed_paths_protect_ancestors_and_descendants_not_prefix_neighbors() {
+        let cancellation = Cancellation::new();
+        let location = r"X:\Data\Old Editor";
+        for (owned, blocked) in [
+            (r"x:\data\OLD EDITOR\Viewer\app.exe", true),
+            (r"X:\Data", true),
+            (r"X:\Data\Old Editor", true),
+            (r"X:\Data\Old Editor Plus", false),
+        ] {
+            let mut viewer = fact("Viewer", Some("Elsewhere"));
+            viewer.owned_paths.push(PathBuf::from(owned));
+            let state = synthetic_scan(&cancellation, vec![viewer]);
+            assert_eq!(
+                state
+                    .match_directory(Path::new(location), "oldeditor", false)
+                    .is_none(),
+                blocked,
+                "{owned}"
+            );
+            assert_eq!(
+                target_protected(&state.installed, location),
+                blocked,
+                "{owned}"
+            );
+        }
+    }
+
+    #[test]
+    fn installed_product_and_package_identity_override_weak_matches() {
+        let cancellation = Cancellation::new();
+        let mut viewer = fact("Example Labs", None);
+        viewer
+            .package_ids
+            .push(normalize_token("OldEditor.Pro_abc"));
+        let state = synthetic_scan(&cancellation, vec![viewer]);
+        for (location, token, packages) in [
+            (r"X:\Data\Example Labs", "examplelabs", false),
+            (r"X:\Packages\OldEditor.Pro_abc", "oldeditorproabc", true),
+        ] {
+            assert!(state
+                .match_directory(Path::new(location), token, packages)
+                .is_none());
+            assert!(target_protected(&state.installed, location));
+        }
+        assert!(!target_protected(
+            &state.installed,
+            r"X:\Packages\OldEditor_abc"
+        ));
+    }
+
+    #[test]
+    fn shortcut_to_installed_sibling_is_not_a_removed_product_link() {
+        let cancellation = Cancellation::new();
+        let mut viewer = fact("Viewer", Some("Example Labs"));
+        viewer.owned_paths.push(PathBuf::from(r"X:\Suite\Viewer"));
+        let state = synthetic_scan(&cancellation, vec![viewer]);
+        let names = &[Some("Old Editor")];
+        assert!(state
+            .match_shortcut(names, Some(Path::new(r"X:\Suite\Viewer\app.exe")))
+            .is_none());
+        assert!(state
+            .match_shortcut(names, Some(Path::new(r"X:\Suite\Editor\app.exe")))
+            .is_some());
+        assert!(state
+            .match_shortcut(&[Some("Viewer"), Some("Old Editor")], None)
+            .is_none());
     }
 
     #[test]

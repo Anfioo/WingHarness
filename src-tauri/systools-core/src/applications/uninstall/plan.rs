@@ -178,14 +178,20 @@ pub(crate) fn registration_digest(registration: &ApplicationUninstallRegistratio
             text(&mut hasher, command_digest);
             number(&mut hasher, *estimated_bytes);
         }
-        ApplicationUninstallRegistration::Winget {
-            package_id,
-            source_name,
+        ApplicationUninstallRegistration::Managed {
+            package,
             estimated_bytes,
         } => {
-            text(&mut hasher, "winget");
-            text(&mut hasher, package_id);
-            text(&mut hasher, source_name);
+            text(&mut hasher, "managed");
+            text(&mut hasher, &format!("{:?}", package.source));
+            text(&mut hasher, &package.id);
+            text(&mut hasher, &package.name);
+            text(&mut hasher, package.version.as_deref().unwrap_or_default());
+            for path in [&package.root, &package.manager] {
+                let bytes = path.as_os_str().as_encoded_bytes();
+                number(&mut hasher, bytes.len() as u64);
+                hasher.update(bytes);
+            }
             number(&mut hasher, *estimated_bytes);
         }
     }
@@ -859,6 +865,27 @@ mod tests {
             }]),
             Err("invalid_component_count")
         );
+    }
+
+    #[test]
+    fn package_digest_binds_scope_manager_and_version() {
+        let package = crate::platform::windows::managed::fixture();
+        let digest = |package| {
+            registration_digest(&ApplicationUninstallRegistration::Managed {
+                package,
+                estimated_bytes: 0,
+            })
+        };
+        let before = digest(package.clone());
+        let mut changed = package.clone();
+        changed.root.push("other");
+        assert_ne!(before, digest(changed));
+        let mut changed = package.clone();
+        changed.manager.push("other");
+        assert_ne!(before, digest(changed));
+        let mut changed = package;
+        changed.version = None;
+        assert_ne!(before, digest(changed));
     }
 
     #[test]

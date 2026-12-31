@@ -164,6 +164,7 @@ export type {
   ProxyConfig,
   ProxyMode,
   ProxyStatus,
+  SystemConfig,
   VaultConfig,
 } from "./services/config/types";
 export {
@@ -202,7 +203,7 @@ export type {
 export { greet } from "./services/greet";
 export { previewBytes, previewMetadata } from "./services/file-preview";
 export type { PreviewMeta } from "./services/file-preview";
-export { openDevtools } from "./services/devtools";
+export { devtoolsStatus, openDevtools, type DevToolsStatus } from "./services/devtools";
 export { notesDelete, notesList, notesMkdir, notesRename, notesWrite } from "./services/notes";
 export type { NoteFile, NoteTree } from "./services/notes";
 export {
@@ -242,6 +243,16 @@ export {
   localShellWrite,
   listLocalShellFonts,
 } from "./services/local-shell";
+export {
+  logClear,
+  logQuery,
+  logStats,
+  type AppLogEntry,
+  type AppLogLevelCount,
+  type AppLogPage,
+  type AppLogQuery,
+  type AppLogStats,
+} from "./services/logs";
 export {
   TERMINAL_SETTINGS_CHANGED_EVENT,
   terminalDefaultIcon,
@@ -390,6 +401,7 @@ export {
   mcphubStop,
   mcphubUpdateServer,
   mcphubUpdateSettings,
+  mcphubUpdateToken,
 } from "./services/mcphub";
 export type {
   EndpointInfo,
@@ -720,7 +732,6 @@ export {
   systoolsDuplicatesDelete,
   systoolsDuplicatesPage,
   systoolsDuplicatesScan,
-  systoolsFileIcons,
   systoolsFilterDirectoryPaths,
   systoolsLargeFilesCancel,
   systoolsLargeFilesDelete,
@@ -775,8 +786,6 @@ export type {
   DuplicateFilesResult,
   DuplicateGroupPage,
   DuplicateScanLocation,
-  FileIconBatch,
-  FileIconRequest,
   LargeFileScanMode,
   LargeFilesResult,
   PermanentDeleteBatchResult,

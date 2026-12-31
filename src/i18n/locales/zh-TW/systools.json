@@ -813,6 +813,11 @@
     }
   },
   "uninstall": {
+    "usage": {
+      "label": "記錄最近使用",
+      "hint": "僅在掃描應用程式時記錄偵測到正在執行的軟體（含背景處理程序）。關閉後保留既有紀錄。",
+      "error": "無法讀取或儲存此設定。"
+    },
     "actions": {
       "scan": "掃描已安裝的應用程式",
       "rescan": "再次掃描",
@@ -847,7 +852,7 @@
         "all": "所有來源",
         "registry": "登錄檔",
         "store": "Microsoft Store",
-        "winget": "套件管理員"
+        "packages": "套件管理員"
       },
       "sort": "排序依據",
       "sortName": "名稱",
@@ -1056,7 +1061,7 @@
       "executionMode": "執行方式",
       "applicationPath": "應用程式路徑",
       "installed": "安裝日期",
-      "lastUsed": "上次使用",
+      "lastUsed": "最近一次掃描發現執行的時間",
       "estimatedSize": "估計大小",
       "totalSize": "測量大小",
       "sources": "來源",

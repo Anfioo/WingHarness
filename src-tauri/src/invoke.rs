@@ -54,6 +54,9 @@ pub(crate) fn guard_agent_commands<R: tauri::Runtime>(
                 return true;
             }
         }
+        if !crate::commands::devtools::devtools_gate(&invoke) {
+            return true;
+        }
         handler(invoke)
     }
 }
@@ -168,6 +171,10 @@ macro_rules! all_commands {
                 crate::commands::db::db_tables,
                 crate::commands::db::db_test,
                 crate::commands::db::db_window_tabs,
+                crate::commands::devtools::devtools_status,
+                crate::commands::logs::log_clear,
+                crate::commands::logs::log_query,
+                crate::commands::logs::log_stats,
                 crate::commands::devtools::open_devtools,
                 crate::commands::greet::greet,
                 api_core::commands::api_app_version,
@@ -647,6 +654,7 @@ macro_rules! all_commands {
                 crate::mcphub::commands::mcphub_recent_logs,
                 crate::mcphub::commands::mcphub_list_tokens,
                 crate::mcphub::commands::mcphub_create_token,
+                crate::mcphub::commands::mcphub_update_token,
                 crate::mcphub::commands::mcphub_revoke_token,
                 crate::mcphub::commands::mcphub_endpoint_info,
                 crate::commands::plugin_browser::plugins_browser_back,
@@ -862,7 +870,6 @@ macro_rules! all_commands {
                 systools_core::commands::systools_open_analysis_entry,
                 systools_core::commands::systools_open_large_file_entry,
                 systools_core::commands::systools_open_duplicate_entry,
-                systools_core::commands::systools_file_icons,
                 systools_core::commands::systools_prefs_get,
                 systools_core::commands::systools_prefs_set,
                 server_core::commands::server_profiles_list,

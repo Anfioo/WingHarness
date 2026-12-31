@@ -67,6 +67,12 @@ is zero.
 A boot generation counter guards against a superseded mount starting a second
 shell, which also covers React's development-mode double mount.
 
+`XtermHost` guards `FitAddon.fit()` while the page is hidden (a minimized window
+or an off-screen cached page) and its container measures zero. Fitting a zero
+size clamps xterm to a 2x1 grid; ConPTY truncates the active prompt line on that
+shrink, and restoring the grid cannot recover the lost characters. When the page
+becomes visible again, the host re-fits to the real container size.
+
 The tab strip has a `+` button and a `▾` menu:
 
 - The first tab opened on the page is always the default shell.

@@ -1,33 +1,26 @@
-//! Bounded foreground-usage evidence for installed applications.
+//! Bounded scan-time process evidence for installed applications.
 //!
 //! Only an application identifier, an executable or package path, and a
 //! timestamp are stored. Loading is tolerant: an unreadable or unknown-schema
-//! document leaves the feature in memory-only mode instead of discarding it.
+//! document is preserved rather than overwritten.
 
 use std::collections::HashMap;
 use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc;
-use std::sync::{Mutex, OnceLock};
-use std::thread;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
-use crate::error::{SystoolsError, SystoolsResult};
+use super::catalog::Catalog;
 use crate::paths;
+use crate::platform::contracts::{ApplicationDate, ApplicationDateSource};
 
 const SCHEMA_VERSION: u32 = 1;
 const MAX_ENTRIES: usize = 1024;
 const MAX_BYTES: u64 = 1024 * 1024;
 const RETENTION_MS: u64 = 365 * 24 * 60 * 60 * 1000;
-const WRITER_INTERVAL: Duration = Duration::from_secs(30);
 const FILE_NAME: &str = "application-usage.json";
-
-static WRITER_RUNNING: AtomicBool = AtomicBool::new(false);
-static STORE: OnceLock<Mutex<UsageState>> = OnceLock::new();
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -46,120 +39,97 @@ struct UsageDocument {
 
 #[derive(Default)]
 struct UsageState {
-    loaded: bool,
-    writable: bool,
-    revision: u64,
-    persisted_revision: u64,
     observations: HashMap<(String, PathBuf), Observation>,
 }
 
-/// Application usage evidence. It never records document or window contents.
-pub(crate) struct ApplicationUsageService;
-
-/// Owns the background writer. Dropping it flushes once and stops the worker.
-pub struct ApplicationUsagePersistence {
-    stop: mpsc::Sender<()>,
-    worker: Option<thread::JoinHandle<()>>,
+fn load(path: &Path, now: u64) -> Result<UsageState, String> {
+    let mut state = UsageState::default();
+    if !matches!(fs::symlink_metadata(path), Err(error) if error.kind() == std::io::ErrorKind::NotFound)
+    {
+        for item in read_document(path, now)? {
+            insert(&mut state, item);
+        }
+    }
+    Ok(state)
 }
 
-impl Drop for ApplicationUsagePersistence {
-    fn drop(&mut self) {
-        let _ = self.stop.send(());
-        if let Some(worker) = self.worker.take() {
-            let _ = worker.join();
-        }
-    }
-}
-
-impl ApplicationUsageService {
-    /// Records one observation. Callbacks only update bounded memory; the
-    /// adapter owns the writer lifetime.
-    pub(crate) fn observe(identifier: String, path: PathBuf, timestamp_ms: u64) {
-        let now = now_millis();
-        if !valid(&identifier, &path, timestamp_ms, now) {
-            return;
-        }
-        let Ok(mut state) = store().lock() else {
-            return;
-        };
-        if insert(
-            &mut state,
-            Observation {
-                identifier,
-                path,
-                timestamp_ms,
-            },
-        ) {
-            state.revision = state.revision.wrapping_add(1);
-            prune(&mut state, now);
-        }
-    }
-
-    /// Starts the single background writer for this process.
-    pub fn start_persistence() -> SystoolsResult<ApplicationUsagePersistence> {
-        if WRITER_RUNNING
-            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
-            .is_err()
-        {
-            return Err(SystoolsError::busy("application_usage_writer"));
-        }
-        let (stop, receiver) = mpsc::channel();
-        let worker = thread::Builder::new()
-            .name("application-usage-writer".into())
-            .spawn(move || {
-                struct WriterGuard;
-                impl Drop for WriterGuard {
-                    fn drop(&mut self) {
-                        WRITER_RUNNING.store(false, Ordering::Release);
-                    }
-                }
-                let _guard = WriterGuard;
-                load();
-                loop {
-                    let stopping = !matches!(
-                        receiver.recv_timeout(WRITER_INTERVAL),
-                        Err(mpsc::RecvTimeoutError::Timeout)
-                    );
-                    flush();
-                    if stopping {
-                        break;
-                    }
-                }
-            })
-            .map_err(|error| {
-                WRITER_RUNNING.store(false, Ordering::Release);
-                log::warn!("application_usage_writer_start_failed error={error}");
-                SystoolsError::operation_failed("application_usage_writer")
-            })?;
-        Ok(ApplicationUsagePersistence {
-            stop,
-            worker: Some(worker),
-        })
-    }
-
-    /// Returns the latest observation timestamp per identifier and path.
-    pub(crate) fn dates() -> HashMap<(String, PathBuf), u64> {
-        load();
-        store()
-            .lock()
-            .map(|state| {
-                state
-                    .observations
-                    .iter()
-                    .map(|(key, value)| (key.clone(), value.timestamp_ms))
-                    .collect()
-            })
-            .unwrap_or_default()
-    }
-}
-
-/// Returns the latest observation timestamp per identifier and path.
+// Continue displaying prior observations after opt-out without updating them.
 pub(crate) fn dates() -> HashMap<(String, PathBuf), u64> {
-    ApplicationUsageService::dates()
+    path()
+        .and_then(|path| load(&path, now_millis()).ok())
+        .unwrap_or_default()
+        .observations
+        .into_iter()
+        .map(|(key, item)| (key, item.timestamp_ms))
+        .collect()
 }
 
-fn store() -> &'static Mutex<UsageState> {
-    STORE.get_or_init(|| Mutex::new(UsageState::default()))
+// Only explicit application scans reach here, never uninstall preflight or refreshes.
+pub(crate) fn record_scan(catalog: &mut Catalog) {
+    let Some(path) = path() else { return };
+    let now = catalog.scan.scanned_at_ms;
+    let running = catalog
+        .scan
+        .candidates
+        .iter()
+        .filter_map(|candidate| {
+            let application = catalog.application(&candidate.application_id)?;
+            observation(
+                &application.primary_identifier,
+                application.bundle_path.as_deref(),
+                &application.executable_paths,
+                &candidate.running_processes,
+                now,
+            )
+            .map(|item| (candidate.application_id.clone(), item))
+        })
+        .collect::<HashMap<_, _>>();
+    if running.is_empty() {
+        return;
+    }
+    if let Err(error) = persist(&path, running.values().cloned(), now) {
+        log::warn!("application_usage_persistence_failed error={error}");
+        return;
+    }
+    for candidate in &mut catalog.scan.candidates {
+        if running.contains_key(&candidate.application_id) {
+            candidate.dates.last_used =
+                ApplicationDate::new(now, ApplicationDateSource::PlatformReported, now);
+        }
+    }
+}
+
+fn observation(
+    identifier: &str,
+    bundle: Option<&Path>,
+    executables: &[PathBuf],
+    running: &[String],
+    now: u64,
+) -> Option<Observation> {
+    if running.is_empty() {
+        return None;
+    }
+    let path = bundle
+        .filter(|path| path.is_absolute())
+        .or_else(|| executables.first().map(PathBuf::as_path))?;
+    valid(identifier, path, now, now).then(|| Observation {
+        identifier: identifier.to_owned(),
+        path: path.to_owned(),
+        timestamp_ms: now,
+    })
+}
+
+fn persist(path: &Path, items: impl Iterator<Item = Observation>, now: u64) -> Result<(), String> {
+    let mut state = load(path, now)?;
+    let mut changed = false;
+    for item in items {
+        changed |= insert(&mut state, item);
+    }
+    if changed {
+        prune(&mut state, now);
+        write_document(path, state.observations.into_values().collect())?;
+    }
+    Ok(())
 }
 
 fn now_millis() -> u64 {
@@ -235,66 +205,6 @@ fn read_document(path: &Path, now: u64) -> Result<Vec<Observation>, String> {
         .into_iter()
         .filter(|value| valid(&value.identifier, &value.path, value.timestamp_ms, now))
         .collect())
-}
-
-fn load() {
-    if store().lock().map_or(true, |state| state.loaded) {
-        return;
-    }
-    let Some(path) = path() else {
-        return;
-    };
-    // Loading runs in the writer or a scan worker, never in a UI notification.
-    let loaded = match fs::symlink_metadata(&path) {
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
-        _ => read_document(&path, now_millis()),
-    };
-    let Ok(mut state) = store().lock() else {
-        return;
-    };
-    if state.loaded {
-        return;
-    }
-    state.loaded = true;
-    match loaded {
-        Ok(observations) => {
-            for observation in observations {
-                insert(&mut state, observation);
-            }
-            prune(&mut state, now_millis());
-            state.writable = true;
-        }
-        Err(error) => log::warn!(
-            "application_usage_load_failed path={} stage=read error={} outcome=preserved_read_only",
-            path.display(),
-            error
-        ),
-    }
-}
-
-fn flush() {
-    let Some(path) = path() else {
-        return;
-    };
-    let Some((observations, revision)) = store().lock().ok().and_then(|state| {
-        (state.writable && state.revision != state.persisted_revision).then(|| {
-            (
-                state.observations.values().cloned().collect::<Vec<_>>(),
-                state.revision,
-            )
-        })
-    }) else {
-        return;
-    };
-    if let Err(error) = write_document(&path, observations) {
-        log::warn!(
-            "application_usage_save_failed path={} stage=atomic_replace error={} outcome=memory_retained",
-            path.display(),
-            error
-        );
-    } else if let Ok(mut state) = store().lock() {
-        state.persisted_revision = revision;
-    }
 }
 
 fn write_document(path: &Path, observations: Vec<Observation>) -> Result<(), String> {
@@ -386,6 +296,29 @@ mod tests {
             bytes
         );
         fs::remove_dir_all(root).expect("the usage fixture should be removed");
+    }
+
+    #[test]
+    fn only_running_apps_update_and_unknown_files_survive() {
+        let root = temp_root("scan");
+        let file = root.join(FILE_NAME);
+        let now = now_millis();
+        let executables = [root.join("example.exe")];
+        let running = ["example.exe".to_owned()];
+        let idle = observation("Idle", None, &executables, &[], now);
+        persist(&file, idle.into_iter(), now).unwrap();
+        assert!(!file.exists());
+        let item = observation("Example", None, &executables, &running, now).unwrap();
+        persist(&file, std::iter::once(item.clone()), now).unwrap();
+        persist(&file, std::iter::empty(), now + 1).unwrap();
+        let saved = read_document(&file, now + 1).unwrap();
+        assert_eq!(saved.len(), 1);
+        assert_eq!(saved[0].timestamp_ms, now);
+        assert_eq!(saved[0].path, executables[0]);
+        fs::write(&file, b"unknown").unwrap();
+        assert!(persist(&file, std::iter::once(item), now).is_err());
+        assert_eq!(fs::read(&file).unwrap(), b"unknown");
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

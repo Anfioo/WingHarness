@@ -11,9 +11,7 @@ use crate::filesystem::directory_selection::DirectorySelectionService;
 use crate::filesystem::metadata::diagnostic_path;
 use crate::platform::contracts::{current_platform, Platform, PlatformError, PlatformErrorCode};
 
-pub use crate::filesystem::models::{
-    DirectorySelectionOutcome, FileIconBatch, FileIconRequest, VolumeInfo,
-};
+pub use crate::filesystem::models::{DirectorySelectionOutcome, VolumeInfo};
 
 /// Matches the reference adapter's batch ceiling so one request cannot pin the
 /// blocking pool while resolving an unbounded directory list.
@@ -162,11 +160,4 @@ pub async fn open_large_file_entry(_scan_id: u64, _selected_path: String) -> Sys
 
 pub async fn open_duplicate_entry(_scan_id: u64, _selected_path: String) -> SystoolsResult<()> {
     crate::error::not_implemented("systools_open_duplicate_entry")
-}
-
-pub async fn file_icons(
-    _app: &tauri::AppHandle,
-    _requests: Vec<FileIconRequest>,
-) -> SystoolsResult<FileIconBatch> {
-    crate::error::not_implemented("systools_file_icons")
 }

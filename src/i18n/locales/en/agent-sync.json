@@ -418,6 +418,8 @@
     "agentHint": "One install writes to one agent.",
     "source": "Source",
     "sourceHint": "Where the assets are read from.",
+    "sourceBuiltin": "Built-in",
+    "builtinHint": "The built-in MCP Hub asset is seeded into the main store on install.",
     "sourceGlobal": "Global repository (main)",
     "sourceProject": "A project",
     "target": "Install target",

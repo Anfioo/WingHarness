@@ -4,6 +4,7 @@ use std::{
     time::Instant,
 };
 
+#[cfg(test)]
 use chrono::{TimeZone, Utc};
 use serde::{ser::SerializeMap, Serialize, Serializer};
 
@@ -59,6 +60,7 @@ enum ReportByteMetric {
 
 pub(crate) struct AnalysisReportScan {
     pub id: u64,
+    #[cfg(test)]
     pub root_name: String,
     pub scanned_at_ms: u64,
     pub scan_mode: AnalysisScanMode,
@@ -201,6 +203,7 @@ impl AnalysisReport {
         }
     }
 
+    #[cfg(test)]
     pub fn suggested_file_name(&self) -> String {
         let name: String = self
             .scan
@@ -226,10 +229,6 @@ impl AnalysisReport {
             .map(|time| time.format("%Y%m%d-%H%M%SZ").to_string())
             .unwrap_or_else(|| "scan".into());
         format!("systools-{name}-{timestamp}.{}", self.format.extension())
-    }
-
-    pub fn format(&self) -> AnalysisExportFormat {
-        self.format
     }
 
     pub(crate) fn total_bytes(&self) -> u64 {

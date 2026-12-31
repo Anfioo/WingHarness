@@ -28,8 +28,6 @@ import type {
   DuplicateFilesResult,
   DuplicateGroupPage,
   DuplicateScanLocation,
-  FileIconBatch,
-  FileIconRequest,
   LargeFileScanMode,
   LargeFilesResult,
   PermanentDeleteBatchResult,
@@ -409,14 +407,6 @@ export async function systoolsOpenDuplicateEntry(
   return await invokeCommand<{ scanId: string; selectedPath: string }, void>(
     "systools_open_duplicate_entry",
     { scanId, selectedPath }
-  );
-}
-
-/** Resolve shell icons for a batch of files. */
-export async function systoolsFileIcons(requests: FileIconRequest[]): Promise<FileIconBatch> {
-  return await invokeCommand<{ requests: FileIconRequest[] }, FileIconBatch>(
-    "systools_file_icons",
-    { requests }
   );
 }
 

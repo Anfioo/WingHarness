@@ -29,6 +29,7 @@ export interface ScanNameExclusion {
 
 /** Persisted user preferences, shared by all five tools. */
 export interface SystoolsPrefs {
+  recordApplicationUsage?: boolean;
   excludedPaths: string[];
   excludedNames: ScanNameExclusion[];
 }
@@ -73,6 +74,3 @@ export type LargeFilesResult = Record<string, unknown>;
 export type DuplicateFilesResult = Record<string, unknown>;
 export type DuplicateScanLocation = Record<string, unknown>;
 export type DuplicateGroupPage = Record<string, unknown>;
-
-export type FileIconRequest = Record<string, unknown>;
-export type FileIconBatch = Record<string, unknown>;

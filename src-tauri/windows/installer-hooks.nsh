@@ -35,6 +35,9 @@
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL
+  ; Windows Error Reporting LocalDumps entry configured at runtime by
+  ; `logging::install_crash_dumps`, so crash dumps do not outlive the app.
+  DeleteRegKey HKCU "Software\Microsoft\Windows\Windows Error Reporting\LocalDumps\wingharness.exe"
   ; File association values (empty REG_SZ values under OpenWithProgids), one
   ; per format ProgID.
   DeleteRegValue HKCU "Software\Classes\.zip\OpenWithProgids" "WingHarness.Archive.zip"

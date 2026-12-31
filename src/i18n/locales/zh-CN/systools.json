@@ -813,6 +813,11 @@
     }
   },
   "uninstall": {
+    "usage": {
+      "label": "记录最近使用",
+      "hint": "仅在扫描应用时记录检测到正在运行的软件（含后台进程）。关闭后保留已有记录。",
+      "error": "无法读取或保存此设置。"
+    },
     "actions": {
       "scan": "扫描已安装应用",
       "rescan": "重新扫描",
@@ -847,7 +852,7 @@
         "all": "全部来源",
         "registry": "注册表",
         "store": "Microsoft Store",
-        "winget": "包管理器"
+        "packages": "包管理器"
       },
       "sort": "排序",
       "sortName": "名称",
@@ -1056,7 +1061,7 @@
       "executionMode": "执行方式",
       "applicationPath": "应用路径",
       "installed": "安装时间",
-      "lastUsed": "最近使用",
+      "lastUsed": "最近一次扫描发现运行的时间",
       "estimatedSize": "预计大小",
       "totalSize": "实测大小",
       "sources": "来源",

@@ -1,14 +1,10 @@
 use super::*;
-use crate::{
-    filesystem::metadata::display_path,
-    storage::{
-        analysis::models::AnalysisScanMode, large_files::models::LARGE_FILE_CANDIDATE_FLOOR_BYTES,
-        traversal::analysis_projection::analysis_result,
-        traversal::large_file_projection::large_file_entries_from_snapshot,
-    },
+use crate::storage::{
+    large_files::models::LARGE_FILE_CANDIDATE_FLOOR_BYTES,
+    traversal::analysis_projection::analysis_result,
+    traversal::large_file_projection::large_file_entries_from_snapshot,
 };
-use std::collections::HashSet;
-use std::fs;
+
 fn store_test_analysis_root(root: &Path, scanned_at_ms: u64) {
     let aggregate = DirectoryAggregate {
         scanned_at_ms,

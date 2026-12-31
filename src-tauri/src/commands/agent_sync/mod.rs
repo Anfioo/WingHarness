@@ -296,7 +296,11 @@ fn status_impl(dir: &Path) -> Result<AgentSyncStatus, AgentSyncError> {
 
 fn init_impl(dir: &Path, remote: Option<&str>) -> Result<InitOutcome, AgentSyncError> {
     let store = store_root(dir);
-    let status = assets::repo::init(&store, remote)?;
+    assets::repo::init(&store, remote)?;
+    // Seed the built-in MCP Hub asset into a fresh local store before adopting
+    // branches, so it is committed once and enters the normal asset workflow.
+    assets::builtin::seed(&store)?;
+    let status = assets::repo::status(&store)?;
     let mut global = load_global(dir)?;
     global.repo_path = status.path.clone();
     if status.remote.is_some() {

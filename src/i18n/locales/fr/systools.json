@@ -813,6 +813,11 @@
     }
   },
   "uninstall": {
+    "usage": {
+      "label": "Enregistrer l’activité récente",
+      "hint": "Seules les applications en cours d’exécution lors de l’analyse sont enregistrées, même en arrière-plan. La désactivation conserve l’historique.",
+      "error": "Impossible de lire ou d’enregistrer ce réglage."
+    },
     "actions": {
       "scan": "Analyser les applications installées",
       "rescan": "Analyser à nouveau",
@@ -847,7 +852,7 @@
         "all": "Toutes les sources",
         "registry": "Registre",
         "store": "Microsoft Store",
-        "winget": "Gestionnaires de paquets"
+        "packages": "Gestionnaires de paquets"
       },
       "sort": "Trier par",
       "sortName": "Nom",
@@ -1056,7 +1061,7 @@
       "executionMode": "Exécution",
       "applicationPath": "Chemin de l'application",
       "installed": "Installée",
-      "lastUsed": "Dernière utilisation",
+      "lastUsed": "Dernière exécution détectée lors d’une analyse",
       "estimatedSize": "Taille estimée",
       "totalSize": "Taille mesurée",
       "sources": "Sources",

@@ -813,6 +813,11 @@
     }
   },
   "uninstall": {
+    "usage": {
+      "label": "最近の稼働状況を記録",
+      "hint": "アプリのスキャン時に実行中のアプリのみ（バックグラウンドを含む）を記録します。オフにしても履歴は残ります。",
+      "error": "設定を読み込むか保存できませんでした。"
+    },
     "actions": {
       "scan": "インストール済みアプリをスキャン",
       "rescan": "再スキャン",
@@ -847,7 +852,7 @@
         "all": "すべてのソース",
         "registry": "レジストリ",
         "store": "Microsoft Store",
-        "winget": "パッケージマネージャー"
+        "packages": "パッケージマネージャー"
       },
       "sort": "並び替え",
       "sortName": "名前",
@@ -1056,7 +1061,7 @@
       "executionMode": "実行",
       "applicationPath": "アプリケーションパス",
       "installed": "インストール日",
-      "lastUsed": "最終使用",
+      "lastUsed": "スキャンで最後に実行を確認した日時",
       "estimatedSize": "推定サイズ",
       "totalSize": "計測サイズ",
       "sources": "ソース",

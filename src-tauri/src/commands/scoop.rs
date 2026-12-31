@@ -656,7 +656,7 @@ fn run_with_timeout(
     seconds: u64,
     label: &str,
 ) -> Result<std::process::Output, String> {
-    let mut child = command
+    let child = command
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .creation_flags_no_window()

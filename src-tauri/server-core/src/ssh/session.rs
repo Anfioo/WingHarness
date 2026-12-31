@@ -13,8 +13,6 @@ pub(crate) const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 pub(crate) const KEEPALIVE_INTERVAL: Duration = Duration::from_secs(30);
 pub(crate) const WRITE_TIMEOUT: Duration = Duration::from_secs(30);
 pub(crate) const DISCONNECT_TIMEOUT: Duration = Duration::from_secs(5);
-/// Idle connections are reclaimed only after the last shell and transfer end.
-pub(crate) const IDLE_RECLAIM: Duration = Duration::from_secs(5 * 60);
 
 /// Drain one shell channel until the server closes it, then drop the session
 /// from the registry and report the exit.

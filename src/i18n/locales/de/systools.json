@@ -813,6 +813,11 @@
     }
   },
   "uninstall": {
+    "usage": {
+      "label": "Aktivität aufzeichnen",
+      "hint": "Erfasst nur beim App-Scan laufende Apps, auch im Hintergrund. Beim Ausschalten bleiben bisherige Einträge erhalten.",
+      "error": "Einstellung konnte nicht gelesen oder gespeichert werden."
+    },
     "actions": {
       "scan": "Installierte Apps scannen",
       "rescan": "Erneut scannen",
@@ -847,7 +852,7 @@
         "all": "Alle Quellen",
         "registry": "Registry",
         "store": "Microsoft Store",
-        "winget": "Paketmanager"
+        "packages": "Paketmanager"
       },
       "sort": "Sortieren nach",
       "sortName": "Name",
@@ -1056,7 +1061,7 @@
       "executionMode": "Ausführung",
       "applicationPath": "Anwendungspfad",
       "installed": "Installiert",
-      "lastUsed": "Zuletzt verwendet",
+      "lastUsed": "Zuletzt bei einem Scan aktiv",
       "estimatedSize": "Geschätzte Größe",
       "totalSize": "Gemessene Größe",
       "sources": "Quellen",

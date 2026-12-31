@@ -42,8 +42,8 @@ pub fn tokens_path() -> PathBuf {
     base_dir().join("tokens.json")
 }
 
-/// Legacy single-token file, kept for parity with the upstream project.
-pub fn auth_token_path() -> PathBuf {
+/// Metadata-only upgrade guard, never a credential source.
+pub(super) fn legacy_marker_path() -> PathBuf {
     base_dir().join("auth-token")
 }
 

@@ -90,7 +90,7 @@ pub(crate) fn remove_record(
             ..
         } => remove_msi(product_code, *scope, dry_run),
         ApplicationUninstallRegistration::WindowsAppx { .. }
-        | ApplicationUninstallRegistration::Winget { .. } => Err(PlatformError::new(
+        | ApplicationUninstallRegistration::Managed { .. } => Err(PlatformError::new(
             PlatformErrorCode::Unsupported,
             "application_record_removal_unsupported_registration",
         )),
@@ -342,9 +342,8 @@ mod tests {
                 package_full_name: "Example.1234_1.0.0.0_x64__abcd".into(),
                 estimated_bytes: 0,
             },
-            ApplicationUninstallRegistration::Winget {
-                package_id: "Example".into(),
-                source_name: "winget".into(),
+            ApplicationUninstallRegistration::Managed {
+                package: super::super::managed::fixture(),
                 estimated_bytes: 0,
             },
         ] {

@@ -38,6 +38,7 @@ import {
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { useAgentSyncAssets, type AgentSyncAssetsState } from "@/hooks/use-agent-sync-assets";
 import { useAgentSyncStatus, type AgentSyncStatusState } from "@/hooks/use-agent-sync-status";
+import { useRouter } from "@/lib/router";
 
 const SYNC_STEP_KEYS: Record<string, string> = {
   pulled: "agent-sync.events.pulled",
@@ -78,6 +79,8 @@ export type AgentSyncPageState = {
   /** The active tab id; the workspace and dialogs navigate through this. */
   tab: string;
   setTab: (tab: string) => void;
+  /** True when the install tab must show only the built-in source. */
+  builtinSource: boolean;
   /** The assets picked in the install tab; survives switching tabs. */
   installSelection: AssetSummary[];
   setInstallSelection: Dispatch<SetStateAction<AssetSummary[]>>;
@@ -93,6 +96,10 @@ const AgentSyncPageContext = createContext<AgentSyncPageState | null>(null);
 
 export function AgentSyncPageProvider({ children }: { children: ReactNode }) {
   const { t } = useAppTranslation();
+  const { search } = useRouter();
+  const params = new URLSearchParams(search);
+  const builtinSource = params.get("source") === "builtin";
+  const initialTab = params.get("tab") === "install" && builtinSource ? "install" : "global";
   const status = useAgentSyncStatus();
   const assets = useAgentSyncAssets();
   const { refresh: refreshStatus } = status;
@@ -107,7 +114,7 @@ export function AgentSyncPageProvider({ children }: { children: ReactNode }) {
   const [syncTick, setSyncTick] = useState(0);
   const [refreshingAll, setRefreshingAll] = useState(false);
   const fullRefreshSeenBusy = useRef(false);
-  const [tab, setTab] = useState("global");
+  const [tab, setTab] = useState(initialTab);
   const [installSelection, setInstallSelection] = useState<AssetSummary[]>([]);
   const [installSourceProjectId, setInstallSourceProjectId] = useState<string | null>(null);
   const [installTargetProjectId, setInstallTargetProjectId] = useState<string | null>(null);
@@ -225,6 +232,7 @@ export function AgentSyncPageProvider({ children }: { children: ReactNode }) {
       refreshingAll,
       tab,
       setTab,
+      builtinSource,
       installSelection,
       setInstallSelection,
       installSourceProjectId,
@@ -234,6 +242,7 @@ export function AgentSyncPageProvider({ children }: { children: ReactNode }) {
     [
       activity,
       assets,
+      builtinSource,
       installSelection,
       installSourceProjectId,
       installTargetProjectId,

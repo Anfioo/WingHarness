@@ -106,7 +106,7 @@ impl HealthMonitor {
             }
             Err(e) => {
                 eprintln!("[McpHub][HEALTH] Restart '{}' FAILED: {}", name, e);
-                let mut attempts = self.restart_attempts.lock().await;
+                let attempts = self.restart_attempts.lock().await;
                 let count = attempts.get(name).copied().unwrap_or(0);
                 if count >= MAX_RESTART_ATTEMPTS {
                     self.notify_down(name, &format!("{} (all restarts failed)", reason), false);

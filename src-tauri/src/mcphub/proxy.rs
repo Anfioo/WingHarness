@@ -7,7 +7,6 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
 
-use tokio::io::{self, AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::sync::Mutex;
 
 /// Cached result of an execute call.
@@ -288,7 +287,7 @@ use super::{
     config::ToolPolicy,
 };
 use crate::mcphub::child::ChildManager;
-use crate::mcphub::config::{Mode, Preload, ProxyConfig};
+use crate::mcphub::config::{Mode, ProxyConfig};
 use crate::mcphub::health::HealthMonitor;
 use crate::mcphub::log_store::LogStore;
 use crate::mcphub::protocol::*;
@@ -456,7 +455,7 @@ impl ProxyServer {
     }
 
     /// Initialize proxy: load cache, start background tasks.
-    /// Call this before stdio_loop() or serving SSE.
+    /// Call this before serving SSE.
     pub async fn init(&self) {
         let servers = crate::mcphub::cache::load_cache()
             .map(|c| c.servers)
@@ -495,20 +494,7 @@ impl ProxyServer {
 
         // 5. Preload enabled servers so tools go live without waiting for a
         //    client call. Staggered and off the caller's path.
-        let preload_names: Vec<String> = match &config.preload {
-            Preload::None => Vec::new(),
-            Preload::All => config
-                .servers
-                .iter()
-                .filter(|(_, sc)| sc.enabled)
-                .map(|(n, _)| n.clone())
-                .collect(),
-            Preload::Some(names) => names
-                .iter()
-                .filter(|n| config.servers.get(*n).map(|sc| sc.enabled).unwrap_or(false))
-                .cloned()
-                .collect(),
-        };
+        let preload_names = config.servers_to_preload();
         let preload_delay = config.preload_delay_ms;
         drop(config);
 
@@ -521,63 +507,11 @@ impl ProxyServer {
         }
     }
 
-    /// Full run: init + stdio loop. Backward compatible.
-    pub async fn run(&self) {
-        self.init().await;
-        self.stdio_loop().await;
-    }
-
     pub async fn shutdown(&self) {
         self.stopped.store(true, Ordering::Release);
         self.child_manager.stop_all().await;
     }
 
-    #[allow(dead_code)]
-    async fn servers_to_preload(&self) -> Vec<String> {
-        let config = self.config.lock().await;
-        match &config.preload {
-            Preload::All => self.child_manager.server_names().await,
-            Preload::Some(names) => names.clone(),
-            Preload::None => Vec::new(),
-        }
-    }
-
-    /// stdin/stdout transport. Kept for parity with the upstream CLI; the Tauri
-    /// build only drives SSE, so this is never invoked at runtime.
-    pub async fn stdio_loop(&self) {
-        let stdin = io::stdin();
-        let mut stdout = io::stdout();
-        let reader = BufReader::new(stdin);
-        let mut lines = reader.lines();
-
-        while let Ok(Some(line)) = lines.next_line().await {
-            let line = line.trim().to_string();
-            if line.is_empty() {
-                continue;
-            }
-
-            let request: JsonRpcRequest = match serde_json::from_str(&line) {
-                Ok(r) => r,
-                Err(_) => continue,
-            };
-
-            let response = self.handle_request(request).await;
-
-            if let Some(resp) = response {
-                let mut msg = serde_json::to_string(&resp).unwrap();
-                msg.push('\n');
-                let _ = stdout.write_all(msg.as_bytes()).await;
-                let _ = stdout.flush().await;
-            }
-        }
-
-        // Cleanup
-        self.child_manager.stop_all().await;
-    }
-
-    pub async fn handle_request(&self, req: JsonRpcRequest) -> Option<JsonRpcResponse> {
-        self.handle_request_with_client(req, None).await
-    }
     pub(super) async fn handle_request_with_client(
         &self,
         req: JsonRpcRequest,
@@ -729,6 +663,7 @@ impl ProxyServer {
     }
 
     async fn get_passthrough_tools(&self, client: Option<&Client>) -> serde_json::Value {
+        let enabled = enabled_server_names(&*self.config.lock().await, client.is_some());
         let engine = self.search_engine.lock().await;
         let catalog = engine.get_catalog();
         let policy = ToolPolicy::load();
@@ -736,7 +671,7 @@ impl ProxyServer {
         // Expose all tools with prefixed names, skipping ones toggled off.
         let mut tools = Vec::new();
         for entry in &catalog {
-            if builtin::is_builtin(&entry.server) && client.is_none() {
+            if !enabled.contains(&entry.server) {
                 continue;
             }
             if !policy.is_tool_enabled(&entry.server, &entry.name) {
@@ -830,9 +765,17 @@ impl ProxyServer {
             }
         }
 
-        let all_server_names: Vec<String> = {
+        let (all_server_names, expect_preload) = {
             let config = self.config.lock().await;
-            enabled_server_names(&config, client.is_some())
+            let names = enabled_server_names(&config, client.is_some());
+            let expected = names.iter().any(|name| {
+                !builtin::is_builtin(name)
+                    && config.preload.includes(name)
+                    && server_filter
+                        .as_ref()
+                        .map_or(true, |filter| name.to_lowercase() == *filter)
+            });
+            (names, expected)
         };
 
         // A local catalog must not suppress cold startup of external servers.
@@ -840,7 +783,7 @@ impl ProxyServer {
         // before falling back to the degraded response.
         let waiting = all_server_names.iter().any(|n| !builtin::is_builtin(n))
             && !server_filter.as_deref().is_some_and(builtin::is_builtin);
-        if waiting && self.search_engine.lock().await.external_count() == 0 {
+        if expect_preload && self.search_engine.lock().await.external_count() == 0 {
             for _ in 0..10 {
                 tokio::time::sleep(tokio::time::Duration::from_millis(500)).await;
                 if self.search_engine.lock().await.external_count() > 0 {
@@ -850,7 +793,18 @@ impl ProxyServer {
         }
 
         let engine = self.search_engine.lock().await;
-        if engine.external_count() > 0 || (client.is_some() && !waiting) {
+        // A warm sibling must not mask a cold, explicitly requested server.
+        let cold_target = server_filter.as_ref().is_some_and(|filter| {
+            all_server_names.iter().any(|name| {
+                !builtin::is_builtin(name)
+                    && name.to_lowercase() == *filter
+                    && !engine
+                        .get_catalog()
+                        .iter()
+                        .any(|entry| entry.server == *name)
+            })
+        });
+        if !cold_target && (engine.external_count() > 0 || (client.is_some() && !waiting)) {
             // Pull every match so offset paging is stable across pages, then
             // filter and slice the requested page out of it.
             let results = engine.search(query, usize::MAX);
@@ -864,7 +818,7 @@ impl ProxyServer {
                             return false;
                         }
                     }
-                    (!builtin::is_builtin(&t.server_name) || client.is_some())
+                    all_server_names.contains(&t.server_name)
                         && policy.is_tool_enabled(&t.server_name, &t.original_name)
                 })
                 .cloned()

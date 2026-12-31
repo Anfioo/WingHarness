@@ -17,6 +17,7 @@ pub(crate) mod file_version;
 pub(crate) mod inventory;
 pub(crate) mod kernel;
 pub(crate) mod large_files;
+pub(crate) mod managed;
 pub(crate) mod native_io;
 pub mod native_uninstall;
 pub(crate) mod package_evidence;

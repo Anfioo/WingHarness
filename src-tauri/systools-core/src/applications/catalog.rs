@@ -35,7 +35,6 @@ const CURRENT_APPLICATION_NAME: &str = "WingHarness";
 pub(crate) struct Catalog {
     pub(crate) revision: String,
     pub(crate) inventory: SystemInventory,
-    pub(crate) processes: ProcessSnapshot,
     pub(crate) scan: ApplicationUninstallScanResult,
     candidate_index: HashMap<String, usize>,
     application_index: HashMap<String, usize>,
@@ -54,6 +53,7 @@ impl Catalog {
             .and_then(|index| self.inventory.applications.get(*index))
     }
 
+    #[cfg(test)]
     pub(crate) fn candidates(&self) -> &[ApplicationUninstallCandidate] {
         &self.scan.candidates
     }
@@ -192,7 +192,6 @@ pub(crate) fn capture(
     Ok(Catalog {
         revision,
         inventory,
-        processes,
         scan,
         candidate_index,
         application_index,
@@ -344,7 +343,10 @@ fn build_candidate(
         .fold(0_u64, |total, component| {
             total.saturating_add(component.bytes)
         });
-    let record_state = if running_processes.is_empty()
+    let record_state = if !matches!(
+        application.uninstall_registration,
+        Some(ApplicationUninstallRegistration::Managed { .. })
+    ) && running_processes.is_empty()
         && package_evidence::registration_is_orphaned(
             application.uninstall_registration.is_some(),
             application.uninstall_diagnostic,
@@ -427,6 +429,13 @@ fn summarize_components(
             default_selected: true,
         });
     }
+    // A manager owns this directory; never offer it as a recursive cleanup target.
+    if matches!(
+        application.uninstall_registration,
+        Some(ApplicationUninstallRegistration::Managed { .. })
+    ) {
+        return (components, false);
+    }
     if let Some(path) = application
         .bundle_path
         .as_deref()
@@ -461,7 +470,7 @@ fn native_identity(registration: &ApplicationUninstallRegistration) -> &str {
             package_full_name, ..
         } => package_full_name,
         ApplicationUninstallRegistration::WindowsRegistered { key_name, .. } => key_name,
-        ApplicationUninstallRegistration::Winget { package_id, .. } => package_id,
+        ApplicationUninstallRegistration::Managed { package, .. } => &package.id,
     }
 }
 
@@ -559,6 +568,14 @@ fn is_current_application(application: &InstalledApplication) -> bool {
         return false;
     };
     let current_key = running_identity::path_identity_key(&current);
+    if let Some(ApplicationUninstallRegistration::Managed { package, .. }) =
+        &application.uninstall_registration
+    {
+        let root = running_identity::path_identity_key(&package.root);
+        if current_key.starts_with(&(root + "\\")) {
+            return true;
+        }
+    }
     application
         .executable_paths
         .iter()

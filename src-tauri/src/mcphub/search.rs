@@ -22,7 +22,6 @@ pub struct IndexedTool {
 
 struct DocEntry {
     tool_idx: usize,
-    terms: Vec<String>,
     tf: HashMap<String, f64>,
     length: f64,
 }
@@ -89,7 +88,6 @@ impl SearchEngine {
 
             self.docs.push(DocEntry {
                 tool_idx: idx,
-                terms,
                 tf,
                 length,
             });

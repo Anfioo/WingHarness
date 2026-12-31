@@ -63,6 +63,59 @@ pub struct Config {
     /// the scrollbar is just hidden so the rows reach the edge.
     #[serde(rename = "sidebarScrollbar")]
     pub sidebar_scrollbar: bool,
+    /// Logging verbosity and the WebView inspector switches.
+    pub system: SystemConfig,
+}
+
+/// Settings shown on the sidebar's System page. Both take effect after a
+/// restart: the global logger and the WebView2 inspector flag are installed
+/// once at startup and cannot be reconfigured while the process is running.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct SystemConfig {
+    /// Global `log` level: `off`, `warn`, `info` or `debug`.
+    pub log_level: LogLevelConfig,
+    /// Enable the WebView2 developer tools menu item, icon and F12 shortcut.
+    pub dev_tools: bool,
+}
+
+impl Default for SystemConfig {
+    fn default() -> Self {
+        Self {
+            log_level: LogLevelConfig::Warn,
+            // Debug builds default to the `WH_DEVTOOLS` environment variable so
+            // the historical `WH_DEVTOOLS=1 pnpm tauri dev` workflow keeps
+            // working; packaged builds keep it off unless the user opts in.
+            dev_tools: cfg!(debug_assertions) && dev_flag("WH_DEVTOOLS"),
+        }
+    }
+}
+
+/// `1` or `true` (any case) enables the flag; anything else leaves it off.
+pub(crate) fn dev_flag(name: &str) -> bool {
+    env::var(name).is_ok_and(|value| value == "1" || value.eq_ignore_ascii_case("true"))
+}
+
+/// Persisted log verbosity.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum LogLevelConfig {
+    Off,
+    #[default]
+    Warn,
+    Info,
+    Debug,
+}
+
+impl LogLevelConfig {
+    pub fn to_level_filter(self) -> log::LevelFilter {
+        match self {
+            Self::Off => log::LevelFilter::Off,
+            Self::Warn => log::LevelFilter::Warn,
+            Self::Info => log::LevelFilter::Info,
+            Self::Debug => log::LevelFilter::Debug,
+        }
+    }
 }
 
 /// How outbound requests choose a proxy.

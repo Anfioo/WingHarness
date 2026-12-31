@@ -44,7 +44,13 @@ pub(crate) fn scan(
     progress_sink: ApplicationProgressSink<'_>,
 ) -> SystoolsResult<ApplicationUninstallScanResult> {
     let progress = ApplicationScanProgressReporter::new(progress_sink);
-    let catalog = capture(cancellation, &progress)?;
+    let consent = crate::prefs::usage_generation();
+    let mut catalog = capture(cancellation, &progress)?;
+    if let Some(generation) = consent.filter(|_| !cancellation.is_cancelled()) {
+        crate::prefs::with_usage_consent(generation, || {
+            crate::applications::usage::record_scan(&mut catalog);
+        });
+    }
     let scan = catalog.scan.clone();
     service_state::store(catalog);
     Ok(scan)
@@ -454,7 +460,7 @@ pub(crate) fn execute_batch(
             ApplicationUninstallExecutionStage::Uninstalling,
             Some(plan.application_id.clone()),
         );
-        let result = execute_one(plan, application, candidate, name);
+        let result = execute_one(plan, application, candidate, name, &cancellation);
         reporter.record(&result);
         reporter.emit(ApplicationUninstallExecutionStage::Uninstalling, None);
         results.push(result);
@@ -532,6 +538,7 @@ fn execute_one(
     application: &InstalledApplication,
     candidate: &crate::applications::models::ApplicationUninstallCandidate,
     name: Option<String>,
+    cancellation: &Cancellation,
 ) -> ApplicationUninstallResult {
     let Some(registration) = application.uninstall_registration.as_ref() else {
         return preflight::fail_all(
@@ -540,7 +547,7 @@ fn execute_one(
             ApplicationUninstallActionReason::UnsupportedExecutor,
         );
     };
-    let outcome = match native_uninstall::execute_registration(registration) {
+    let outcome = match native_uninstall::execute_registration(registration, cancellation) {
         Ok(outcome) => outcome,
         Err(ApplicationUninstallPlatformError::UserCancelled) => {
             log::info!(

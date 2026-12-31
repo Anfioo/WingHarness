@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { Copy, Info, RotateCw, Settings, TextSelect, Wrench } from "lucide-react";
 import { toast } from "sonner";
-import { openDevtools } from "@/commands";
+import { devtoolsStatus, openDevtools } from "@/commands";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -35,6 +35,29 @@ type MenuState = {
 export function WindowContextMenu() {
   const { t } = useAppTranslation();
   const [menu, setMenu] = useState<MenuState | null>(null);
+  const [devToolsEnabled, setDevToolsEnabled] = useState(false);
+
+  useEffect(() => {
+    void devtoolsStatus()
+      .then((status) => setDevToolsEnabled(status.enabled))
+      .catch(() => setDevToolsEnabled(false));
+  }, []);
+
+  // F12 opens the inspector of whichever window has focus, provided the System
+  // setting enabled it. Skip text editing fields so typing F12 there is harmless.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "F12" || event.repeat || event.defaultPrevented || !devToolsEnabled) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea, [contenteditable]:not([contenteditable='false'])")) {
+        return;
+      }
+      event.preventDefault();
+      void openDevtools().catch(() => {});
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [devToolsEnabled]);
 
   useEffect(() => {
     const onContextMenu = (event: MouseEvent) => {
@@ -154,11 +177,13 @@ export function WindowContextMenu() {
               <RotateCw className="text-muted-foreground size-4" />
               {t("windowMenu.reload")}
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => run(() => void openDevtools())}>
-              <Wrench className="text-muted-foreground size-4" />
-              {t("windowMenu.devtools")}
-            </DropdownMenuItem>
           </>
+        )}
+        {devToolsEnabled && (
+          <DropdownMenuItem onClick={() => run(() => void openDevtools())}>
+            <Wrench className="text-muted-foreground size-4" />
+            {t("windowMenu.devtools")}
+          </DropdownMenuItem>
         )}
 
         <DropdownMenuSeparator />

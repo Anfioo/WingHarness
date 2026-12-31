@@ -203,6 +203,11 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             Ok(())
         })
         .on_window_ready(move |window| {
+            #[cfg(target_os = "windows")]
+            if let Ok(hwnd) = window.hwnd() {
+                crate::plugins::window_icon::apply_large_window_icon(hwnd);
+            }
+
             // A plugin's own window announces its destruction, so the plugins
             // page stops showing that plugin's tab as greyed out. Registered
             // for every label, since the window system — not the page — is what

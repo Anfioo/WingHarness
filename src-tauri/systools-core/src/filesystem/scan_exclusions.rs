@@ -17,12 +17,3 @@ impl From<Vec<String>> for ScanExclusionOptions {
         }
     }
 }
-
-impl ScanExclusionOptions {
-    pub fn is_empty(&self) -> bool {
-        self.paths.is_empty() && self.names.is_empty()
-    }
-    pub fn len(&self) -> usize {
-        self.paths.len() + self.names.len()
-    }
-}

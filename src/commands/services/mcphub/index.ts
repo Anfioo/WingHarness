@@ -113,6 +113,18 @@ export function mcphubCreateToken(input: {
   });
 }
 
+export function mcphubUpdateToken(input: {
+  token: string;
+  name: string;
+  allowedServers?: string[] | null;
+}): Promise<void> {
+  return invokeCommand("mcphub_update_token", {
+    token: input.token,
+    name: input.name,
+    allowedServers: input.allowedServers ?? null,
+  });
+}
+
 export function mcphubRevokeToken(token: string): Promise<void> {
   return invokeCommand("mcphub_revoke_token", { token });
 }
@@ -140,11 +152,13 @@ export function mcphubGetSettings(): Promise<SettingsView> {
 export function mcphubUpdateSettings(input: {
   mode?: McpHubMode;
   idleTimeout?: number;
+  preload?: SettingsView["preload"];
 }): Promise<void> {
   // Tauri maps camelCase JS keys onto the Rust `idle_timeout_secs` parameter.
   return invokeCommand("mcphub_update_settings", {
     mode: input.mode ?? null,
     idleTimeoutSecs: input.idleTimeout ?? null,
+    preload: input.preload ?? null,
   });
 }
 

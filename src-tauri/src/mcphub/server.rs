@@ -92,7 +92,7 @@ pub async fn start_sse_server(proxy: Arc<ProxyServer>, port: u16) -> Result<(), 
 struct MiniRequest {
     method: String,
     path: String,
-    body: String,
+    body: Vec<u8>,
     authorization: Option<String>,
 }
 
@@ -141,7 +141,9 @@ async fn read_request(stream: &mut TcpStream) -> Result<Option<MiniRequest>, Str
     }
 
     // Read remaining body bytes if the headers advertised a longer body.
-    let target = body_offset + content_length;
+    let target = body_offset
+        .checked_add(content_length)
+        .ok_or("Invalid Content-Length")?;
     if target > buf.len() {
         buf.resize(target, 0);
     }
@@ -169,11 +171,7 @@ async fn read_request(stream: &mut TcpStream) -> Result<Option<MiniRequest>, Str
     Ok(Some(MiniRequest {
         method: parts[0].to_string(),
         path: parts[1].to_string(),
-        body: if content_length > 0 {
-            String::from_utf8_lossy(&buf[body_offset..total_read]).to_string()
-        } else {
-            String::new()
-        },
+        body: buf[body_offset..target].to_vec(),
         authorization,
     }))
 }
@@ -198,15 +196,7 @@ async fn handle_connection(
     // Strip query string for path matching.
     let path = req.path.split('?').next().unwrap_or(&req.path);
 
-    // Token auth: enforced as soon as any token exists (named store or the
-    // legacy auth-token file). A brand-new install with no tokens stays open so
-    // existing Cursor / Claude Desktop configs keep working.
-    let needs_auth = crate::mcphub::auth::any_tokens_configured();
-    let principal = req
-        .authorization
-        .as_deref()
-        .and_then(crate::mcphub::auth::validate_authorization);
-    if needs_auth && principal.is_none() {
+    let Ok(principal) = super::auth::authenticate(req.authorization.as_deref()) else {
         let resp = http_simple(
             401,
             "Unauthorized",
@@ -215,7 +205,7 @@ async fn handle_connection(
         stream.write_all(&resp).await.map_err(|e| e.to_string())?;
         let _ = stream.shutdown().await;
         return Ok(());
-    }
+    };
 
     // GET /sse → long-lived SSE connection.
     if req.method == "GET" && (path == "/sse" || path == "/sse/") {

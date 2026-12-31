@@ -817,15 +817,11 @@ struct Line {
     kind: String,
     subtype: Option<String>,
     is_sidechain: bool,
-    is_meta: bool,
     is_compact_summary: bool,
     /// A slash-command wrapper or interrupt marker, which is plumbing rather than
     /// a turn the user typed.
     is_synthetic_user: bool,
     timestamp_ms: i64,
-    /// The row's raw ISO-8601 timestamp, carried onto each of its records so the
-    /// viewer can caption a node with when it happened.
-    timestamp: Option<String>,
     /// From `compactMetadata`: the pre-compact messages a compaction boundary
     /// carries forward, used to stitch a compacted session back together.
     segment_head: Option<String>,
@@ -1014,14 +1010,12 @@ fn parse_line(value: &serde_json::Value) -> Option<Line> {
             .and_then(|value| value.as_str())
             .map(str::to_owned),
         is_sidechain,
-        is_meta,
         is_compact_summary: value
             .get("isCompactSummary")
             .and_then(|flag| flag.as_bool())
             == Some(true),
         is_synthetic_user,
         timestamp_ms: timestamp_key(timestamp.as_deref()),
-        timestamp,
         segment_head: segment
             .and_then(|segment| segment.get("headUuid"))
             .and_then(|value| value.as_str())
@@ -2392,11 +2386,9 @@ mod tests {
             kind: kind.to_string(),
             subtype: None,
             is_sidechain: false,
-            is_meta: false,
             is_compact_summary: false,
             is_synthetic_user: false,
             timestamp_ms: at,
-            timestamp: None,
             segment_head: None,
             segment_tail: None,
             preserved_uuids: Vec::new(),

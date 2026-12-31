@@ -189,19 +189,14 @@ impl SseManager {
     pub async fn handle_message(
         &self,
         session_id: &str,
-        body: &str,
+        body: &[u8],
         proxy: &Arc<ProxyServer>,
         principal: Option<Principal>,
     ) -> Vec<u8> {
-        // Parse JSON-RPC request
-        let request: JsonRpcRequest = match serde_json::from_str(body) {
-            Ok(r) => r,
-            Err(e) => {
-                return http_response(
-                    400,
-                    "Bad Request",
-                    &format!("{{\"error\":\"Invalid JSON-RPC: {}\"}}", e),
-                );
+        let request = match JsonRpcRequest::parse(body) {
+            Ok(request) => request,
+            Err(error) => {
+                return http_response(400, "Bad Request", &serde_json::json!(error).to_string())
             }
         };
 
@@ -224,7 +219,7 @@ impl SseManager {
             .await;
 
         // Send response through SSE stream
-        if let Some(resp) = response {
+        if let Some(resp) = response.filter(|_| has_id) {
             let json = match serde_json::to_string(&resp) {
                 Ok(j) => j,
                 Err(e) => {
@@ -373,9 +368,13 @@ fn external_calls_survive_token_rotation_without_inheriting_builtin_access() {
         "execute",
         "servers__shell_list",
     ] {
-        let request = serde_json::from_value(serde_json::json!({
-            "jsonrpc": "2.0", "method": "tools/call", "id": 1, "params": {"name": name}
-        }))
+        let request = JsonRpcRequest::parse(
+            serde_json::json!({
+                "jsonrpc": "2.0", "method": "tools/call", "id": 1, "params": {"name": name}
+            })
+            .to_string()
+            .as_bytes(),
+        )
         .unwrap();
         // Ok(None) routes through the normal external proxy, with no builtin client.
         assert!(session
@@ -389,7 +388,7 @@ fn external_calls_survive_token_rotation_without_inheriting_builtin_access() {
 #[test]
 fn live_session_and_current_scope_required() {
     let (tx, rx) = mpsc::channel(1);
-    let req:JsonRpcRequest=serde_json::from_value(serde_json::json!({"jsonrpc":"2.0","method":"initialize","id":1,"params":{"clientInfo":{"name":" demo "}}})).unwrap();
+    let req = JsonRpcRequest::parse(br#"{"jsonrpc":"2.0","method":"initialize","id":1,"params":{"clientInfo":{"name":" demo "}}}"#).unwrap();
     let principal = Principal {
         fingerprint: [1; 32],
         servers: true,

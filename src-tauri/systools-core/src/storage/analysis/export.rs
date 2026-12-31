@@ -67,6 +67,7 @@ pub(super) fn prepare(request: AnalysisExportRequest) -> CoreResult<AnalysisRepo
             Ok(AnalysisReport::new(
                 AnalysisReportScan {
                     id: request.scan_id,
+                    #[cfg(test)]
                     root_name: root.name.clone(),
                     scanned_at_ms: snapshot.scanned_at_ms,
                     scan_mode: snapshot.scan_mode,

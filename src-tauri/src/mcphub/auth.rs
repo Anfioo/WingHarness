@@ -35,17 +35,23 @@ fn now_secs() -> u64 {
         .unwrap_or(0)
 }
 
-/// Load the token store from `tokens.json`. Missing file / parse errors
-/// degrade to an empty store rather than panicking.
+fn read_store(path: &std::path::Path) -> std::io::Result<TokenStore> {
+    match std::fs::read(path) {
+        Ok(bytes) => Ok(serde_json::from_slice(&bytes)?),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound && missing(path) => {
+            Ok(TokenStore::default())
+        }
+        Err(e) => Err(e),
+    }
+}
+
+// A dangling link or metadata error is not proof of absence.
+fn missing(path: &std::path::Path) -> bool {
+    matches!(std::fs::symlink_metadata(path), Err(e) if e.kind() == std::io::ErrorKind::NotFound)
+}
+
 pub fn load_tokens() -> TokenStore {
-    let path = paths::tokens_path();
-    if !path.exists() {
-        return TokenStore::default();
-    }
-    match std::fs::read_to_string(&path) {
-        Ok(content) => serde_json::from_str(&content).unwrap_or_default(),
-        Err(_) => TokenStore::default(),
-    }
+    read_store(&paths::tokens_path()).unwrap_or_default()
 }
 
 /// Persist the token store. Written with 0600 permissions on Unix.
@@ -81,6 +87,32 @@ pub fn create_token(name: &str, allowed_servers: Option<Vec<String>>) -> String 
     token
 }
 
+/// Update a token's display name and allowed servers. The opaque token string
+/// and creation time never change. `None` for `allowed_servers` means all
+/// servers; `Some(vec![])` keeps the existing allow-all semantics on read.
+pub fn update_token(
+    token: &str,
+    name: Option<&str>,
+    allowed_servers: Option<Vec<String>>,
+) -> Option<TokenEntry> {
+    let mut store = load_tokens();
+    let updated = {
+        let entry = store.tokens.get_mut(token)?;
+        if let Some(name) = name {
+            let trimmed = name.trim();
+            if !trimmed.is_empty() {
+                entry.name = trimmed.to_string();
+            }
+        }
+        entry.allowed_servers = allowed_servers;
+        entry.clone()
+    };
+    if let Err(e) = save_tokens(&store) {
+        eprintln!("[McpHub][WARN] Failed to save tokens: {}", e);
+    }
+    Some(updated)
+}
+
 /// Remove a token by its opaque string. Returns true if it existed.
 pub fn revoke_token(token: &str) -> bool {
     let mut store = load_tokens();
@@ -90,19 +122,6 @@ pub fn revoke_token(token: &str) -> bool {
     } else {
         false
     }
-}
-
-/// Whether any credential is configured, i.e. whether SSE clients must
-/// authenticate. A fresh install with neither named tokens nor a legacy
-/// `auth-token` file runs open so existing Cursor/Claude configs keep working;
-/// once the user creates a token, every request must present one.
-pub fn any_tokens_configured() -> bool {
-    if !load_tokens().tokens.is_empty() {
-        return true;
-    }
-    std::fs::read_to_string(paths::auth_token_path())
-        .map(|s| !s.trim().is_empty())
-        .unwrap_or(false)
 }
 
 /// Bind a session to a credential, never to a user-provided display name.
@@ -124,73 +143,61 @@ impl Principal {
     }
 }
 
-/// Validate an HTTP `Authorization` header value. Accepts both
-/// `Bearer <token>` and a bare `<token>`. Returns the matching entry.
-pub fn validate_authorization(header: &str) -> Option<Principal> {
+/// Decide access and scope from one snapshot. Only Ok(None) permits anonymous access.
+pub(super) fn authenticate(header: Option<&str>) -> Result<Option<Principal>, ()> {
+    authenticate_at(header, &paths::tokens_path(), &paths::legacy_marker_path())
+}
+
+fn authenticate_at(
+    header: Option<&str>,
+    store_path: &std::path::Path,
+    marker: &std::path::Path,
+) -> Result<Option<Principal>, ()> {
+    let store = read_store(store_path).map_err(|_| ())?;
+    if store.tokens.is_empty() {
+        // Never read the retired credential. Upgrades require a named token.
+        return if missing(marker) { Ok(None) } else { Err(()) };
+    }
+    let header = header.ok_or(())?;
     let token = header
         .strip_prefix("Bearer ")
         .or_else(|| header.strip_prefix("bearer "))
         .unwrap_or(header)
         .trim();
-    validate_token(token).map(|entry| Principal::new(token, &entry))
+    if token.is_empty() {
+        return Err(());
+    }
+    let entry = store.tokens.get(token).ok_or(())?;
+    Ok(Some(Principal::new(token, entry)))
 }
 
-/// Validate a `Bearer` token. Checks the named-token store first, then falls
-/// back to the legacy single-token file (so a fresh install with no named
-/// tokens still authenticates the generated `auth-token`).
-pub fn validate_token(bearer: &str) -> Option<TokenEntry> {
-    if bearer.is_empty() {
-        return None;
+#[test]
+fn upgrades_require_named_tokens_without_legacy_fallback() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = dir.path().join("tokens.json");
+    let marker = dir.path().join("auth-token");
+    let check = |header: Option<&str>| authenticate_at(header, &store, &marker);
+    assert!(matches!(check(None), Ok(None)));
+    std::fs::write(&marker, "old").unwrap();
+    assert!(check(None).is_err());
+    assert!(check(Some("Bearer old")).is_err());
+    std::fs::write(
+        &store,
+        r#"{"tokens":{"new":{"name":"demo","allowed_servers":[]}}}"#,
+    )
+    .unwrap();
+    assert!(check(None).is_err());
+    assert!(check(Some("old")).is_err());
+    for header in ["Bearer new", "bearer new", "new"] {
+        assert!(!check(Some(header)).unwrap().unwrap().servers);
     }
-    let store = load_tokens();
-    if let Some(entry) = store.tokens.get(bearer) {
-        return Some(entry.clone());
-    }
-    // Legacy fallback: the single `auth-token` file is active when the named
-    // store has no entries.
-    let path = paths::auth_token_path();
-    if let Ok(content) = std::fs::read_to_string(&path) {
-        let legacy = content.trim();
-        if !legacy.is_empty() && legacy == bearer {
-            return Some(TokenEntry {
-                name: "legacy".to_string(),
-                allowed_servers: None,
-                created_at: 0,
-            });
-        }
-    }
-    None
-}
-
-/// Read (and lazily create) the legacy single-token file. Ported from
-/// `dashboard.rs::get_auth_token`; the token format switches from the
-/// upstream nanosecond timestamp to a UUID v4 for collision-free generation.
-pub fn get_legacy_token() -> String {
-    let path = paths::auth_token_path();
-    if let Ok(token) = std::fs::read_to_string(&path) {
-        let token = token.trim().to_string();
-        if !token.is_empty() {
-            return token;
-        }
-    }
-
-    let token = format!("mcphub_{}", uuid::Uuid::new_v4());
-    if let Some(parent) = path.parent() {
-        let _ = std::fs::create_dir_all(parent);
-    }
-    let _ = std::fs::write(&path, &token);
-
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        if let Ok(metadata) = std::fs::metadata(&path) {
-            let mut perms = metadata.permissions();
-            perms.set_mode(0o600);
-            let _ = std::fs::set_permissions(&path, perms);
-        }
-    }
-
-    token
+    std::fs::write(&store, r#"{"tokens":{}}"#).unwrap();
+    assert!(check(None).is_err());
+    let absent = dir.path().join("absent");
+    let check = |header: Option<&str>| authenticate_at(header, &store, &absent);
+    assert!(matches!(check(None), Ok(None)));
+    std::fs::write(&store, "{").unwrap();
+    assert!(check(None).is_err());
 }
 
 #[test]

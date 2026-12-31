@@ -34,7 +34,16 @@ type UninstallToolbarProps = {
   onOpenWindowsApps: () => void;
 };
 
-const SOURCE_FILTERS: readonly ApplicationSourceFilter[] = ["all", "registry", "store", "winget"];
+const SOURCE_FILTERS: readonly ApplicationSourceFilter[] = [
+  "all",
+  "registry",
+  "store",
+  "packages",
+  "winget",
+  "steam",
+  "scoop",
+  "chocolatey",
+];
 const SORTS: readonly ApplicationSort[] = ["name", "size", "installDate"];
 
 function isSourceFilter(value: string): value is ApplicationSourceFilter {
@@ -112,7 +121,14 @@ export function UninstallToolbar({
             {t("systools.uninstall.filters.sources.registry")}
           </SelectItem>
           <SelectItem value="store">{t("systools.uninstall.filters.sources.store")}</SelectItem>
-          <SelectItem value="winget">{t("systools.uninstall.filters.sources.winget")}</SelectItem>
+          <SelectItem value="packages">
+            {t("systools.uninstall.filters.sources.packages")}
+          </SelectItem>
+          {(["winget", "steam", "scoop", "chocolatey"] as const).map((kind) => (
+            <SelectItem key={kind} value={kind}>
+              {t(`systools.uninstall.sources.${kind}`)}
+            </SelectItem>
+          ))}
         </SelectContent>
       </Select>
 

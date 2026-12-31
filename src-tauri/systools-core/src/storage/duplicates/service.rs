@@ -562,6 +562,7 @@ impl NativeCandidateCollector<'_> {
 pub struct DuplicateFileService;
 
 impl DuplicateFileService {
+    #[cfg(test)]
     pub fn find_with_progress(
         roots: Vec<String>,
         minimum_bytes: u64,
@@ -573,9 +574,7 @@ impl DuplicateFileService {
         .map(|(result, _)| result)
     }
 
-    /// Product entry point used by Tauri. Starting a scan invalidates the old paginated session.
-    /// On success, only the first page is copied into the WebView; the complete bounded result
-    /// remains in Rust and later pages are loaded on demand.
+    #[cfg(test)]
     pub fn find_paged_with_progress(
         roots: Vec<String>,
         minimum_bytes: u64,
@@ -592,26 +591,15 @@ impl DuplicateFileService {
         )
     }
 
-    /// Scans typed locations while retaining protected descendants even when a selected parent
-    /// already covers their traversal. Protection changes deletion authority, not scan coverage.
+    #[cfg(test)]
     pub fn find_paged_with_locations(
         locations: Vec<DuplicateScanLocation>,
         minimum_bytes: u64,
         progress_callback: impl ProgressSink,
         group_callback: impl Fn(DuplicateGroupBatch) + Send + Sync + 'static,
     ) -> CoreResult<DuplicateFilesResult> {
-        let roots = locations
-            .iter()
-            .map(|location| location.path.clone())
-            .collect::<Vec<_>>();
-        let protected_roots = locations
-            .into_iter()
-            .filter(|location| location.mode == DuplicateScanLocationMode::Protected)
-            .map(|location| location.path)
-            .collect::<Vec<_>>();
-        Self::find_paged_with_protected_roots(
-            roots,
-            protected_roots,
+        Self::find_paged_with_locations_and_exclusions(
+            locations,
             Vec::new(),
             minimum_bytes,
             progress_callback,
@@ -619,6 +607,8 @@ impl DuplicateFileService {
         )
     }
 
+    /// Starting a scan invalidates the old paginated session. Only the first page is
+    /// returned; protected descendants retain deletion protection under selected parents.
     pub fn find_paged_with_locations_and_exclusions(
         locations: Vec<DuplicateScanLocation>,
         excluded_paths: impl Into<ScanExclusionOptions>,
@@ -792,6 +782,7 @@ impl DuplicateFileService {
         Ok(result)
     }
 
+    #[cfg(test)]
     pub(crate) fn find_with_diagnostics(
         roots: Vec<String>,
         minimum_bytes: u64,
@@ -800,6 +791,7 @@ impl DuplicateFileService {
         Self::find_with_stream_diagnostics(roots, minimum_bytes, callback, |_| {})
     }
 
+    #[cfg(test)]
     pub(crate) fn find_with_stream_diagnostics(
         roots: Vec<String>,
         minimum_bytes: u64,

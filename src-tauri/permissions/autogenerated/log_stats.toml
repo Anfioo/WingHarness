@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-log-stats"
+description = "Enables the log_stats command without any pre-configured scope."
+commands.allow = ["log_stats"]
+
+[[permission]]
+identifier = "deny-log-stats"
+description = "Denies the log_stats command without any pre-configured scope."
+commands.deny = ["log_stats"]

@@ -418,6 +418,8 @@
     "agentHint": "1回のインストールで書き込むエージェントは1つです。",
     "source": "ソース",
     "sourceHint": "アセットの読み込み元です。",
+    "sourceBuiltin": "組み込み",
+    "builtinHint": "組み込み MCP Hub アセットはインストール時にメインストアへ追加されます。",
     "sourceGlobal": "グローバルリポジトリ（main）",
     "sourceProject": "プロジェクト",
     "target": "インストール先",

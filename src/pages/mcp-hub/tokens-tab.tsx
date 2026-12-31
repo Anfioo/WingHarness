@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, Check, Copy, Loader2, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, Check, Copy, Loader2, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   mcphubCreateToken,
   mcphubListServers,
   mcphubListTokens,
   mcphubRevokeToken,
+  mcphubUpdateToken,
   type ServerView,
   type TokenView,
 } from "@/commands";
@@ -22,6 +23,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { navigateApp } from "@/lib/router";
 import { InlineError } from "./ui-bits";
 
 function maskToken(token: string) {
@@ -53,6 +55,15 @@ export function TokensTab() {
 
   const [revoking, setRevoking] = useState<TokenView | null>(null);
   const [revokingBusy, setRevokingBusy] = useState(false);
+
+  const [editing, setEditing] = useState<TokenView | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editNameError, setEditNameError] = useState<string | null>(null);
+  const [editAllowed, setEditAllowed] = useState<Record<string, boolean>>({});
+  const [editSaving, setEditSaving] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+  const editNameInputRef = useRef<HTMLInputElement>(null);
+  const editSavingRef = useRef(false);
 
   const createButtonRef = useRef<HTMLButtonElement>(null);
   const copyButtonRef = useRef<HTMLButtonElement>(null);
@@ -179,6 +190,60 @@ export function TokensTab() {
     }
   };
 
+  const openEdit = (token: TokenView) => {
+    setEditing(token);
+    setEditName(token.name);
+    setEditNameError(null);
+    setEditError(null);
+    const allowedNames = token.allowedServers ?? [];
+    const nextAllowed: Record<string, boolean> = {};
+    for (const name of new Set([...servers.map((s) => s.name), ...allowedNames])) {
+      nextAllowed[name] = allowedNames.includes(name);
+    }
+    setEditAllowed(nextAllowed);
+  };
+
+  const handleEditOpenChange = (open: boolean) => {
+    if (open) return;
+    if (editSaving) return;
+    setEditing(null);
+    setEditNameError(null);
+    setEditError(null);
+  };
+
+  const handleEdit = async () => {
+    if (!editing || editSavingRef.current || serversError) return;
+    const trimmed = editName.trim();
+    if (!trimmed) {
+      setEditNameError(t("mcphub.tokens.nameRequired"));
+      editNameInputRef.current?.focus();
+      return;
+    }
+    setEditNameError(null);
+    setEditError(null);
+    editSavingRef.current = true;
+    setEditSaving(true);
+    try {
+      const allowedServers = Object.entries(editAllowed)
+        .filter(([, on]) => on)
+        .map(([s]) => s);
+      await mcphubUpdateToken({
+        token: editing.token,
+        name: trimmed,
+        allowedServers: allowedServers.length ? allowedServers : null,
+      });
+      toast.success(t("mcphub.tokens.updated", { name: trimmed }));
+      setEditing(null);
+      await load();
+    } catch (error) {
+      console.error("mcphub update token:", error);
+      setEditError(t("mcphub.tokens.updateFailed"));
+    } finally {
+      editSavingRef.current = false;
+      setEditSaving(false);
+    }
+  };
+
   const createDisabled = serversError || (!loaded && loading);
 
   return (
@@ -270,8 +335,41 @@ export function TokensTab() {
                         <td className="px-3 py-2 text-xs whitespace-nowrap tabular-nums">
                           {formatTime(token.createdAt)}
                         </td>
-                        <td className="w-16 px-3 py-2">
-                          <div className="flex justify-end">
+                        <td className="w-32 px-3 py-2">
+                          <div className="flex justify-end gap-1">
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="icon-xs"
+                                  onClick={() => openEdit(token)}
+                                  disabled={serversError}
+                                  aria-label={t("mcphub.tokens.editNamed", { name: token.name })}
+                                  className="focus-visible:outline-foreground focus-visible:outline-2 focus-visible:outline-offset-2"
+                                >
+                                  <Pencil className="size-3.5" aria-hidden />
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent>{t("mcphub.tokens.edit")}</TooltipContent>
+                            </Tooltip>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="icon-xs"
+                                  onClick={() =>
+                                    navigateApp("/ai-config?tab=install&source=builtin")
+                                  }
+                                  aria-label={t("mcphub.tokens.installAiLabel", {
+                                    name: token.name,
+                                  })}
+                                  className="focus-visible:outline-foreground focus-visible:outline-2 focus-visible:outline-offset-2"
+                                >
+                                  <Sparkles className="size-3.5" aria-hidden />
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent>{t("mcphub.tokens.installAi")}</TooltipContent>
+                            </Tooltip>
                             <Tooltip>
                               <TooltipTrigger asChild>
                                 <Button
@@ -429,6 +527,105 @@ export function TokensTab() {
               </DialogFooter>
             </>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit dialog */}
+      <Dialog open={!!editing} onOpenChange={handleEditOpenChange}>
+        <DialogContent className="flex max-h-[85vh] flex-col" showCloseButton={!editSaving}>
+          <DialogHeader className="shrink-0">
+            <DialogTitle>{t("mcphub.tokens.edit")}</DialogTitle>
+            <DialogDescription>{t("mcphub.tokens.editDesc")}</DialogDescription>
+          </DialogHeader>
+          <div className="flex min-h-0 flex-1 flex-col gap-3">
+            <div className="flex shrink-0 flex-col gap-1.5 text-sm">
+              <Label htmlFor="mcphub-token-edit-name" className="text-muted-foreground font-normal">
+                {t("mcphub.tokens.fieldName")}
+              </Label>
+              <Input
+                id="mcphub-token-edit-name"
+                ref={editNameInputRef}
+                value={editName}
+                aria-invalid={editNameError ? true : undefined}
+                aria-describedby={editNameError ? "mcphub-token-edit-name-error" : undefined}
+                onChange={(e) => {
+                  setEditName(e.target.value);
+                  if (editNameError) setEditNameError(null);
+                  if (editError) setEditError(null);
+                }}
+                placeholder={t("mcphub.tokens.fieldNamePlaceholder")}
+              />
+              {editNameError && (
+                <p
+                  id="mcphub-token-edit-name-error"
+                  role="alert"
+                  className="text-foreground flex items-center gap-1 text-xs"
+                >
+                  <AlertTriangle className="size-3.5 shrink-0" aria-hidden />
+                  {editNameError}
+                </p>
+              )}
+            </div>
+            <div className="flex min-h-0 flex-1 flex-col gap-1 text-sm">
+              <span id="mcphub-token-edit-servers-label" className="text-muted-foreground shrink-0">
+                {t("mcphub.tokens.fieldAllowed")}
+              </span>
+              <div
+                role="group"
+                aria-labelledby="mcphub-token-edit-servers-label"
+                className="border-border min-h-0 flex-1 overflow-y-auto rounded-md border p-2"
+              >
+                {Object.keys(editAllowed).length === 0 ? (
+                  <p className="text-muted-foreground text-xs">{t("mcphub.tokens.allServers")}</p>
+                ) : (
+                  <div className="flex flex-col gap-1">
+                    {Object.entries(editAllowed).map(([serverName, on]) => (
+                      <label key={serverName} className="flex items-center gap-2 text-sm">
+                        <input
+                          type="checkbox"
+                          className="focus-visible:outline-foreground size-4 shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2"
+                          checked={on}
+                          onChange={(e) => {
+                            setEditAllowed((previous) => ({
+                              ...previous,
+                              [serverName]: e.target.checked,
+                            }));
+                            if (editError) setEditError(null);
+                          }}
+                        />
+                        <span className="min-w-0 break-words">{serverName}</span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+          {editError && (
+            <p role="alert" className="text-foreground flex shrink-0 items-center gap-1 text-xs">
+              <AlertTriangle className="size-3.5 shrink-0" aria-hidden />
+              {editError}
+            </p>
+          )}
+          {serversError && (
+            <p role="alert" className="text-foreground flex shrink-0 items-center gap-1 text-xs">
+              <AlertTriangle className="size-3.5 shrink-0" aria-hidden />
+              {t("mcphub.tokens.scopeUnavailable")}
+            </p>
+          )}
+          <DialogFooter className="shrink-0">
+            <Button
+              variant="outline"
+              onClick={() => handleEditOpenChange(false)}
+              disabled={editSaving}
+            >
+              {t("mcphub.tokens.cancel")}
+            </Button>
+            <Button onClick={() => void handleEdit()} disabled={editSaving || serversError}>
+              {editSaving ? <Loader2 className="size-4 animate-spin" /> : null}
+              {t("mcphub.tokens.save")}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 

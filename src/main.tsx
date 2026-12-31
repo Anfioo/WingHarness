@@ -16,6 +16,10 @@ import { SidebarProvider, useSidebarStore } from "@/hooks/use-sidebar-store";
 import { PageActiveProvider } from "@/lib/page-active";
 import { applyRestoredUiSettings } from "@/lib/backup-ui-settings";
 import { openSettingsSection } from "@/lib/window";
+import { installFrontendErrorLogging, reportFrontendError } from "@/lib/frontend-error-logging";
+
+// Catch page errors before any module loads, including startup failures.
+installFrontendErrorLogging();
 
 // The developer deck listens for its hotkey and reports this page's resource
 // use to its own window. `import.meta.env.DEV` is replaced at build time, so a
@@ -157,10 +161,18 @@ function PageFailure({ retry }: { retry: () => void }) {
   );
 }
 
-class PageBoundary extends React.Component<{ entry: ReturnType<typeof pageEntry> }> {
+class PageBoundary extends React.Component<
+  { entry: ReturnType<typeof pageEntry>; pathname: string },
+  { failed: boolean; Page: React.ComponentType }
+> {
   state = { failed: false, Page: this.props.entry.Component };
   static getDerivedStateFromError() {
     return { failed: true };
+  }
+  componentDidCatch(error: Error, info: React.ErrorInfo) {
+    reportFrontendError(
+      `page ${this.props.pathname} failed: ${error.stack ?? error.message}\n${info.componentStack ?? ""}`
+    );
   }
   render() {
     const { Page, failed } = this.state;
@@ -194,7 +206,7 @@ function Page({ pathname }: { pathname: string }) {
   }
   return (
     <Suspense fallback={<PageLoading />}>
-      <PageBoundary key={pathname} entry={entry} />
+      <PageBoundary key={pathname} entry={entry} pathname={pathname} />
     </Suspense>
   );
 }

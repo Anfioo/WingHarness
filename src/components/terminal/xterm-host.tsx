@@ -6,6 +6,7 @@ import { ImageAddon } from "@xterm/addon-image";
 import { terminalFontStack } from "@/lib/fonts/stack";
 import { terminalThemeFromTokens } from "@/lib/terminal/theme";
 import { cn } from "@/lib/utils";
+import { installVisibilityAwareFit } from "./visibility-fit";
 
 export type TerminalSize = { cols: number; rows: number };
 
@@ -156,6 +157,7 @@ export function XtermHost({
       theme,
     });
     const fit = new FitAddon();
+    installVisibilityAwareFit(term, fit);
     term.loadAddon(fit);
     // Inline images (Sixel, iTerm2 and Kitty graphics), as yazi, chafa or
     // imgcat print them.

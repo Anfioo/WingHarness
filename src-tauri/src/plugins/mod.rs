@@ -16,6 +16,10 @@ pub mod system_tray;
 /// native menu is the platform-correct form — see the module docs.
 #[cfg(target_os = "windows")]
 pub mod tray_popup;
+/// Windows only: applies `ICON_BIG` to every window so the taskbar uses the
+/// bundled app icon rather than a stale Explorer cache entry.
+#[cfg(target_os = "windows")]
+pub mod window_icon;
 
 /// Encodes a plugin id for use inside a window or webview label.
 ///

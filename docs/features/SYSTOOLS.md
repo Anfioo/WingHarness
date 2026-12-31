@@ -156,6 +156,12 @@ leftover scan looks at the uninstall registry hives (including WOW64), orphaned
 registry groups and the usual data roots, bounded to 500 candidates, 20 s and
 200 000 measured entries.
 
+WinGet uses verified per-user portable registrations under the standard installation root, not display-name matches. Scoop supports the current user’s default directory and the configured ScoopCurrent link.
+
+Chocolatey uses the standard ProgramData installation and exact package ID and version.
+
+Steam reads local library manifests and hands confirmation to the verified Steam client. An unconfirmed removal is not reported as success. Cleanup rechecks ownership and skips shared application directories.
+
 **Delete safeguards.** Volume roots, drive roots, the Windows directory, Program
 Files and shell folders are refused as cleanup roots; system-managed files and
 anything behind a link are refused as targets.

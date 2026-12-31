@@ -80,6 +80,7 @@ impl DirectoryReadReason {
 }
 
 impl<'a> AnalysisQuery<'a> {
+    #[cfg(test)]
     pub fn from_snapshot(
         directories: &'a HashMap<PathBuf, DirectoryAggregate>,
         files: &'a HashMap<PathBuf, IndexedFile>,

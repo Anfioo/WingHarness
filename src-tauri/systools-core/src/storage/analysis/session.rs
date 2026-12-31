@@ -67,6 +67,7 @@ pub(super) fn export_result(scan_id: u64) -> CoreResult<super::export::AnalysisE
 /// The UI keeps a bounded navigation cache, so Core retains the same number of recent snapshots.
 /// A cached UI result therefore remains usable without trusting snapshots reconstructed by the
 /// WebView.
+#[cfg(test)]
 pub(super) fn publish_result_session(result: AnalysisResult) -> Result<AnalysisResult, String> {
     publish_result_with_exclusions(result, Default::default())
 }
@@ -102,6 +103,7 @@ pub(super) fn publish_result_with_exclusions(
 }
 
 /// Resolves a UI selection back to the complete snapshot owned by Core.
+#[cfg(test)]
 pub(super) fn rescan_root(scan_id: u64) -> Result<String, String> {
     let sessions = lock_sessions()?;
     let root = sessions

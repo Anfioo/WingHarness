@@ -311,14 +311,6 @@ pub async fn systools_open_duplicate_entry(
     crate::filesystem::commands::open_duplicate_entry(scan_id, selected_path).await
 }
 
-#[tauri::command]
-pub async fn systools_file_icons(
-    app: tauri::AppHandle,
-    requests: Vec<crate::filesystem::commands::FileIconRequest>,
-) -> SystoolsResult<crate::filesystem::commands::FileIconBatch> {
-    crate::filesystem::commands::file_icons(&app, requests).await
-}
-
 // Persisted preferences.
 
 #[tauri::command]

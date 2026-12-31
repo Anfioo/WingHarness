@@ -813,6 +813,11 @@
     }
   },
   "uninstall": {
+    "usage": {
+      "label": "Record recent activity",
+      "hint": "Only records apps detected running during app scans, including background processes. Turning this off keeps previous records.",
+      "error": "Could not read or save this setting."
+    },
     "actions": {
       "scan": "Scan installed apps",
       "rescan": "Scan again",
@@ -847,7 +852,7 @@
         "all": "All sources",
         "registry": "Registry",
         "store": "Microsoft Store",
-        "winget": "Package managers"
+        "packages": "Package managers"
       },
       "sort": "Sort by",
       "sortName": "Name",
@@ -1056,7 +1061,7 @@
       "executionMode": "Execution",
       "applicationPath": "Application path",
       "installed": "Installed",
-      "lastUsed": "Last used",
+      "lastUsed": "Last seen running during a scan",
       "estimatedSize": "Estimated size",
       "totalSize": "Measured size",
       "sources": "Sources",

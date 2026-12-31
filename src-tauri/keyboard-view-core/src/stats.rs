@@ -171,6 +171,7 @@ impl StatsEngine {
 
     /// Merge `delta` into `today`'s record and write the file when needed.
     /// Skipped while flushes are paused. The caller must hold `flush_lock`.
+    #[cfg(test)]
     fn flush_locked(&self, today: &str, delta: &RawDelta) -> KeyboardViewResult<()> {
         if flush_paused() {
             return Ok(());

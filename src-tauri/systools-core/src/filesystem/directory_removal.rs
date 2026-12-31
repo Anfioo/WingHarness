@@ -1,7 +1,8 @@
 //! Cancellable directory traversal and bounded parallel removal.
+use std::{fs, path::Path};
+#[cfg(test)]
 use std::{
-    fs,
-    path::{Path, PathBuf},
+    path::PathBuf,
     sync::atomic::{AtomicBool, Ordering},
     thread,
 };
@@ -14,8 +15,11 @@ use super::{deletion_entry_io, PermanentDeleteOutcome, RemovalFailure};
 // their filesystem work. Larger batches use conservative platform caps chosen
 // from repeated release benchmarks; higher concurrency caused unstable delete
 // latency on systems with active file indexing.
+#[cfg(test)]
 const PARALLEL_DELETE_ENTRY_THRESHOLD: usize = 512;
+#[cfg(test)]
 const PARALLEL_DELETE_BATCH_SIZE: usize = 8_192;
+#[cfg(test)]
 const MAX_PARALLEL_DELETE_WORKERS: usize = 4;
 
 /// Removes a tree in place while observing cancellation between directory entries.
@@ -134,6 +138,7 @@ fn remove_directory_tree_entry_with_metadata(
     Ok(())
 }
 
+#[cfg(test)]
 pub(super) fn remove_directory_contents_cancellable(
     root: &Path,
     is_cancelled: &(dyn Fn() -> bool + Sync),
@@ -149,6 +154,7 @@ pub(super) fn remove_directory_contents_cancellable(
     Ok(outcome)
 }
 
+#[cfg(test)]
 fn remove_directory_contents_entry(
     path: &Path,
     is_cancelled: &(dyn Fn() -> bool + Sync),
@@ -227,12 +233,14 @@ fn remove_directory_contents_entry(
     Ok(false)
 }
 
+#[cfg(test)]
 struct ParallelDirectoryRemovalResult {
     outcome: PermanentDeleteOutcome,
     all_removed: bool,
     error: Option<std::io::Error>,
 }
 
+#[cfg(test)]
 fn remove_directory_entries_parallel(
     entries: &[PathBuf],
     is_cancelled: &(dyn Fn() -> bool + Sync),
@@ -313,6 +321,7 @@ fn remove_directory_entries_parallel(
     combined
 }
 
+#[cfg(test)]
 fn remove_directory_entries_serial(
     entries: &[PathBuf],
     is_cancelled: &(dyn Fn() -> bool + Sync),

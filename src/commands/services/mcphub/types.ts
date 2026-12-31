@@ -89,6 +89,9 @@ export interface MetricsView {
 }
 
 export interface SettingsView {
+  preload: "all" | "none" | string[];
+  preloadOverride: "all" | "none" | null;
+  preloadCandidates: string[];
   mode: McpHubMode;
   idleTimeout: number;
   cacheTools: number;
