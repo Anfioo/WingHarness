@@ -1,5 +1,15 @@
 import { invokeCommand } from "../../base";
 
+export interface DevToolsStatus {
+  available: boolean;
+  enabled: boolean;
+}
+
+/** Whether this build supports the WebView inspector and the System toggle is on. */
+export function devtoolsStatus(): Promise<DevToolsStatus> {
+  return invokeCommand("devtools_status", {});
+}
+
 /**
  * Opens the WebView inspector of the calling window.
  *
