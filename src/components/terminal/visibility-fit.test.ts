@@ -31,7 +31,44 @@ function stubDom(visible: boolean, width: number, height: number) {
 
 afterEach(() => vi.unstubAllGlobals());
 
+function writePrompts(term: Terminal): Promise<void> {
+  const prompt = "C:\\Users\\Anfioo>";
+  return new Promise<void>((resolve) =>
+    term.write([prompt, prompt, prompt, prompt].join("\r\n"), resolve)
+  );
+}
+
 describe("visibility-aware terminal fit", () => {
+  it("ignores the transient placeholder WebView2 reports while minimizing", async () => {
+    const dom = stubDom(true, 1070, 637);
+    const term = new Terminal({ cols: 125, rows: 35, allowProposedApi: true });
+    const fit = new FitAddon();
+    installVisibilityAwareFit(term, fit);
+    Object.defineProperty(term, "element", { configurable: true, value: dom.element });
+
+    await writePrompts(term);
+    expect(term.cols).toBe(125);
+
+    // WebView2 keeps visibilityState "visible" and briefly reports ~100x16px.
+    dom.parent.clientWidth = 100;
+    dom.parent.clientHeight = 16;
+    fit.fit();
+    expect(term.cols).toBe(125);
+    expect(term.buffer.active.getLine(3)?.translateToString(true).trimEnd()).toBe(
+      "C:\\Users\\Anfioo>"
+    );
+
+    dom.parent.clientWidth = 1070;
+    dom.parent.clientHeight = 637;
+    fit.fit();
+    expect(term.cols).toBeGreaterThan(10);
+    expect(term.buffer.active.getLine(3)?.translateToString(true).trimEnd()).toBe(
+      "C:\\Users\\Anfioo>"
+    );
+
+    term.dispose();
+  });
+
   it("keeps the prompt intact across a hidden/zero-size transition and restore", async () => {
     const dom = stubDom(true, 900, 500);
     const term = new Terminal({ cols: 100, rows: 30, allowProposedApi: true });

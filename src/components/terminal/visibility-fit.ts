@@ -34,6 +34,10 @@ export function installVisibilityAwareFit(
 
   fit.fit = () => {
     if (!isMeasurable()) return;
+    const parent = term.element?.parentElement;
+    // WebView2 reports a transient ~100x16px placeholder while minimizing.
+    // Fitting that clamps the grid to 2x1 and ConPTY truncates the active line.
+    if (parent && parent.clientWidth < 160 && parent.clientHeight < 48) return;
     originalFit();
     if (term.cols >= 10 && term.rows >= 4) {
       lastGood = { cols: term.cols, rows: term.rows };
