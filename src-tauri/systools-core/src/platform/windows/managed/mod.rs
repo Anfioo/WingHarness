@@ -1,6 +1,7 @@
 //! Only backend-discovered package records can authorize a manager launch.
 mod chocolatey;
 mod scoop;
+mod steam;
 
 use crate::applications::running_identity::path_identity_key;
 use std::path::PathBuf;
@@ -27,13 +28,14 @@ fn discover(source: Source, cancel: &Cancellation) -> Result<Vec<Package>, Strin
     match source {
         Source::Scoop => scoop::discover(cancel),
         Source::Chocolatey => chocolatey::discover(cancel),
+        Source::Steam => steam::discover(cancel),
         _ => Err("Unknown package source".into()),
     }
 }
 
 pub(super) fn collect(apps: &mut Vec<InstalledApplication>, cancel: &Cancellation) -> bool {
     let mut complete = true;
-    for source in [Source::Scoop, Source::Chocolatey] {
+    for source in [Source::Steam, Source::Scoop, Source::Chocolatey] {
         if cancel.is_cancelled() {
             return false;
         }
@@ -178,6 +180,7 @@ pub(super) fn execute(package: &Package, cancel: &Cancellation) -> Result<(), Er
         return Err(Error::RegistrationChanged);
     }
     match package.source {
+        Source::Steam => steam::launch(package),
         Source::Scoop => scoop::launch(package),
         Source::Chocolatey => chocolatey::launch(package),
         Source::Winget => return super::inventory::launch_winget(package),

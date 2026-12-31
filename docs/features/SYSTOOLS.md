@@ -160,6 +160,8 @@ WinGet uses verified per-user portable registrations under the standard installa
 
 Chocolatey uses the standard ProgramData installation and exact package ID and version.
 
+Steam reads local library manifests and hands confirmation to the verified Steam client. An unconfirmed removal is not reported as success. Cleanup rechecks ownership and skips shared application directories.
+
 **Delete safeguards.** Volume roots, drive roots, the Windows directory, Program
 Files and shell folders are refused as cleanup roots; system-managed files and
 anything behind a link are refused as targets.
